@@ -46,7 +46,7 @@ servidor de produccion no necesite compilar. Tras modificar componentes, ejecuta
 `/creative.html?example=1` activa 12 publicaciones ficticias identificadas con
 la etiqueta **Ejemplo**. Las creaciones, notas y acciones de esta edicion se
 guardan exclusivamente en el dispositivo. No se insertan en la base de datos.
-El boton de matraz alterna entre el ejemplo y la comunidad real.
+El panel de ajustes contiene el cambio entre ejemplo y comunidad real.
 
 Una primera edicion vacia muestra automaticamente el ejemplo con un aviso.
 Las publicaciones existentes de la comunidad se encuentran en Joyas, o en su
@@ -61,3 +61,22 @@ solapamiento y equivalencia de archivos comprimidos. Las verificaciones visuales
 deben cubrir telefono, tableta y PC, incluidos gestos, modo oscuro, dialogos y
 la separacion respecto al banner fijo. No equivalen a una prueba de carga de
 miles de usuarios ni a una validacion en un telefono fisico.
+
+## Presentacion artistica v2
+
+Las publicaciones conservan el mismo contenido y moderacion. Su presentacion
+visual (poster, nota o cita) es determinista por ID; los dibujos existentes
+mantienen su propia vista. Los espacios escalonados reservan limites completos
+para que no se solapen al crecer. Al alejarse se simplifica el contenido y las
+cuatro etiquetas de isla permanecen legibles fuera de la transformacion del mapa.
+
+Los ajustes agrupan edicion, cercania, profundidad, lista y opciones personales
+en el dialogo nativo existente. El modo claro sigue disponible y se conserva la
+preferencia del dispositivo. El banner publicitario sigue fijo y separado del lienzo.
+
+Arte: `public/assets/spatial-islands-v2.webp`, atlas transparente 768x768,
+generado con la herramienta integrada imagegen y optimizado a WebP (190376 bytes).
+Prompt: collage editorial luminoso de cuatro ilustraciones separadas, con
+ubicacion/cafe, cine, conversacion y cuaderno; pigmento y papel, turquesa, coral,
+azul y dorado, sin personas, fotografias, texto ni logotipos ajenos. No representa
+sitios reales ni se publica como contenido de usuarios.

@@ -35,7 +35,7 @@ import CreateNodeModal from "./CreateNodeModal";
 export default function App() {
   const [period, setPeriod] = useState(editionPeriod),
     [theme, setTheme] = useState(() =>
-      readLocal("parchar_spatial_theme_v1", "light"),
+      readLocal("parchar_spatial_theme_v1", "dark"),
     ),
     [topic, setTopic] = useState("planes"),
     [focusRequest, setFocusRequest] = useState(0),
@@ -448,18 +448,17 @@ export default function App() {
           <img src="/assets/parchar-logo-home.png" alt="Parchar" />
           <div>
             <h1>Muro</h1>
-            <span>Una edición para descubrir</span>
+            <span>
+              {demo ? "Ejemplo · " : ""}
+              {period === "archive"
+                ? "Joyas"
+                : period === "morning"
+                  ? "Mañana"
+                  : "Noche"}
+            </span>
           </div>
         </div>
         <div className="sw-header-actions">
-          <button
-            className="sw-icon"
-            title={demo ? "Ver comunidad real" : "Ver edición de ejemplo"}
-            aria-label={demo ? "Ver comunidad real" : "Ver edición de ejemplo"}
-            onClick={changeSource}
-          >
-            <FlaskConical size={20} />
-          </button>
           <button
             className="sw-icon"
             title={theme === "dark" ? "Usar modo claro" : "Usar modo oscuro"}
@@ -468,41 +467,98 @@ export default function App() {
             }
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           >
-            {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
+            {theme === "dark" ? <Sun size={21} /> : <Moon size={21} />}
           </button>
-          <a
-            className="sw-icon"
-            href="/clients.html?next=creative"
-            title="Mi cuenta"
-            aria-label="Mi cuenta"
+          <AlgorithmTuner
+            filters={filters}
+            onChange={setFilters}
+            open={tuner}
+            setOpen={setTuner}
+            period={period}
+            setPeriod={(p) => {
+              setPeriod(p);
+              setView("map");
+            }}
           >
-            <UserRound size={20} />
-          </a>
+            <fieldset>
+              <legend>Mi espacio</legend>
+              <div className="sw-view-options">
+                <button
+                  className={`sw-button ${view === "map" && !listMode ? "is-active" : ""}`}
+                  onClick={() => {
+                    setView("map");
+                    setListMode(false);
+                    setTuner(false);
+                  }}
+                >
+                  <Map size={18} />
+                  Lienzo
+                </button>
+                <button
+                  className={`sw-button ${view === "map" && listMode ? "is-active" : ""}`}
+                  aria-label="Ver lista"
+                  onClick={() => {
+                    setView("map");
+                    setListMode(true);
+                    setTuner(false);
+                  }}
+                >
+                  <LayoutList size={18} />
+                  Lista
+                </button>
+                <button
+                  className="sw-button"
+                  onClick={() => {
+                    setView("capsule");
+                    setTuner(false);
+                  }}
+                >
+                  <Bookmark size={18} />
+                  Cápsula
+                </button>
+                <button
+                  className="sw-button"
+                  onClick={() => {
+                    setView("mine");
+                    setTuner(false);
+                  }}
+                >
+                  <UserRound size={18} />
+                  Mis publicaciones
+                </button>
+              </div>
+            </fieldset>
+            <div className="sw-settings-actions">
+              <button
+                className="sw-text-button"
+                aria-label="Actualizar edición"
+                disabled={loading}
+                onClick={() => {
+                  setRevision((n) => n + 1);
+                  setTuner(false);
+                }}
+              >
+                <RefreshCw size={18} className={loading ? "sw-loading" : ""} />
+                Actualizar
+              </button>
+              <button
+                className="sw-text-button"
+                onClick={() => {
+                  changeSource();
+                  setTuner(false);
+                }}
+              >
+                <FlaskConical size={18} />
+                {demo ? "Ver comunidad real" : "Ver edición de ejemplo"}
+              </button>
+              <a className="sw-text-button" href="/clients.html?next=creative">
+                <UserRound size={18} />
+                Mi cuenta
+              </a>
+            </div>
+          </AlgorithmTuner>
         </div>
       </header>
-      <div className="sw-edition-bar">
-        <AlgorithmTuner
-          filters={filters}
-          onChange={setFilters}
-          open={tuner}
-          setOpen={setTuner}
-          period={period}
-          setPeriod={(p) => {
-            setPeriod(p);
-            setView("map");
-          }}
-        />
-        <button
-          className="sw-icon"
-          aria-label="Actualizar edición"
-          title="Actualizar edición"
-          onClick={() => setRevision((n) => n + 1)}
-          disabled={loading}
-        >
-          <RefreshCw size={18} className={loading ? "sw-loading" : ""} />
-        </button>
-        {demo && <span className="sw-demo-badge">Ejemplo</span>}
-      </div>
       <nav className="sw-topic-nav" aria-label="Islas temáticas">
         {TOPICS.map((t) => (
           <button
@@ -516,41 +572,6 @@ export default function App() {
           </button>
         ))}
       </nav>
-      <div className="sw-view-bar">
-        <div className="flex items-center gap-1">
-          <button
-            className={`sw-small-button ${view === "map" ? "is-active" : ""}`}
-            onClick={() => setView("map")}
-          >
-            <Map size={16} />
-            Edición
-          </button>
-          <button
-            className={`sw-small-button ${view === "capsule" ? "is-active" : ""}`}
-            onClick={() => setView("capsule")}
-          >
-            <Bookmark size={16} />
-            <span>Cápsula</span>
-          </button>
-          <button
-            className={`sw-small-button ${view === "mine" ? "is-active" : ""}`}
-            onClick={() => setView("mine")}
-          >
-            <UserRound size={16} />
-            <span>Mis publicaciones</span>
-          </button>
-        </div>
-        {view === "map" && (
-          <button
-            className="sw-icon"
-            title={listMode ? "Ver lienzo" : "Ver lista"}
-            aria-label={listMode ? "Ver lienzo" : "Ver lista"}
-            onClick={() => setListMode(!listMode)}
-          >
-            {listMode ? <Map size={18} /> : <LayoutList size={18} />}
-          </button>
-        )}
-      </div>
       {error && (
         <p className="sw-error" role="alert">
           {error}{" "}
@@ -571,6 +592,7 @@ export default function App() {
             onOpen={open}
             visited={visitedSet}
             onCreate={() => setCreate(true)}
+            onTopic={chooseTopic}
             cameraRef={camera}
             now={now}
           />
@@ -654,7 +676,7 @@ export default function App() {
           <strong>
             {explored} de {total}
           </strong>{" "}
-          nodos de esta edición
+          publicaciones
         </span>
         <progress
           value={explored}

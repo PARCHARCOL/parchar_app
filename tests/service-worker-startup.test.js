@@ -82,5 +82,5 @@ test("the spatial wall caches valid HTML and never mixes mismatched bundle versi
  const htmlWorker=workerWithCache({},async()=>new Response('<body class="spatial-body">Muro</body>'));
  const htmlEvent=htmlWorker.request("/creative.html");await htmlEvent.response;await Promise.all(htmlEvent.background);assert.equal(htmlWorker.writes.length,1);
  const scriptWorker=workerWithCache({"/spatial-wall.bundle.js?v=0":new Response("old")},async()=>new Response("current",{headers:{"content-type":"text/javascript"}}));
- const scriptEvent=scriptWorker.request("/spatial-wall.bundle.js?v=1","cors");assert.equal(await(await scriptEvent.response).text(),"current");await Promise.all(scriptEvent.background);
+ const scriptEvent=scriptWorker.request("/spatial-wall.bundle.js?v=2","cors");assert.equal(await(await scriptEvent.response).text(),"current");await Promise.all(scriptEvent.background);
 });

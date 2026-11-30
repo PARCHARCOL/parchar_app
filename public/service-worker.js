@@ -1,11 +1,12 @@
-const CACHE_NAME = "parchar-shell-v215";
+const CACHE_NAME = "parchar-shell-v216";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [
   "/creative.html",
   "/creative-render.js",
-  "/spatial-wall.bundle.js?v=1",
-  "/spatial-wall.css?v=1",
+  "/spatial-wall.bundle.js?v=2",
+  "/spatial-wall.css?v=2",
+  "/assets/spatial-islands-v2.webp",
   "/assets/ui/wall-grid.svg",
   "/assets/ui/pencil.svg",
   "/assets/ui/plus.svg",

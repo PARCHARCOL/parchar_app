@@ -3,10 +3,10 @@ import {
   ArrowUpRight,
   Clock3,
   MessageCircle,
-  MapPin,
   Check,
+  Quote,
 } from "lucide-react";
-import { lifeLabel, TOPICS } from "./domain";
+import { lifeLabel, TOPICS, nodePresentation } from "./domain";
 export function Drawing({ post }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -24,13 +24,29 @@ export function Drawing({ post }) {
     />
   );
 }
-export default function PostNode({ post, visited, onOpen, list = false, now }) {
-  const topic = TOPICS.find((t) => t.id === post.topic) || TOPICS[3];
+export default function PostNode({
+  post,
+  visited,
+  onOpen,
+  list = false,
+  now,
+  detail = "full",
+  scale = 1,
+}) {
+  const index = Math.max(
+      0,
+      TOPICS.findIndex((t) => t.id === post.topic),
+    ),
+    topic = TOPICS[index],
+    visual = post.visual || nodePresentation(post);
   return (
     <button
       type="button"
       data-node={post.id}
-      className={`sw-node ${list ? "sw-node-list" : ""} ${visited ? "sw-node-visited" : ""}`}
+      data-topic={post.topic}
+      data-detail={detail}
+      data-visual={visual}
+      className={`sw-node sw-node-${visual} ${list ? "sw-node-list" : ""} ${visited ? "sw-node-visited" : ""}`}
       style={{
         ...(list
           ? {}
@@ -42,6 +58,9 @@ export default function PostNode({ post, visited, onOpen, list = false, now }) {
               height: post.height,
             }),
         "--island-color": topic.color,
+        "--node-scale": scale,
+        "--art-x": `${(index % 2) * 100}%`,
+        "--art-y": `${Math.floor(index / 2) * 100}%`,
       }}
       onClick={() => onOpen(post)}
       aria-label={`Abrir ${post.title}`}
@@ -49,19 +68,27 @@ export default function PostNode({ post, visited, onOpen, list = false, now }) {
       <div className="sw-node-meta">
         <span>{post.city || "Comunidad"}</span>
         <span aria-label={visited ? "Explorada" : "Sin explorar"}>
-          {visited ? <Check size={16} /> : <ArrowUpRight size={17} />}
+          {visited ? <Check size={17} /> : <ArrowUpRight size={18} />}
         </span>
       </div>
-      <h3>{post.title}</h3>
-      {post.strokes?.length ? (
-        <Drawing post={post} />
-      ) : (
-        <p className="sw-node-excerpt">{post.text}</p>
+      {visual === "quote" && (
+        <Quote className="sw-quote-mark" size={38} aria-hidden="true" />
       )}
+      <h3>{post.title}</h3>
+      <div className="sw-node-content">
+        {post.strokes?.length ? (
+          <Drawing post={post} />
+        ) : (
+          <p className="sw-node-excerpt">{post.text}</p>
+        )}
+        {visual === "poster" && (
+          <span className="sw-node-art" aria-hidden="true" />
+        )}
+      </div>
       <div className="sw-node-foot">
         <span>{post.alias}</span>
         <span>
-          <MessageCircle size={14} />
+          <MessageCircle size={15} />
           {post.contributions
             ? `${post.contributions} participantes`
             : "Conversar"}

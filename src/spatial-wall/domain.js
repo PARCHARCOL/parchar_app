@@ -1,6 +1,6 @@
 import rules from "../../lib/spatial-rules.js";
 export const { TOPICS, CITIES, LIFETIMES } = rules;
-export const BOARD = { width: 3040, height: 2860 };
+export const BOARD = { width: 3040, height: 3700 };
 export const editionPeriod = () =>
   Number(
     new Intl.DateTimeFormat("en", {
@@ -53,10 +53,32 @@ export async function api(path, options = {}) {
   return data;
 }
 export function islandOrigin(index) {
-  return { x: 80 + (index % 2) * 1500, y: 70 + Math.floor(index / 2) * 1400 };
+  return { x: 80 + (index % 2) * 1500, y: 70 + Math.floor(index / 2) * 1800 };
 }
+export function nodePresentation(post) {
+  if (post.strokes?.length) return "drawing";
+  const hash = Array.from(String(post.id)).reduce(
+    (n, c) => n + c.codePointAt(0),
+    0,
+  );
+  return ["quote", "poster", "note"][hash % 3];
+}
+const SLOTS = [
+  [0, 110, 310, 280],
+  [400, 180, 340, 260],
+  [810, 115, 310, 300],
+  [30, 470, 320, 300],
+  [430, 530, 340, 280],
+  [830, 490, 300, 260],
+  [0, 850, 310, 300],
+  [420, 910, 330, 270],
+  [820, 830, 310, 300],
+  [30, 1190, 310, 280],
+  [430, 1270, 330, 260],
+  [820, 1200, 310, 280],
+];
 export function layoutPosts(posts) {
-  // A fixed slot grid keeps each node in place when a filter hides its neighbors.
+  // Staggered slots reserve each publication's full bounds, including its growth.
   const counts = {};
   return posts.map((post) => {
     const topic = TOPICS.findIndex((t) => t.id === post.topic),
@@ -64,13 +86,20 @@ export function layoutPosts(posts) {
       slot = counts[index] || 0;
     counts[index] = slot + 1;
     const origin = islandOrigin(index),
-      weight = Math.min(3, Math.floor(Number(post.contributions || 0) / 3));
+      weight = Math.min(
+        3,
+        Math.max(0, Math.floor(Number(post.contributions || 0) / 3)),
+      ),
+      [x, y, width, height] = SLOTS[slot % SLOTS.length];
     return {
       ...post,
-      x: origin.x + (slot % 3) * 390,
-      y: origin.y + 100 + Math.floor(slot / 3) * 300,
-      width: 310 + weight * 10,
-      height: 230 + weight * 8,
+      x: origin.x + x,
+      y: origin.y + y,
+      width: width + weight * 6,
+      height:
+        Math.max(height, nodePresentation(post) === "poster" ? 280 : 0) +
+        weight * 6,
+      visual: nodePresentation(post),
     };
   });
 }

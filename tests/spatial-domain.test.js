@@ -24,6 +24,33 @@ const posts = Array.from({ length: 48 }, (_, i) => ({
   contributions: (i % 4) * 3,
 }));
 
+test("artistic treatments are deterministic and approved drawings keep their own presentation", () => {
+  assert.equal(domain.nodePresentation({ id: "example-0" }), "poster");
+  assert.equal(new Set(posts.map(domain.nodePresentation)).size, 3);
+  assert.equal(
+    domain.nodePresentation({ id: "example-0", strokes: [{}] }),
+    "drawing",
+  );
+  const layout = domain.layoutPosts(posts);
+  assert.ok(layout.every((p) => p.visual !== "poster" || p.height >= 280));
+  assert.notEqual(layout[0].y, layout[1].y);
+});
+
+test("illustrated landmarks are local, bounded and independent from user content", async () => {
+  const file = path.join(__dirname, "../public/assets/spatial-islands-v2.webp"),
+    meta = await require("sharp")(file).metadata();
+  assert.equal(meta.width, 768);
+  assert.equal(meta.height, 768);
+  assert.equal(meta.hasAlpha, true);
+  assert.ok(fs.statSync(file).size < 200000);
+  const source = fs.readFileSync(
+    path.join(__dirname, "../src/spatial-wall/SpatialCanvas.jsx"),
+    "utf8",
+  );
+  assert.match(source, /sw-overview-labels/);
+  assert.match(source, /detail=/);
+});
+
 test("all finite-edition slots fit the board without overlapping, including organic card sizes", () => {
   const laidOut = domain.layoutPosts(posts);
   for (const a of laidOut) {
@@ -107,7 +134,7 @@ test("the deployed wall loads the 2D bundle without the old 3D runtime and compr
   const publicPath = path.join(__dirname, "../public"),
     html = fs.readFileSync(path.join(publicPath, "creative.html"), "utf8"),
     sw = fs.readFileSync(path.join(publicPath, "service-worker.js"), "utf8");
-  assert.match(html, /spatial-wall\.bundle\.js\?v=1/);
+  assert.match(html, /spatial-wall\.bundle\.js\?v=2/);
   assert.doesNotMatch(html, /creative-3d|creative-world|three|webgl/i);
   assert.match(sw, /spatial-wall\.bundle/);
   assert.doesNotMatch(sw, /"\/creative-3d\.js"/);

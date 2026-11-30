@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import React from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { CITIES } from "./domain";
+import Modal from "./Modal";
 export default function AlgorithmTuner({
   filters,
   onChange,
@@ -8,132 +9,111 @@ export default function AlgorithmTuner({
   setOpen,
   period,
   setPeriod,
+  children,
 }) {
-  const root = useRef(null);
-  useEffect(() => {
-    if (!open) return;
-    const key = (e) => {
-        if (e.key === "Escape") setOpen(false);
-      },
-      outside = (e) => {
-        if (!root.current?.contains(e.target)) setOpen(false);
-      };
-    document.addEventListener("keydown", key);
-    document.addEventListener("pointerdown", outside);
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.removeEventListener("pointerdown", outside);
-    };
-  }, [open, setOpen]);
   return (
-    <div className="sw-tuner" ref={root}>
-      <div className="sw-editions" role="group" aria-label="Edición del muro">
-        {[
-          ["morning", "Mañana"],
-          ["night", "Noche"],
-          ["archive", "Joyas"],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={period === id}
-            onClick={() => setPeriod(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+    <div className="sw-tuner">
       <button
         type="button"
         className={`sw-icon ${open ? "is-active" : ""}`}
         aria-expanded={open}
-        aria-controls="sw-filters"
+        aria-haspopup="dialog"
         aria-label="Ajustar cercanía y profundidad"
-        title="Ajustar cercanía y profundidad"
+        title="Tu muro"
         onClick={() => setOpen(!open)}
       >
-        <SlidersHorizontal size={20} />
+        <SlidersHorizontal size={21} />
       </button>
       {open && (
-        <section
-          className="sw-filter-panel"
-          id="sw-filters"
-          aria-label="Ajustes del muro"
-        >
-          <div className="flex items-center justify-between">
-            <h2>Tu edición</h2>
+        <Modal title="Tu muro" onClose={() => setOpen(false)}>
+          <div id="sw-filters" className="sw-settings">
+            <fieldset>
+              <legend>Edición</legend>
+              <div
+                className="sw-editions"
+                role="group"
+                aria-label="Edición del muro"
+              >
+                {[
+                  ["morning", "Mañana"],
+                  ["night", "Noche"],
+                  ["archive", "Joyas"],
+                ].map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={period === id}
+                    onClick={() => setPeriod(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <label>
+              Municipio
+              <select
+                aria-label="Municipio"
+                value={filters.city}
+                onChange={(e) => onChange({ ...filters, city: e.target.value })}
+              >
+                <option value="">Toda la comunidad</option>
+                {CITIES.map((city) => (
+                  <option key={city}>{city}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Cercanía{" "}
+              <output>
+                {!filters.city
+                  ? "Comunidad"
+                  : filters.reach === 0
+                    ? "Mi municipio"
+                    : filters.reach === 50
+                      ? "Área metropolitana"
+                      : "Comunidad"}
+              </output>
+              <input
+                aria-label="Cercanía"
+                type="range"
+                min="0"
+                max="100"
+                step="50"
+                value={filters.reach}
+                disabled={!filters.city}
+                onChange={(e) =>
+                  onChange({ ...filters, reach: Number(e.target.value) })
+                }
+              />
+            </label>
+            <label>
+              Profundidad mínima{" "}
+              <output>
+                {filters.depth === 0 ? "Todas" : `${filters.depth} / 100`}
+              </output>
+              <input
+                aria-label="Profundidad mínima"
+                type="range"
+                min="0"
+                max="100"
+                step="25"
+                value={filters.depth}
+                onChange={(e) =>
+                  onChange({ ...filters, depth: Number(e.target.value) })
+                }
+              />
+            </label>
             <button
               type="button"
-              className="sw-icon"
-              aria-label="Cerrar ajustes"
-              title="Cerrar ajustes"
-              onClick={() => setOpen(false)}
+              className="sw-text-button"
+              onClick={() => onChange({ city: "", reach: 100, depth: 0 })}
             >
-              <X size={18} />
+              Restablecer ajustes
             </button>
+            {children}
           </div>
-          <label>
-            Municipio
-            <select
-              aria-label="Municipio"
-              value={filters.city}
-              onChange={(e) => onChange({ ...filters, city: e.target.value })}
-            >
-              <option value="">Toda la comunidad</option>
-              {CITIES.map((city) => (
-                <option key={city}>{city}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Cercanía{" "}
-            <output>
-              {!filters.city
-                ? "Comunidad"
-                : filters.reach === 0
-                  ? "Mi municipio"
-                  : filters.reach === 50
-                    ? "Área metropolitana"
-                    : "Comunidad"}
-            </output>
-            <input
-              aria-label="Cercanía"
-              type="range"
-              min="0"
-              max="100"
-              step="50"
-              value={filters.reach}
-              disabled={!filters.city}
-              onChange={(e) =>
-                onChange({ ...filters, reach: Number(e.target.value) })
-              }
-            />
-          </label>
-          <label>
-            Profundidad mínima{" "}
-            <output>
-              {filters.depth === 0 ? "Todas" : `${filters.depth} / 100`}
-            </output>
-            <input
-              aria-label="Profundidad mínima"
-              type="range"
-              min="0"
-              max="100"
-              step="25"
-              value={filters.depth}
-              onChange={(e) =>
-                onChange({ ...filters, depth: Number(e.target.value) })
-              }
-            />
-          </label>
-          <button
-            type="button"
-            className="sw-text-button"
-            onClick={() => onChange({ city: "", reach: 100, depth: 0 })}
-          >
-            Restablecer ajustes
-          </button>
-        </section>
+        </Modal>
       )}
     </div>
   );

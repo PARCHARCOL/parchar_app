@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import Panzoom from "@panzoom/panzoom";
-import { Plus, Minus, Scan, Focus } from "lucide-react";
+import {
+  Plus,
+  Minus,
+  Scan,
+  Focus,
+  MapPin,
+  Clapperboard,
+  MessagesSquare,
+  Feather,
+} from "lucide-react";
 import { BOARD, TOPICS, islandOrigin } from "./domain";
 import PostNode from "./PostNode";
 export default function SpatialCanvas({
@@ -10,6 +19,7 @@ export default function SpatialCanvas({
   onOpen,
   visited,
   onCreate,
+  onTopic,
   cameraRef,
   now,
 }) {
@@ -41,7 +51,7 @@ export default function SpatialCanvas({
     const initial = saved || {
       scale: s,
       x: (ox - (BOARD.width / 2) * (1 - s)) / s - origin.x,
-      y: (24 - (BOARD.height / 2) * (1 - s)) / s - origin.y,
+      y: (12 - (BOARD.height / 2) * (1 - s)) / s - origin.y,
     };
     const pz = Panzoom(element, {
       canvas: true,
@@ -104,7 +114,7 @@ export default function SpatialCanvas({
         h = host.clientHeight,
         s = w < 370 ? (w - 32) / 330 : 1;
       const offsetX = w < 700 ? (w - 310 * s) / 2 : 24,
-        offsetY = 24;
+        offsetY = 12;
       pz.zoom(s, { animate: false });
       pz.pan(
         (offsetX - (BOARD.width / 2) * (1 - s)) / s - origin.x,
@@ -119,7 +129,7 @@ export default function SpatialCanvas({
     resize.observe(host);
     const initialTimer = setTimeout(() => {
       initialized = true;
-      update({ detail: { ...pz.getPan(), scale: pz.getScale() } });
+      update();
     }, 0);
     const wheel = (e) => pz.zoomWithWheel(e);
     host.addEventListener("wheel", wheel, { passive: false });
@@ -154,7 +164,7 @@ export default function SpatialCanvas({
     const host = viewport.current,
       s = Math.min(
         (host.clientWidth - 24) / BOARD.width,
-        (host.clientHeight - 24) / BOARD.height,
+        Math.max(120, host.clientHeight - 140) / BOARD.height,
       );
     panzoom.current.zoom(s, { animate: false });
     panzoom.current.pan(
@@ -167,6 +177,7 @@ export default function SpatialCanvas({
     <div
       ref={viewport}
       className="sw-canvas"
+      data-overview={camera.scale < 0.48}
       tabIndex="0"
       aria-label="Mapa de publicaciones"
       onKeyDown={(e) => {
@@ -217,6 +228,17 @@ export default function SpatialCanvas({
         className="sw-board"
         style={{ width: BOARD.width, height: BOARD.height }}
       >
+        <svg
+          className="sw-connections"
+          width={BOARD.width}
+          height={BOARD.height}
+          aria-hidden="true"
+        >
+          <path
+            d="M 650 750 C 1600 650 1500 650 2150 750 S 2400 1900 2150 2550 S 1400 2600 650 2550 S 100 1400 650 750"
+            fill="none"
+          />
+        </svg>
         {TOPICS.map((t, i) => {
           const origin = islandOrigin(i);
           return (
@@ -230,9 +252,19 @@ export default function SpatialCanvas({
               }}
               aria-label={t.name}
             >
-              <span className="sw-island-number">0{i + 1}</span>
-              <h2>{t.name}</h2>
-              <p>{t.short}</p>
+              <span
+                className="sw-island-art"
+                style={{
+                  "--art-x": `${(i % 2) * 100}%`,
+                  "--art-y": `${Math.floor(i / 2) * 100}%`,
+                }}
+                aria-hidden="true"
+              />
+              <div className="sw-island-heading">
+                <span className="sw-island-number">0{i + 1}</span>
+                <h2>{t.name}</h2>
+                <p>{t.short}</p>
+              </div>
             </section>
           );
         })}
@@ -243,9 +275,55 @@ export default function SpatialCanvas({
             visited={visited.has(post.id)}
             onOpen={onOpen}
             now={now}
+            scale={camera.scale}
+            detail={
+              camera.scale < 0.26
+                ? "pin"
+                : camera.scale < 0.64
+                  ? "summary"
+                  : "full"
+            }
           />
         ))}
       </div>
+      {camera.scale < 0.48 && (
+        <div className="sw-overview-labels">
+          {TOPICS.map((t, i) => {
+            const origin = islandOrigin(i),
+              x =
+                (origin.x + 540) * camera.scale +
+                (BOARD.width / 2) * (1 - camera.scale) +
+                camera.x * camera.scale,
+              y =
+                (origin.y + 50) * camera.scale +
+                (BOARD.height / 2) * (1 - camera.scale) +
+                camera.y * camera.scale,
+              Icon = [MapPin, Clapperboard, MessagesSquare, Feather][i];
+            if (
+              x < -80 ||
+              x > size.width + 80 ||
+              y < -40 ||
+              y > size.height + 60
+            )
+              return null;
+            return (
+              <button
+                key={t.id}
+                className="sw-landmark panzoom-exclude"
+                style={{
+                  left: Math.max(62, Math.min(size.width - 62, x)),
+                  top: Math.max(64, Math.min(size.height - 64, y)),
+                }}
+                onClick={() => onTopic(t.id)}
+                aria-label={`Explorar ${t.name}`}
+              >
+                <Icon size={18} />
+                <span>{t.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="sw-map-tools panzoom-exclude">
         <button
           className="sw-icon"
