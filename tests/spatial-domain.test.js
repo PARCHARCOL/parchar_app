@@ -134,7 +134,7 @@ test("the deployed wall loads the 2D bundle without the old 3D runtime and compr
   const publicPath = path.join(__dirname, "../public"),
     html = fs.readFileSync(path.join(publicPath, "creative.html"), "utf8"),
     sw = fs.readFileSync(path.join(publicPath, "service-worker.js"), "utf8");
-  assert.match(html, /spatial-wall\.bundle\.js\?v=2/);
+  assert.match(html, /spatial-wall\.bundle\.js\?v=3/);
   assert.doesNotMatch(html, /creative-3d|creative-world|three|webgl/i);
   assert.match(sw, /spatial-wall\.bundle/);
   assert.doesNotMatch(sw, /"\/creative-3d\.js"/);

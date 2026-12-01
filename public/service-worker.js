@@ -1,10 +1,10 @@
-const CACHE_NAME = "parchar-shell-v216";
+const CACHE_NAME = "parchar-shell-v217";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [
   "/creative.html",
   "/creative-render.js",
-  "/spatial-wall.bundle.js?v=2",
+  "/spatial-wall.bundle.js?v=3",
   "/spatial-wall.css?v=2",
   "/assets/spatial-islands-v2.webp",
   "/assets/ui/wall-grid.svg",
@@ -137,7 +137,7 @@ self.addEventListener("fetch", (event) => {
       if (response.status === 200) {
         const html = await response.clone().text();
         // Do not replace the installed app with a hosting-provider waiting page.
-        if (html.includes('class="splash"') || html.includes('class="theme-body') || html.includes('class="spatial-body"')) {
+        if (html.includes('class="splash"') || html.includes('class="theme-body') || html.includes('class="spatial-body"') || html.includes('class="planet-body"')) {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(request, response.clone());
         }
@@ -197,7 +197,7 @@ self.addEventListener("fetch", (event) => {
     event.waitUntil(refresh.catch(() => {}));
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const worldAsset = /^\/(?:creative[a-z0-9.-]*|spatial-wall[a-z0-9.-]*)\.(?:js|css)$/i.test(url.pathname);
+        const worldAsset = /^\/(?:creative[a-z0-9.-]*|spatial-wall[a-z0-9.-]*|planet[a-z0-9.-]*)\.(?:js|css)$/i.test(url.pathname);
         const cached = await cache.match(request, { ignoreSearch: !worldAsset });
         if (cached) return cached;
         return refresh;

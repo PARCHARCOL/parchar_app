@@ -1,0 +1,540 @@
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { RADIUS } from "./spec";
+import { random, unit } from "./layout";
+import { createHorizonCuller } from "./visibility";
+const Y = new THREE.Vector3(0, 1, 0);
+const material = (color, extra = {}) => {
+  const { roughness = 0.86, metalness = 0, ...shared } = extra;
+  return metalness > 0 || roughness < 0.4
+    ? new THREE.MeshStandardMaterial({ color, roughness, metalness, ...shared })
+    : new THREE.MeshLambertMaterial({ color, ...shared });
+};
+function add(parent, geometry, mat, x = 0, y = 0, z = 0) {
+  const mesh = new THREE.Mesh(geometry, mat);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+const rounded = (x, y, z, r = 0.06) => new RoundedBoxGeometry(x, y, z, 2, r);
+export function anchor(group, normal, height = 0) {
+  group.position.copy(normal).multiplyScalar(RADIUS + height);
+  group.quaternion.setFromUnitVectors(Y, normal);
+  return group;
+}
+
+export function makeStage(scene, textures, layout, palette) {
+  const groundMaterial = material(palette.ground, {
+    map: textures.grass,
+    roughness: 1,
+  });
+  const planet = add(
+    scene,
+    new THREE.SphereGeometry(RADIUS, 96, 48),
+    groundMaterial,
+  );
+  planet.castShadow = false;
+  planet.name = "planeta";
+  const stone = material("#d1c6b3", { map: textures.stone }),
+    wood = material("#e1b883", { map: textures.wood }),
+    wall = material("#f4ead5"),
+    roof = material("#c97650", { roughness: 0.64 }),
+    glass = material("#78a8a8", { roughness: 0.19, metalness: 0.3 }),
+    dark = material("#594e58"),
+    leaf = material("#477737"),
+    leafLight = material("#689748"),
+    leafDark = material("#38603d");
+  const props = new THREE.Group();
+  scene.add(props);
+  const home = anchor(new THREE.Group(), layout.landmarks[0].normal);
+  home.name = "casa";
+  props.add(home);
+  add(home, rounded(5.8, 0.22, 4.6), stone, 0, 0.1, 0);
+  add(home, rounded(5.2, 2.65, 4), wall, 0, 1.45, 0);
+  add(home, rounded(1.18, 2.1, 0.12), wood, -0.65, 1.18, 2.05);
+  add(home, rounded(0.68, 1.3, 0.05, 0.03), glass, -0.65, 1.48, 2.13);
+  add(
+    home,
+    new THREE.SphereGeometry(0.05, 8, 6),
+    material("#e5bd54", { metalness: 0.7 }),
+    -0.22,
+    1.2,
+    2.15,
+  );
+  for (const x of [1.2, -1.92]) {
+    add(home, rounded(1.05, 1.22, 0.17), wood, x, 1.67, 2.06);
+    add(home, rounded(0.87, 1.04, 0.08, 0.03), glass, x, 1.67, 2.17);
+    add(home, rounded(0.04, 1.03, 0.03, 0.01), wall, x, 1.67, 2.23);
+    add(home, rounded(0.88, 0.04, 0.03, 0.01), wall, x, 1.67, 2.23);
+  }
+  for (const side of [-1, 1]) {
+    const panel = add(
+      home,
+      rounded(3.24, 0.14, 4.6, 0.04),
+      roof,
+      side * 1.47,
+      3.45,
+      0,
+    );
+    panel.rotation.z = side * -0.415;
+  }
+  for (const z of [-2.01, 2.01]) {
+    const gable = new THREE.BufferGeometry();
+    gable.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(
+        [-2.6, 2.77, z, 2.6, 2.77, z, 0, 3.98, z],
+        3,
+      ),
+    );
+    gable.computeVertexNormals();
+    add(home, gable, material("#f4ead5", { side: THREE.DoubleSide }));
+  }
+  for (let z = -2.25; z <= 2.3; z += 0.48) {
+    for (const side of [-1, 1]) {
+      const beam = add(
+        home,
+        rounded(3.24, 0.055, 0.055, 0.02),
+        roof,
+        side * 1.47,
+        3.54,
+        z,
+      );
+      beam.rotation.z = side * -0.415;
+    }
+  }
+  add(home, rounded(1.65, 0.13, 1.15), stone, -0.65, 0.2, 2.45);
+  add(home, rounded(1.8, 0.12, 0.5), stone, -0.65, 0.06, 3.1);
+  for (const x of [-2.35, 2.35]) {
+    add(
+      home,
+      new THREE.CylinderGeometry(0.38, 0.25, 0.55, 12),
+      material("#af7051"),
+      x,
+      0.5,
+      2.55,
+    );
+    add(home, new THREE.SphereGeometry(0.46, 10, 8), leaf, x, 0.9, 2.55);
+  }
+  const pond = anchor(new THREE.Group(), layout.landmarks[1].normal, 0.05);
+  props.add(pond);
+  const rim = add(
+    pond,
+    new THREE.TorusGeometry(1.35, 0.16, 8, 40),
+    stone,
+    0,
+    0.12,
+    0,
+  );
+  rim.rotation.x = Math.PI / 2;
+  const water = add(
+    pond,
+    new THREE.CircleGeometry(1.24, 48),
+    material("#49b8c7", { roughness: 0.18, metalness: 0.26 }),
+    0,
+    0.12,
+    0,
+  );
+  water.rotation.x = -Math.PI / 2;
+  water.castShadow = false;
+  const ripples = [];
+  for (const r of [0.36, 0.7, 1.02]) {
+    const ring = add(
+      pond,
+      new THREE.RingGeometry(r, r + 0.022, 40),
+      new THREE.MeshBasicMaterial({
+        color: "#d0fffc",
+        transparent: true,
+        opacity: 0.35,
+        side: THREE.DoubleSide,
+      }),
+      0,
+      0.13,
+      0,
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.castShadow = false;
+    ripples.push(ring);
+  }
+  const garden = anchor(new THREE.Group(), layout.landmarks[3].normal);
+  props.add(garden);
+  for (const x of [-1, 1]) {
+    add(garden, rounded(0.15, 0.8, 0.15), dark, x, 0.4, 0);
+    add(garden, rounded(0.15, 0.8, 0.15), dark, x, 0.4, 0.7);
+  }
+  for (let z = -0.1; z < 0.95; z += 0.22)
+    add(garden, rounded(2.7, 0.1, 0.16), wood, 0, 0.85, z);
+  for (const y of [1.13, 1.42])
+    add(garden, rounded(2.7, 0.18, 0.09), wood, 0, y, -0.1);
+  const gazebo = anchor(new THREE.Group(), layout.landmarks[2].normal);
+  props.add(gazebo);
+  add(
+    gazebo,
+    new THREE.CylinderGeometry(2.7, 2.8, 0.22, 24),
+    stone,
+    0,
+    0.11,
+    0,
+  );
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    add(
+      gazebo,
+      new THREE.CylinderGeometry(0.07, 0.09, 2.7, 8),
+      wood,
+      Math.sin(a) * 2.15,
+      1.5,
+      Math.cos(a) * 2.15,
+    );
+  }
+  const cap = add(
+    gazebo,
+    new THREE.ConeGeometry(2.9, 1.45, 6),
+    material("#547980", { metalness: 0.18 }),
+    0,
+    3.3,
+    0,
+  );
+  cap.rotation.y = Math.PI / 6;
+
+  // A real ribbon follows the sphere; it is not a flat decal or a road through empty space.
+  const positions = [],
+    uvs = [],
+    indices = [],
+    segments = 256;
+  for (let i = 0; i <= segments; i++) {
+    const a = (i / segments) * Math.PI * 2;
+    for (const side of [-1, 1]) {
+      const n = unit(side * 0.042, Math.cos(a), Math.sin(a));
+      positions.push(...n.multiplyScalar(RADIUS + 0.032).toArray());
+      uvs.push(side === -1 ? 0 : 1, i / 8);
+    }
+    if (i < segments) {
+      const v = i * 2;
+      indices.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+    }
+  }
+  const road = new THREE.BufferGeometry();
+  road.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  road.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  road.setIndex(indices);
+  road.computeVertexNormals();
+  const roadMesh = add(
+    scene,
+    road,
+    material("#ddccb1", { map: textures.stone, side: THREE.DoubleSide }),
+  );
+  roadMesh.castShadow = false;
+  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.25, 2.8, 9),
+    crownGeo = new THREE.SphereGeometry(1, 12, 8),
+    v = crownGeo.attributes.position;
+  for (let i = 0; i < v.count; i++) {
+    const a = v.getX(i),
+      b = v.getY(i),
+      c = v.getZ(i),
+      s = 1 + 0.07 * Math.sin(a * 13 + b * 9 + c * 11);
+    v.setXYZ(i, a * s, b * s, c * s);
+  }
+  crownGeo.computeVertexNormals();
+  const trunks = new THREE.InstancedMesh(trunkGeo, wood, layout.trees.length),
+    crowns = new THREE.InstancedMesh(
+      crownGeo,
+      material("#ffffff"),
+      layout.trees.length * 4,
+    ),
+    buds = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.27, 8, 6),
+      leafLight,
+      layout.trees.length * 5,
+    );
+  trunks.castShadow = crowns.castShadow = true;
+  trunks.receiveShadow = crowns.receiveShadow = true;
+  scene.add(trunks, crowns, buds);
+  const temp = new THREE.Object3D(),
+    root = new THREE.Object3D(),
+    matrix = new THREE.Matrix4();
+  layout.trees.forEach((t, i) => {
+    anchor(root, t.normal);
+    root.scale.setScalar(t.scale);
+    root.updateMatrix();
+    temp.position.set(0, 1.38, 0);
+    temp.scale.set(1, 1, 1);
+    temp.quaternion.identity();
+    temp.updateMatrix();
+    trunks.setMatrixAt(i, matrix.multiplyMatrices(root.matrix, temp.matrix));
+    for (let j = 0; j < 4; j++) {
+      const a = j * 2.4;
+      temp.position.set(
+        Math.sin(a) * 0.66,
+        2.8 + (j % 2) * 0.5,
+        Math.cos(a) * 0.66,
+      );
+      temp.scale.set(1.07, 0.95, 1.07);
+      temp.updateMatrix();
+      crowns.setMatrixAt(
+        i * 4 + j,
+        matrix.multiplyMatrices(root.matrix, temp.matrix),
+      );
+      crowns.setColorAt(
+        i * 4 + j,
+        new THREE.Color(
+          ["#619449", "#4f803d", "#729e4f", "#477449"][(i + j) % 4],
+        ),
+      );
+    }
+    for (let j = 0; j < 5; j++) {
+      temp.position.set(
+        Math.sin(j * 2.4) * 1.05,
+        3.1 + Math.cos(j * 1.5) * 0.6,
+        Math.cos(j * 2.4) * 1.05,
+      );
+      temp.scale.set(1, 1, 1);
+      temp.updateMatrix();
+      buds.setMatrixAt(
+        i * 5 + j,
+        matrix.multiplyMatrices(root.matrix, temp.matrix),
+      );
+    }
+  });
+  const rnd = random(55),
+    tuftGeo = new THREE.BufferGeometry(),
+    blade = [];
+  for (let j = 0; j < 5; j++) {
+    const a = j * 2.4,
+      x = Math.cos(a) * 0.045,
+      z = Math.sin(a) * 0.045;
+    blade.push(
+      x - 0.015,
+      0,
+      z,
+      x + 0.015,
+      0,
+      z,
+      x + 0.03,
+      0.16 + j * 0.013,
+      z - 0.035,
+    );
+  }
+  tuftGeo.setAttribute("position", new THREE.Float32BufferAttribute(blade, 3));
+  tuftGeo.computeVertexNormals();
+  const grass = new THREE.InstancedMesh(
+    tuftGeo,
+    material("#76a354", { side: THREE.DoubleSide }),
+    1300,
+  );
+  scene.add(grass);
+  grass.receiveShadow = true;
+  for (let i = 0; i < 1300; i++) {
+    const n = unit(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5);
+    anchor(temp, n, 0.015);
+    temp.scale.setScalar(0.65 + rnd() * 0.7);
+    temp.updateMatrix();
+    grass.setMatrixAt(i, temp.matrix);
+  }
+  const stones = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(0.43, 1),
+    material("#a4aaa0", { map: textures.stone }),
+    22,
+  );
+  scene.add(stones);
+  for (let i = 0; i < 22; i++) {
+    const n = unit(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5);
+    anchor(temp, n, -0.1);
+    temp.scale.set(0.7 + rnd(), 0.5 + rnd() * 0.4, 0.6 + rnd());
+    temp.updateMatrix();
+    stones.setMatrixAt(i, temp.matrix);
+  }
+  stones.castShadow = true;
+  const flowers = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.09, 6, 4),
+      material("#efb7d8"),
+      320,
+    ),
+    stems = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.012, 0.016, 0.32, 4),
+      leafDark,
+      64,
+    );
+  scene.add(flowers, stems);
+  for (let i = 0; i < 64; i++) {
+    const n = layout.landmarks[3].normal
+      .clone()
+      .add(
+        new THREE.Vector3(
+          (rnd() - 0.5) * 0.16,
+          (rnd() - 0.5) * 0.05,
+          (rnd() - 0.5) * 0.16,
+        ),
+      )
+      .normalize();
+    anchor(root, n, 0.015);
+    root.scale.setScalar(0.7 + rnd() * 0.5);
+    root.updateMatrix();
+    temp.scale.set(1, 1, 1);
+    temp.quaternion.identity();
+    temp.position.set(0, 0.16, 0);
+    temp.updateMatrix();
+    stems.setMatrixAt(i, matrix.multiplyMatrices(root.matrix, temp.matrix));
+    for (let j = 0; j < 5; j++) {
+      temp.position.set(
+        Math.sin(j * 1.256) * 0.07,
+        0.33,
+        Math.cos(j * 1.256) * 0.07,
+      );
+      temp.scale.set(0.65, 0.4, 1);
+      temp.updateMatrix();
+      flowers.setMatrixAt(
+        i * 5 + j,
+        matrix.multiplyMatrices(root.matrix, temp.matrix),
+      );
+      flowers.setColorAt(
+        i * 5 + j,
+        new THREE.Color(["#ffca72", "#efb6d4", "#d6b7ff"][i % 3]),
+      );
+    }
+  }
+  const cull = createHorizonCuller(
+    [trunks, crowns, buds, grass, stones, flowers, stems],
+    props,
+  );
+  return { groundMaterial, planet, home, water, ripples, layout, cull };
+}
+
+export function makeExplorer() {
+  const group = new THREE.Group(),
+    ivory = material("#f7ebce"),
+    purple = material("#795490"),
+    gold = material("#e7b75c"),
+    visor = material("#397883", { roughness: 0.15, metalness: 0.5 }),
+    boots = material("#414752");
+  add(group, new THREE.CapsuleGeometry(0.23, 0.33, 5, 10), ivory, 0, 0.91, 0);
+  add(group, new THREE.SphereGeometry(0.3, 16, 12), ivory, 0, 1.43, 0);
+  const face = add(
+    group,
+    new THREE.SphereGeometry(0.245, 16, 10),
+    visor,
+    0,
+    1.43,
+    -0.12,
+  );
+  face.scale.set(1, 0.72, 0.7);
+  add(group, rounded(0.4, 0.42, 0.2), purple, 0, 1, 0.3);
+  const belt = add(
+    group,
+    new THREE.CylinderGeometry(0.255, 0.255, 0.08, 12),
+    gold,
+    0,
+    0.77,
+    0,
+  );
+  const legs = [],
+    arms = [];
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(side * 0.135, 0.69, 0);
+    add(leg, new THREE.CapsuleGeometry(0.095, 0.27, 4, 8), purple, 0, -0.22, 0);
+    add(leg, rounded(0.21, 0.17, 0.32), boots, 0, -0.52, -0.055);
+    group.add(leg);
+    legs.push(leg);
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.31, 1.08, 0);
+    add(arm, new THREE.CapsuleGeometry(0.083, 0.23, 4, 8), ivory, 0, -0.16, 0);
+    add(arm, new THREE.SphereGeometry(0.085, 8, 6), gold, 0, -0.37, 0);
+    group.add(arm);
+    arms.push(arm);
+  }
+  return {
+    group,
+    animate: (t, speed) => {
+      const stride = Math.min(1, speed / 3);
+      legs.forEach(
+        (l, i) =>
+          (l.rotation.x = Math.sin(t * 8 + i * Math.PI) * 0.65 * stride),
+      );
+      arms.forEach(
+        (a, i) =>
+          (a.rotation.x = -Math.sin(t * 8 + i * Math.PI) * 0.45 * stride),
+      );
+      belt.rotation.y = t * 0.02;
+    },
+  };
+}
+export function makeCompanion() {
+  const group = new THREE.Group(),
+    fur = material("#c98558"),
+    cream = material("#f4dcc0"),
+    black = material("#282f38");
+  const body = add(
+    group,
+    new THREE.SphereGeometry(0.29, 12, 10),
+    fur,
+    0,
+    0.38,
+    0,
+  );
+  body.scale.set(0.85, 1, 1.25);
+  add(group, new THREE.SphereGeometry(0.23, 12, 10), fur, 0, 0.64, -0.22);
+  const muzzle = add(
+    group,
+    new THREE.SphereGeometry(0.13, 10, 8),
+    cream,
+    0,
+    0.57,
+    -0.39,
+  );
+  muzzle.scale.set(1, 0.7, 0.8);
+  add(group, new THREE.SphereGeometry(0.045, 8, 6), black, 0, 0.61, -0.48);
+  for (const side of [-1, 1]) {
+    const ear = add(
+      group,
+      new THREE.ConeGeometry(0.095, 0.23, 10),
+      fur,
+      side * 0.15,
+      0.87,
+      -0.22,
+    );
+    ear.rotation.z = -side * 0.2;
+    add(
+      group,
+      new THREE.SphereGeometry(0.028, 8, 6),
+      black,
+      side * 0.1,
+      0.69,
+      -0.41,
+    );
+    for (const z of [-0.19, 0.2])
+      add(
+        group,
+        new THREE.CapsuleGeometry(0.065, 0.14, 4, 8),
+        cream,
+        side * 0.14,
+        0.16,
+        z,
+      );
+  }
+  const tail = add(
+    group,
+    new THREE.CapsuleGeometry(0.11, 0.36, 4, 10),
+    fur,
+    0,
+    0.46,
+    0.45,
+  );
+  tail.rotation.x = 0.7;
+  const tip = add(
+    tail,
+    new THREE.SphereGeometry(0.12, 10, 8),
+    cream,
+    0,
+    0.24,
+    0,
+  );
+  return {
+    group,
+    animate: (t) => {
+      tail.rotation.z = Math.sin(t * 2) * 0.25;
+      tip.scale.setScalar(1 + Math.sin(t * 1.3) * 0.03);
+    },
+  };
+}

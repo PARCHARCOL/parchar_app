@@ -1,0 +1,272 @@
+import React, { useState, useEffect, useRef } from "react";
+import {
+  ArrowLeft,
+  Footprints,
+  Globe2,
+  Settings2,
+  Plus,
+  Minus,
+  LocateFixed,
+  RotateCcw,
+  MapPin,
+} from "lucide-react";
+import Modal from "../spatial-wall/Modal";
+const PLACES = {
+  casa: "Una casa junto al sendero del jardín.",
+  fuente: "Agua y piedra en un rincón del planeta.",
+  jardin: "Flores, sombra y un lugar para detenerse.",
+  mirador: "Un mirador al otro lado del pequeño mundo.",
+};
+export default function App() {
+  const host = useRef(null),
+    engine = useRef(null),
+    stick = useRef(null),
+    [ready, setReady] = useState(false),
+    [error, setError] = useState(""),
+    [mode, setMode] = useState("orbit"),
+    [settings, setSettings] = useState(false),
+    [palette, setPalette] = useState("jardin"),
+    [quality, setQuality] = useState("auto"),
+    [near, setNear] = useState(null),
+    [place, setPlace] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    import("./scene")
+      .then(({ createPlanet }) => {
+        if (!alive) return;
+        try {
+          engine.current = createPlanet(host.current, {
+            onReady: () => setReady(true),
+            onError: setError,
+            onMode: setMode,
+            onNear: setNear,
+            onQuality: () => {},
+          });
+        } catch (e) {
+          console.error(e);
+          setError("No pudimos activar el 3D en este navegador.");
+        }
+      })
+      .catch(() =>
+        setError(
+          "No pudimos abrir el planeta. Revisa tu conexión e inténtalo de nuevo.",
+        ),
+      );
+    return () => {
+      alive = false;
+      engine.current?.dispose();
+    };
+  }, []);
+  useEffect(
+    () => engine.current?.setPaused(settings || !!place || !!error),
+    [settings, place, error],
+  );
+  const release = () => {
+    engine.current?.setInput(0, 0);
+    if (stick.current) {
+      stick.current.style.setProperty("--jx", "0px");
+      stick.current.style.setProperty("--jy", "0px");
+    }
+  };
+  const joystick = (e) => {
+    const rect = stick.current.getBoundingClientRect(),
+      dx = e.clientX - rect.left - rect.width / 2,
+      dy = e.clientY - rect.top - rect.height / 2,
+      r = 34,
+      l = Math.max(r, Math.hypot(dx, dy)),
+      x = dx / l,
+      y = dy / l;
+    stick.current.style.setProperty("--jx", `${x * r}px`);
+    stick.current.style.setProperty("--jy", `${y * r}px`);
+    engine.current?.setInput(x, -y);
+  };
+  return (
+    <div className="pl-app">
+      <main
+        ref={host}
+        id="planet-scene"
+        className="pl-scene"
+        aria-label="Planeta 3D"
+      >
+        {!ready && !error && (
+          <div className="pl-loading">
+            <img src="/assets/parchar-logo-home.png" alt="Parchar" />
+          </div>
+        )}
+      </main>
+      <header className="pl-header">
+        <a
+          href="/creative.html"
+          className="pl-icon"
+          title="Volver al Muro"
+          aria-label="Volver al Muro"
+        >
+          <ArrowLeft size={22} />
+        </a>
+        <div className="pl-brand">
+          <img src="/assets/parchar-logo-home.png" alt="Parchar" />
+          <div>
+            <h1>Planeta jardín</h1>
+            <span>Exploración</span>
+          </div>
+        </div>
+        <button
+          className="pl-icon"
+          title="Ajustes del planeta"
+          aria-label="Ajustes del planeta"
+          onClick={() => setSettings(true)}
+          disabled={!ready || !!error}
+        >
+          <Settings2 size={22} />
+        </button>
+      </header>
+      {ready && !error && (
+        <>
+          <div className="pl-modes" role="group" aria-label="Vista del planeta">
+            <button
+              aria-pressed={mode === "orbit"}
+              onClick={() => {
+                release();
+                engine.current.setMode("orbit");
+              }}
+            >
+              <Globe2 size={19} />
+              Órbita
+            </button>
+            <button
+              aria-pressed={mode === "walk"}
+              onClick={() => engine.current.setMode("walk")}
+            >
+              <Footprints size={19} />
+              Recorrer
+            </button>
+          </div>
+          <div className="pl-tools">
+            <button
+              className="pl-icon"
+              aria-label="Acercar"
+              title="Acercar"
+              onClick={() => engine.current.zoom(-0.6)}
+            >
+              <Plus size={22} />
+            </button>
+            <button
+              className="pl-icon"
+              aria-label="Alejar"
+              title="Alejar"
+              onClick={() => engine.current.zoom(0.6)}
+            >
+              <Minus size={22} />
+            </button>
+            <button
+              className="pl-icon"
+              aria-label="Volver al inicio"
+              title="Volver al inicio"
+              onClick={() => {
+                release();
+                engine.current.reset();
+              }}
+            >
+              <LocateFixed size={21} />
+            </button>
+          </div>
+          {mode === "walk" && (
+            <button
+              ref={stick}
+              className="pl-joystick"
+              aria-label="Control de movimiento"
+              title="Caminar"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                joystick(e);
+              }}
+              onPointerMove={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) joystick(e);
+              }}
+              onPointerUp={release}
+              onPointerCancel={release}
+              onLostPointerCapture={release}
+            >
+              <span />
+              <Footprints className="pl-stick-mark" size={20} />
+            </button>
+          )}
+          {mode === "walk" && near && (
+            <button className="pl-near" onClick={() => setPlace(near)}>
+              <MapPin size={17} />
+              {near.name}
+            </button>
+          )}
+        </>
+      )}
+      {error && (
+        <section className="pl-error" role="alert">
+          <h2>El planeta no pudo abrirse</h2>
+          <p>{error}</p>
+          <button onClick={() => location.reload()}>
+            <RotateCcw size={18} />
+            Reintentar
+          </button>
+          <a href="/creative.html">Volver al Muro</a>
+        </section>
+      )}
+      {settings && (
+        <Modal title="Ajustes del planeta" onClose={() => setSettings(false)}>
+          <fieldset className="pl-palette" role="radiogroup">
+            <legend>Paisaje</legend>
+            {[
+              ["jardin", "Jardín", "#5b8f39"],
+              ["turquesa", "Turquesa", "#337d70"],
+              ["dorado", "Dorado", "#9b9651"],
+            ].map(([id, label, color]) => (
+              <label
+                key={id}
+                className={palette===id?"is-selected":""}
+                title={label}
+                style={{ "--swatch": color }}
+              >
+                <input type="radio" name="planet-palette" aria-label={label} checked={palette===id} onChange={() => {
+                  setPalette(id);
+                  engine.current?.setPalette(id);
+                }}/>
+                <span />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <label className="pl-quality">
+            Calidad
+            <select
+              aria-label="Calidad"
+              value={quality}
+              onChange={(e) => {
+                setQuality(e.target.value);
+                engine.current?.setQuality(e.target.value);
+              }}
+            >
+              <option value="auto">Automática</option>
+              <option value="low">Ligera</option>
+              <option value="high">Detalle</option>
+            </select>
+          </label>
+          <button
+            className="pl-reset"
+            onClick={() => {
+              release();
+              engine.current?.reset();
+              setSettings(false);
+            }}
+          >
+            <LocateFixed size={18} />
+            Volver al inicio
+          </button>
+        </Modal>
+      )}
+      {place && (
+        <Modal title={place.name} onClose={() => setPlace(null)}>
+          <p className="pl-place-copy">{PLACES[place.id]}</p>
+        </Modal>
+      )}
+    </div>
+  );
+}

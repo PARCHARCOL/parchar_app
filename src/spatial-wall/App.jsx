@@ -12,6 +12,7 @@ import {
   X,
   LogIn,
   FlaskConical,
+  Globe2,
 } from "lucide-react";
 import {
   TOPICS,
@@ -459,6 +460,14 @@ export default function App() {
           </div>
         </div>
         <div className="sw-header-actions">
+          <a
+            className="sw-icon"
+            href="/planeta.html"
+            aria-label="Explorar planeta 3D"
+            title="Explorar planeta 3D"
+          >
+            <Globe2 size={21} />
+          </a>
           <button
             className="sw-icon"
             title={theme === "dark" ? "Usar modo claro" : "Usar modo oscuro"}

@@ -1,0 +1,521 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RADIUS, PLAYER_RADIUS, PALETTES } from "./spec";
+import { createLayout, obstaclesFor, random } from "./layout";
+import { createWalker } from "./physics";
+import { createTextures } from "./textures";
+import { makeStage, makeExplorer, makeCompanion } from "./models";
+
+export function createPlanet(
+  host,
+  { onReady, onError, onMode, onNear, onQuality },
+) {
+  const small = host.clientWidth < 700,
+    reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !small,
+    alpha: false,
+    powerPreference: "high-performance",
+  });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.28;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.domElement.setAttribute(
+    "aria-label",
+    "Planeta de Parchar en tres dimensiones",
+  );
+  renderer.domElement.setAttribute("role", "img");
+  const gl = renderer.getContext(),
+    debug = gl.getExtension("WEBGL_debug_renderer_info"),
+    software =
+      debug &&
+      /swiftshader|llvmpipe|basic render|software/i.test(
+        gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+      );
+  host.append(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(PALETTES.jardin.sky);
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.06, 600),
+    orbit = new OrbitControls(camera, renderer.domElement);
+  orbit.enablePan = false;
+  orbit.enableDamping = true;
+  orbit.dampingFactor = 0.08;
+  orbit.rotateSpeed = 0.65;
+  orbit.zoomSpeed = 0.7;
+  scene.add(new THREE.HemisphereLight("#fff7dd", "#737c89", 2.3));
+  const sun = new THREE.DirectionalLight("#fff0ce", 3.2);
+  sun.position.set(35, 55, 30);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -29;
+  sun.shadow.camera.right = sun.shadow.camera.top = 29;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 130;
+  sun.shadow.normalBias = 0.035;
+  sun.shadow.bias = -0.00015;
+  sun.shadow.radius = 2;
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight("#b8e1ed", 1.2);
+  fill.position.set(-40, -20, -25);
+  scene.add(fill);
+  const textures = createTextures(),
+    layout = createLayout(),
+    stage = makeStage(scene, textures, layout, PALETTES.jardin),
+    walker = createWalker(obstaclesFor(layout)),
+    avatar = makeExplorer(),
+    pet = makeCompanion();
+  scene.add(avatar.group, pet.group);
+  const shadowCanvas = document.createElement("canvas");
+  shadowCanvas.width = shadowCanvas.height = 64;
+  const sc = shadowCanvas.getContext("2d"),
+    sg = sc.createRadialGradient(32, 32, 2, 32, 32, 31);
+  sg.addColorStop(0, "#24362699");
+  sg.addColorStop(1, "#24362600");
+  sc.fillStyle = sg;
+  sc.fillRect(0, 0, 64, 64);
+  const shadowMap = new THREE.CanvasTexture(shadowCanvas),
+    contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9, 0.65),
+      new THREE.MeshBasicMaterial({
+        map: shadowMap,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+  scene.add(contactShadow);
+  const rnd = random(34),
+    stars = new Float32Array(450 * 3);
+  for (let i = 0; i < 450; i++) {
+    const n = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5)
+      .normalize()
+      .multiplyScalar(250 + rnd() * 100);
+    stars.set(n.toArray(), i * 3);
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.BufferAttribute(stars, 3));
+  const starfield = new THREE.Points(
+    starGeo,
+    new THREE.PointsMaterial({
+      color: "#fff4dc",
+      size: 0.28,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.6,
+      depthWrite: false,
+    }),
+  );
+  scene.add(starfield);
+  const input = { x: 0, y: 0 },
+    keys = new Set(),
+    touches = new Map(),
+    q = new THREE.Quaternion(),
+    basis = new THREE.Matrix4(),
+    zero = new THREE.Vector3();
+  let mode = "orbit",
+    state = walker.step(1 / 60, input, false),
+    distance = 5.4,
+    pitch = 0.28,
+    paused = false,
+    disposed = false,
+    frame,
+    last = performance.now(),
+    rendered = last,
+    elapsed = 0,
+    transition = null,
+    quality = "auto",
+    low = false,
+    slow = 0,
+    statsTime = last,
+    statsFrames = 0,
+    nearId = "",
+    dragDistance = 0;
+  const viewLook = new THREE.Vector3(),
+    targetEye = new THREE.Vector3(),
+    currentLook = new THREE.Vector3();
+  let fit = 60;
+  function resize() {
+    const w = host.clientWidth,
+      h = host.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(1, h);
+    camera.updateProjectionMatrix();
+    const oldFit = fit;
+    fit =
+      ((RADIUS + 5) /
+        (Math.tan(THREE.MathUtils.degToRad(55 / 2)) *
+          Math.min(1, camera.aspect))) *
+      1.28;
+    orbit.minDistance = fit * 0.7;
+    orbit.maxDistance = fit * 2.2;
+    if (mode === "orbit") {
+      if (!host.dataset.ready)
+        camera.position.set(0.5, 1.1, 0.65).normalize().multiplyScalar(fit);
+      else camera.position.multiplyScalar(fit / oldFit);
+    }
+    renderOnce();
+  }
+  function renderOnce() {
+    if (!disposed) {
+      camera.updateMatrixWorld();
+      renderer.render(scene, camera);
+    }
+  }
+  function setQuality(value) {
+    quality = ["auto", "low", "high"].includes(value) ? value : "auto";
+    low = quality === "low" || (quality === "auto" && software);
+    renderer.setPixelRatio(
+      Math.min(devicePixelRatio || 1, low ? 0.65 : small ? 1 : 1.25),
+    );
+    renderer.shadowMap.enabled = !low;
+    onQuality(low ? "Ligero" : "Detalle adaptable");
+    resize();
+  }
+  function updateActors(dt, t) {
+    avatar.group.visible = mode === "walk";
+    contactShadow.visible = mode === "walk";
+    contactShadow.position.copy(state.normal).multiplyScalar(RADIUS + 0.045);
+    contactShadow.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1),
+      state.normal,
+    );
+    pet.group.visible = true;
+    avatar.group.position
+      .copy(state.position)
+      .addScaledVector(state.normal, -PLAYER_RADIUS - 0.08);
+    basis.lookAt(zero, state.forward, state.normal);
+    avatar.group.quaternion.setFromRotationMatrix(basis);
+    avatar.animate(t, state.speed);
+    const side = new THREE.Vector3().crossVectors(state.forward, state.normal),
+      petNormal = state.normal
+        .clone()
+        .addScaledVector(state.forward, -0.12)
+        .addScaledVector(side, -0.1)
+        .normalize(),
+      petTarget = petNormal.multiplyScalar(RADIUS + 0.01);
+    pet.group.position.lerp(petTarget, 1 - Math.exp(-dt * 4));
+    if (pet.group.position.length() < RADIUS - 0.1)
+      pet.group.position.copy(petTarget);
+    pet.group.position.setLength(RADIUS + 0.01);
+    const up = pet.group.position.clone().normalize();
+    basis.lookAt(zero, state.forward, up);
+    pet.group.quaternion.setFromRotationMatrix(basis);
+    pet.animate(reduced ? 0 : t);
+  }
+  function walkCamera() {
+    viewLook.copy(state.position).addScaledVector(state.normal, 0.75);
+    targetEye
+      .copy(viewLook)
+      .addScaledVector(state.forward, -distance * Math.cos(pitch))
+      .addScaledVector(state.normal, distance * Math.sin(pitch) + 0.35);
+    targetEye.copy(walker.cameraPosition(viewLook, targetEye));
+  }
+  function switchMode(next) {
+    if (disposed || next === mode) return;
+    mode = next;
+    input.x = input.y = 0;
+    keys.clear();
+    touches.clear();
+    orbit.enabled = false;
+    walkCamera();
+    const toEye =
+        next === "walk"
+          ? targetEye.clone()
+          : new THREE.Vector3(0.5, 1.1, 0.65).normalize().multiplyScalar(fit),
+      toLook = next === "walk" ? viewLook.clone() : zero.clone();
+    transition = {
+      start: performance.now(),
+      fromEye: camera.position.clone(),
+      toEye,
+      fromLook: currentLook.clone(),
+      toLook,
+      fromUp: camera.up.clone(),
+      toUp: next === "walk" ? state.normal.clone() : new THREE.Vector3(0, 1, 0),
+    };
+    host.dataset.mode = next;
+    onMode(next);
+  }
+  function updateTransition(now) {
+    const t = Math.min(1, (now - transition.start) / (reduced ? 1 : 1100)),
+      ease = t * t * (3 - 2 * t),
+      a = transition.fromEye.clone().normalize(),
+      b = transition.toEye.clone().normalize();
+    q.setFromUnitVectors(a, b);
+    const turn = new THREE.Quaternion().slerpQuaternions(
+      new THREE.Quaternion(),
+      q,
+      ease,
+    );
+    camera.position
+      .copy(a.applyQuaternion(turn))
+      .multiplyScalar(
+        THREE.MathUtils.lerp(
+          transition.fromEye.length(),
+          transition.toEye.length(),
+          ease,
+        ),
+      );
+    currentLook.lerpVectors(transition.fromLook, transition.toLook, ease);
+    camera.up.lerpVectors(transition.fromUp, transition.toUp, ease).normalize();
+    camera.lookAt(currentLook);
+    if (t === 1) {
+      transition = null;
+      orbit.enabled = mode === "orbit";
+      orbit.target.copy(currentLook);
+    }
+  }
+  function update(now) {
+    if (disposed) return;
+    frame = requestAnimationFrame(update);
+    if (paused || document.hidden) {
+      last = now;
+      return;
+    }
+    if (small && now - rendered < 1000 / 40) return;
+    const dt = Math.min(0.2, (now - last) / 1000);
+    last = rendered = now;
+    elapsed += dt;
+    const move = {
+      x:
+        input.x +
+        (keys.has("d") || keys.has("arrowright") ? 1 : 0) -
+        (keys.has("a") || keys.has("arrowleft") ? 1 : 0),
+      y:
+        input.y +
+        (keys.has("w") || keys.has("arrowup") ? 1 : 0) -
+        (keys.has("s") || keys.has("arrowdown") ? 1 : 0),
+    };
+    state = walker.step(dt, move, mode === "walk" && !transition);
+    updateActors(dt, elapsed);
+    if (transition) updateTransition(now);
+    else if (mode === "walk") {
+      walkCamera();
+      camera.position.lerp(targetEye, 1 - Math.exp(-dt * 9));
+      currentLook.lerp(viewLook, 1 - Math.exp(-dt * 14));
+      camera.up.lerp(state.normal, 1 - Math.exp(-dt * 12)).normalize();
+      camera.lookAt(currentLook);
+    } else {
+      orbit.update();
+      currentLook.copy(orbit.target);
+    }
+    stage.ripples.forEach((r, i) => {
+      r.material.opacity = 0.2 + Math.sin(elapsed * 1.2 - i) * 0.1;
+    });
+    stage.cull(camera.position);
+    renderer.render(scene, camera);
+    statsFrames++;
+    if (now - statsTime > 800) {
+      const fps = (statsFrames * 1000) / (now - statsTime);
+      host.dataset.fps = fps.toFixed(0);
+      host.dataset.position = state.position
+        .toArray()
+        .map((v) => v.toFixed(3))
+        .join(",");
+      host.dataset.radius = state.position.length().toFixed(3);
+      host.dataset.drawCalls = String(renderer.info.render.calls);
+      host.dataset.triangles = String(renderer.info.render.triangles);
+      host.dataset.frames = String(renderer.info.render.frame);
+      host.dataset.quality = low ? "low" : "normal";
+      if (quality === "auto" && !low) {
+        slow = fps < 24 ? slow + 0.8 : Math.max(0, slow - 0.8);
+        if (slow > 5) {
+          low = true;
+          renderer.setPixelRatio(0.65);
+          renderer.shadowMap.enabled = false;
+          onQuality("Ligero automático");
+          resize();
+        }
+      }
+      statsFrames = 0;
+      statsTime = now;
+      const nearest =
+        mode === "walk"
+          ? layout.landmarks
+              .map((l) => ({
+                ...l,
+                distance: l.normal.distanceTo(state.normal) * RADIUS,
+              }))
+              .sort((a, b) => a.distance - b.distance)[0]
+          : null;
+      const id = nearest && nearest.distance < 7 ? nearest.id : "";
+      if (id !== nearId) {
+        nearId = id;
+        onNear(id ? nearest : null);
+      }
+    }
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  const wheel = (e) => {
+    if (mode !== "walk") return;
+    e.preventDefault();
+    distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.006, 3.2, 8);
+  };
+  renderer.domElement.addEventListener("wheel", wheel, { passive: false });
+  const down = (e) => {
+    if (mode !== "walk" || paused || transition) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    renderer.domElement.setPointerCapture(e.pointerId);
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      dragDistance = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  };
+  const move = (e) => {
+    const old = touches.get(e.pointerId);
+    if (!old || mode !== "walk") return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()],
+        d = Math.hypot(a.x - b.x, a.y - b.y);
+      distance = THREE.MathUtils.clamp(
+        distance + (dragDistance - d) * 0.018,
+        3.2,
+        8,
+      );
+      dragDistance = d;
+    } else {
+      walker.turn(-(e.clientX - old.x) * 0.006);
+      pitch = THREE.MathUtils.clamp(
+        pitch + (e.clientY - old.y) * 0.003,
+        0.12,
+        0.55,
+      );
+    }
+  };
+  const up = (e) => touches.delete(e.pointerId);
+  renderer.domElement.addEventListener("pointerdown", down);
+  renderer.domElement.addEventListener("pointermove", move);
+  renderer.domElement.addEventListener("pointerup", up);
+  renderer.domElement.addEventListener("pointercancel", up);
+  const keyDown = (e) => {
+      if (
+        mode !== "walk" ||
+        paused ||
+        e.target.closest("input,select,textarea,dialog")
+      )
+        return;
+      const k = e.key.toLowerCase();
+      if (
+        [
+          "w",
+          "a",
+          "s",
+          "d",
+          "arrowup",
+          "arrowdown",
+          "arrowleft",
+          "arrowright",
+        ].includes(k)
+      ) {
+        e.preventDefault();
+        keys.add(k);
+      }
+    },
+    keyUp = (e) => keys.delete(e.key.toLowerCase()),
+    blur = () => {
+      keys.clear();
+      input.x = input.y = 0;
+      walker.body.velocity.setZero();
+      touches.clear();
+      last = performance.now();
+    };
+  window.addEventListener("keydown", keyDown);
+  window.addEventListener("keyup", keyUp);
+  window.addEventListener("blur", blur);
+  document.addEventListener("visibilitychange", blur);
+  const lost = (e) => {
+    e.preventDefault();
+    onError(
+      "El navegador interrumpió el 3D. Puedes volver a abrir el planeta.",
+    );
+    paused = true;
+  };
+  renderer.domElement.addEventListener("webglcontextlost", lost);
+  setQuality("auto");
+  resize();
+  camera.lookAt(zero);
+  orbit.update();
+  pet.group.position.copy(
+    new THREE.Vector3(-0.1, 1, 0.12).normalize().multiplyScalar(RADIUS),
+  );
+  renderOnce();
+  host.dataset.ready = "true";
+  host.dataset.mode = mode;
+  onReady();
+  frame = requestAnimationFrame(update);
+  return {
+    setMode: switchMode,
+    setInput: (x, y) => {
+      input.x = x;
+      input.y = y;
+    },
+    zoom: (amount) => {
+      if (mode === "walk")
+        distance = THREE.MathUtils.clamp(distance + amount, 3.2, 8);
+      else {
+        camera.position.multiplyScalar(amount > 0 ? 1.12 : 0.89);
+        const length = THREE.MathUtils.clamp(
+          camera.position.length(),
+          orbit.minDistance,
+          orbit.maxDistance,
+        );
+        camera.position.setLength(length);
+      }
+    },
+    reset: () => {
+      walker.reset();
+      state = walker.step(1 / 60, input, false);
+      if (mode === "walk") {
+        walkCamera();
+        camera.position.copy(targetEye);
+        currentLook.copy(viewLook);
+        camera.up.copy(state.normal);
+        camera.lookAt(currentLook);
+      } else {
+        camera.position.set(0.5, 1.1, 0.65).normalize().multiplyScalar(fit);
+        orbit.target.copy(zero);
+        orbit.update();
+      }
+    },
+    setPalette: (id) => {
+      const p = PALETTES[id] || PALETTES.jardin;
+      stage.groundMaterial.color.set(p.ground);
+      scene.background.set(p.sky);
+    },
+    setQuality,
+    setPaused: (value) => {
+      paused = value;
+      blur();
+    },
+    dispose: () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      orbit.dispose();
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", blur);
+      document.removeEventListener("visibilitychange", blur);
+      renderer.domElement.removeEventListener("wheel", wheel);
+      renderer.domElement.removeEventListener("pointerdown", down);
+      renderer.domElement.removeEventListener("pointermove", move);
+      renderer.domElement.removeEventListener("pointerup", up);
+      renderer.domElement.removeEventListener("pointercancel", up);
+      renderer.domElement.removeEventListener("webglcontextlost", lost);
+      const gs = new Set(),
+        ms = new Set();
+      scene.traverse((o) => {
+        if (o.geometry) gs.add(o.geometry);
+        for (const m of [].concat(o.material || [])) ms.add(m);
+      });
+      gs.forEach((g) => g.dispose());
+      ms.forEach((m) => m.dispose());
+      textures.dispose();
+      shadowMap.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}

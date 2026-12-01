@@ -1,0 +1,446 @@
+.planet-body {
+  --ad-height: 125px;
+  --pl-ink: #fff7ff;
+  --pl-panel: #39224ef0;
+  margin: 0;
+  padding: 0 0 calc(var(--ad-height) + env(safe-area-inset-bottom, 0px));
+  height: 100dvh;
+  overflow: hidden;
+  background: #be90c9;
+  color: var(--pl-ink);
+  font:
+    16px/1.5 "Trebuchet MS",
+    "Segoe UI",
+    sans-serif;
+}
+.planet-body * {
+  box-sizing: border-box;
+  letter-spacing: 0;
+}
+.planet-body button,
+.planet-body a,
+.planet-body select {
+  font: inherit;
+}
+.planet-body button,
+.planet-body a {
+  touch-action: manipulation;
+}
+.planet-body button {
+  cursor: pointer;
+}
+.planet-body [hidden] {
+  display: none !important;
+}
+.planet-body button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.planet-body :focus-visible {
+  outline: 3px solid #ffcd58;
+  outline-offset: 4px;
+}
+#planet-root,
+.pl-app {
+  height: 100%;
+  min-height: 0;
+}
+.pl-app {
+  position: relative;
+  overflow: hidden;
+}
+.pl-scene {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.pl-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.pl-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #39215c;
+}
+.pl-loading img {
+  width: 210px;
+  max-width: 60%;
+  height: auto;
+}
+.pl-header {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  pointer-events: none;
+}
+.pl-header > * {
+  pointer-events: auto;
+}
+.pl-brand {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  text-shadow: 0 2px 7px #35194880;
+}
+.pl-brand img {
+  width: 54px;
+  height: 44px;
+  object-fit: contain;
+}
+.pl-brand h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 20px;
+  line-height: 1.1;
+}
+.pl-brand span {
+  display: block;
+  font-size: 12px;
+  color: #fff;
+}
+.pl-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 9px;
+  background: var(--pl-panel);
+  border: 1px solid #d7bfdf88;
+  color: #fff;
+  border-radius: 6px;
+  text-decoration: none;
+  box-shadow: 0 3px 10px #29173522;
+}
+.pl-icon svg {
+  width: 22px;
+  height: 22px;
+}
+.pl-modes {
+  position: absolute;
+  left: 50%;
+  top: 76px;
+  transform: translateX(-50%);
+  display: flex;
+  border: 1px solid #f5daff88;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--pl-panel);
+  box-shadow: 0 4px 18px #32194830;
+}
+.pl-modes button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 0;
+  color: #fff;
+  background: transparent;
+  font-size: 15px;
+}
+.pl-modes button[aria-pressed="true"] {
+  color: #39214b;
+  background: #ffda78;
+  font-weight: 700;
+}
+.pl-tools {
+  position: absolute;
+  right: 14px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.planet-body .pl-joystick {
+  position: absolute;
+  left: 16px;
+  bottom: 20px;
+  width: 106px;
+  height: 106px;
+  border: 1px solid #f4d9ffb0;
+  border-radius: 50%;
+  background: #3b244c77;
+  color: #fff;
+  touch-action: none;
+  box-shadow:
+    inset 0 0 0 13px #fff1,
+    0 4px 14px #39204a40;
+}
+.pl-joystick > span {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  left: 30px;
+  top: 30px;
+  border-radius: 50%;
+  background: #ffda78;
+  border: 2px solid #fff3c3;
+  transform: translate(var(--jx, 0px), var(--jy, 0px));
+  box-shadow: 0 2px 8px #2c143a55;
+  pointer-events: none;
+}
+.pl-stick-mark {
+  position: absolute;
+  left: 42px;
+  top: 42px;
+  color: #513154;
+  transform: translate(var(--jx, 0px), var(--jy, 0px));
+  pointer-events: none;
+}
+.pl-near {
+  position: absolute;
+  left: 50%;
+  top: 133px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 30px);
+  padding: 7px 10px;
+  min-height: 40px;
+  background: var(--pl-panel);
+  color: #fff;
+  border: 1px solid #dcc8e38a;
+  border-radius: 5px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pl-error {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  width: min(370px, calc(100% - 32px));
+  background: #39224f;
+  padding: 24px;
+  border: 1px solid #b799c9;
+  border-radius: 8px;
+  text-align: center;
+}
+.pl-error h2 {
+  font-size: 22px;
+  color: #fff;
+  margin: 0 0 12px;
+}
+.pl-error p {
+  font-size: 16px;
+}
+.pl-error button,
+.pl-error a,
+.pl-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #d1b9df;
+  border-radius: 5px;
+  color: #fff;
+  background: #593574;
+  text-decoration: none;
+  margin: 5px;
+}
+.planet-body .sw-dialog {
+  margin: auto;
+  padding: 20px;
+  width: min(430px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  background: #39224f;
+  border: 1px solid #c5a1d8;
+  border-radius: 8px;
+  color: #fff;
+  font:
+    16px/1.5 "Trebuchet MS",
+    "Segoe UI",
+    sans-serif;
+}
+.planet-body .sw-dialog::backdrop {
+  background: #25123288;
+}
+.planet-body .sw-dialog-head {
+  position: sticky;
+  top: -20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: #39224f;
+  padding: 5px 0 12px;
+}
+.planet-body .sw-dialog-head h2 {
+  font-size: 21px;
+  color: #fff;
+  margin: 0;
+}
+.planet-body .sw-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  padding: 8px;
+  border: 1px solid #c9addc;
+  border-radius: 5px;
+  background: #4b2a61;
+  color: #fff;
+}
+.pl-palette {
+  border: 0;
+  padding: 0;
+  margin: 20px 0;
+  display: flex;
+  gap: 10px;
+}
+.pl-palette legend {
+  padding: 0 0 12px;
+  font-weight: 700;
+}
+.pl-palette label {
+  position:relative;
+  cursor:pointer;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 8px 2px;
+  color: #fff;
+  font-size: 14px;
+}
+.pl-palette label.is-selected {
+  border-color: #ffda78;
+}
+.pl-palette input {position:absolute;width:1px;height:1px;opacity:0;}
+.pl-palette label:focus-within {outline:3px solid #ffda78;outline-offset:2px;}
+.pl-palette label span {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 2px solid #fff7;
+}
+.pl-quality {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 18px 0;
+}
+.pl-quality select {
+  width: 100%;
+  font-size: 16px;
+  color: #fff;
+  padding: 10px 12px;
+  background: #4b2a61;
+  border: 1px solid #c5a1d8;
+  border-radius: 5px;
+}
+.pl-place-copy {
+  font-size: 18px;
+  line-height: 1.7;
+}
+.planet-body > .ad-banner {
+  position: fixed;
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: var(--ad-height);
+  min-height: var(--ad-height);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.planet-body.ad-disabled {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (min-width: 1000px) {
+  .planet-body {
+    --ad-height: 150px;
+  }
+  .pl-header {
+    padding: 14px 20px;
+  }
+  .pl-tools {
+    right: 20px;
+    bottom: 20px;
+  }
+  .pl-joystick {
+    left: 22px;
+    bottom: 24px;
+  }
+}
+@media (max-width: 350px) {
+  .pl-header {
+    padding: 8px;
+    gap: 6px;
+  }
+  .pl-brand img {
+    width: 42px;
+  }
+  .pl-brand h1 {
+    font-size: 17px;
+  }
+  .pl-brand span {
+    font-size: 11px;
+  }
+  .pl-modes {
+    top: 70px;
+  }
+  .pl-near {
+    top: 123px;
+  }
+}
+@media (max-height: 520px) {
+  .planet-body {
+    --ad-height: 80px;
+  }
+  .pl-joystick {
+    width: 86px;
+    height: 86px;
+    left: 12px;
+    bottom: 12px;
+  }
+  .pl-joystick > span {
+    left: 20px;
+    top: 20px;
+  }
+  .pl-stick-mark {
+    left: 32px;
+    top: 32px;
+  }
+  .pl-brand h1 {
+    font-size: 17px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .pl-modes {
+    top: 12px;
+  }
+  .pl-near {
+    top: 66px;
+  }
+  .pl-brand h1,
+  .pl-brand span {
+    display: none;
+  }
+}
