@@ -24,7 +24,7 @@ export function anchor(group, normal, height = 0) {
   return group;
 }
 
-export function makeStage(scene, textures, layout, palette) {
+export function makeStage(scene, textures, layout, palette, style = {}) {
   const groundMaterial = material(palette.ground, {
     map: textures.grass,
     roughness: 1,
@@ -39,10 +39,12 @@ export function makeStage(scene, textures, layout, palette) {
   const stone = material("#d1c6b3", { map: textures.stone }),
     wood = material("#e1b883", { map: textures.wood }),
     wall = material("#f4ead5"),
-    roof = material("#c97650", { roughness: 0.64 }),
+    roof = material(style.roof || "#c97650", { roughness: 0.64 }),
     glass = material("#78a8a8", {
-      roughness: 0.19, metalness: 0.3,
-      emissive: "#ffd58c", emissiveIntensity: 0,
+      roughness: 0.19,
+      metalness: 0.3,
+      emissive: "#ffd58c",
+      emissiveIntensity: 0,
     }),
     dark = material("#594e58"),
     leaf = material("#477737"),
@@ -121,6 +123,7 @@ export function makeStage(scene, textures, layout, palette) {
     add(home, new THREE.SphereGeometry(0.46, 10, 8), leaf, x, 0.9, 2.55);
   }
   const pond = anchor(new THREE.Group(), layout.landmarks[1].normal, 0.05);
+  pond.scale.setScalar(layout.pondScale);
   props.add(pond);
   const rim = add(
     pond,
@@ -134,7 +137,7 @@ export function makeStage(scene, textures, layout, palette) {
   const water = add(
     pond,
     new THREE.CircleGeometry(1.24, 48),
-    material("#49b8c7", { roughness: 0.18, metalness: 0.26 }),
+    material(style.water || "#49b8c7", { roughness: 0.18, metalness: 0.26 }),
     0,
     0.12,
     0,
@@ -229,6 +232,7 @@ export function makeStage(scene, textures, layout, palette) {
     material("#ddccb1", { map: textures.stone, side: THREE.DoubleSide }),
   );
   roadMesh.castShadow = false;
+  roadMesh.rotation.y = layout.rotation;
   const trunkGeo = new THREE.CylinderGeometry(0.12, 0.25, 2.8, 9),
     crownGeo = new THREE.SphereGeometry(1, 12, 8),
     v = crownGeo.attributes.position;
@@ -282,7 +286,9 @@ export function makeStage(scene, textures, layout, palette) {
       crowns.setColorAt(
         i * 4 + j,
         new THREE.Color(
-          ["#619449", "#4f803d", "#729e4f", "#477449"][(i + j) % 4],
+          (style.leaves || ["#619449", "#4f803d", "#729e4f", "#477449"])[
+            (i + j) % 4
+          ],
         ),
       );
     }
@@ -300,7 +306,7 @@ export function makeStage(scene, textures, layout, palette) {
       );
     }
   });
-  const rnd = random(55),
+  const rnd = random(layout.seed === 73 ? 55 : layout.seed ^ 55),
     tuftGeo = new THREE.BufferGeometry(),
     blade = [];
   for (let j = 0; j < 5; j++) {
@@ -338,10 +344,10 @@ export function makeStage(scene, textures, layout, palette) {
   const stones = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(0.43, 1),
     material("#a4aaa0", { map: textures.stone }),
-    22,
+    style.rocks || 22,
   );
   scene.add(stones);
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < (style.rocks || 22); i++) {
     const n = unit(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5);
     anchor(temp, n, -0.1);
     temp.scale.set(0.7 + rnd(), 0.5 + rnd() * 0.4, 0.6 + rnd());
@@ -401,7 +407,16 @@ export function makeStage(scene, textures, layout, palette) {
     [trunks, crowns, buds, grass, stones, flowers, stems],
     props,
   );
-  return { groundMaterial, windowMaterial: glass, planet, home, water, ripples, layout, cull };
+  return {
+    groundMaterial,
+    windowMaterial: glass,
+    planet,
+    home,
+    water,
+    ripples,
+    layout,
+    cull,
+  };
 }
 
 export function makeExplorer() {

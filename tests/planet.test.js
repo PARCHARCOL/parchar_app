@@ -20,6 +20,15 @@ function load(file) {
 const { createWalker } = load("physics.js"),
   { createLayout, obstaclesFor } = load("layout.js"),
   { getEnvironment } = load("environment.js");
+const {
+  HOME_WORLD,
+  BIOMES,
+  worldAt,
+  worldFromId,
+  sectorWindow,
+  rebaseMap,
+  defaultMapState,
+} = load("worlds.js");
 test("radial gravity keeps a walking body on the surface through a complete revolution", () => {
   const walker = createWalker();
   let arc = 0,
@@ -69,24 +78,36 @@ test("left and right input turn in place and backwards input reverses travel", (
 });
 
 test("local time controls daylight smoothly and does not rely on the server timezone", () => {
-  const at = (hour, minute = 0, second = 0) => getEnvironment({
-    getHours: () => hour, getMinutes: () => minute, getSeconds: () => second,
-  });
-  const night = at(23), day = at(12);
+  const at = (hour, minute = 0, second = 0) =>
+    getEnvironment({
+      getHours: () => hour,
+      getMinutes: () => minute,
+      getSeconds: () => second,
+    });
+  const night = at(23),
+    day = at(12);
   assert.equal(night.phase, "night");
   assert.equal(day.phase, "day");
   assert.equal(at(6).phase, "dawn");
   assert.equal(at(18).phase, "dusk");
   assert.ok(night.night > 0.95 && day.night === 0);
   assert.ok(night.key < day.key && night.hemisphere >= 1);
-  assert.ok(night.sky.r + night.sky.g + night.sky.b < day.sky.r + day.sky.g + day.sky.b);
-  for (const [a, b] of [[at(23,59,59),at(0)], [at(6,59,59),at(7)], [at(19,59,59),at(20)]])
-    for (const k of ['r','g','b']) assert.ok(Math.abs(a.sky[k]-b.sky[k])<.001);
+  assert.ok(
+    night.sky.r + night.sky.g + night.sky.b < day.sky.r + day.sky.g + day.sky.b,
+  );
+  for (const [a, b] of [
+    [at(23, 59, 59), at(0)],
+    [at(6, 59, 59), at(7)],
+    [at(19, 59, 59), at(20)],
+  ])
+    for (const k of ["r", "g", "b"])
+      assert.ok(Math.abs(a.sky[k] - b.sky[k]) < 0.001);
   for (let h = 0; h < 24; h += 0.25) {
     const e = at(Math.floor(h), (h % 1) * 60);
-    for (const k of ['hemisphere','key','fill','exposure','night']) assert.ok(Number.isFinite(e[k]));
+    for (const k of ["hemisphere", "key", "fill", "exposure", "night"])
+      assert.ok(Number.isFinite(e[k]));
   }
-  assert.equal(getEnvironment(new Date(NaN)).phase, 'day');
+  assert.equal(getEnvironment(new Date(NaN)).phase, "day");
 });
 test("solid obstacles cannot be crossed and reset restores the surface start", () => {
   const n = [0, Math.cos(0.25), -Math.sin(0.25)],
@@ -179,7 +200,7 @@ test("the planet is a separate lazy module and does not claim ownership or send 
     );
   const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
   assert.doesNotMatch(precache, /planet\.bundle/);
-  assert.match(html, /planet\.bundle\.js\?v=2/);
+  assert.match(html, /planet\.bundle\.js\?v=3/);
   assert.doesNotMatch(app, /fetch\(|localStorage|adquirir|comprar/);
   const raw = fs.readFileSync(
     path.join(__dirname, "../public/planet.bundle.js"),
@@ -192,4 +213,69 @@ test("the planet is a separate lazy module and does not claim ownership or send 
     raw,
   );
   assert.ok(raw.length < 1100000);
+});
+
+test("universe sectors are reproducible, bounded in memory and never overlap their neighbors", () => {
+  const worlds = sectorWindow(0, 0, 999);
+  assert.equal(worlds.length, 100);
+  assert.equal(new Set(worlds.map((w) => w.id)).size, 100);
+  assert.deepEqual(
+    JSON.stringify(worlds),
+    JSON.stringify(sectorWindow(0, 0, 2)),
+  );
+  assert.equal(new Set(worlds.map((w) => w.biome)).size, 4);
+  for (let i = 0; i < worlds.length; i++)
+    for (let j = i + 1; j < worlds.length; j++)
+      assert.ok(
+        Math.hypot(worlds[i].x - worlds[j].x, worlds[i].z - worlds[j].z) >
+          worlds[i].radius + worlds[j].radius + 12,
+      );
+  assert.deepEqual(
+    JSON.stringify(worldFromId(HOME_WORLD.id)),
+    JSON.stringify(HOME_WORLD),
+  );
+  for (const id of ["../x", "0:0:4", "NaN:0:0", "1000000001:0:1", "<script>"])
+    assert.equal(worldFromId(id), null);
+  assert.deepEqual(
+    JSON.stringify(worldAt(-100000, 90000, 2)),
+    JSON.stringify(worldFromId("-100000:90000:2")),
+  );
+});
+
+test("floating origin preserves the logical camera and selected worlds across distant sectors", () => {
+  const start = defaultMapState(),
+    a = rebaseMap(99800, -7000, [1200, 0, -840], [1200, 430, -550]);
+  assert.equal(a.changed, true);
+  assert.equal(a.sx * 320 + a.target[0], 99800 * 320 + 1200);
+  assert.equal(a.sz * 320 + a.target[2], -7000 * 320 - 840);
+  assert.equal(a.camera[1] - a.target[1], 430);
+  assert.equal(a.camera[2] - a.target[2], 290);
+  assert.ok(Math.abs(a.target[0]) <= 160 && Math.abs(a.target[2]) <= 160);
+  assert.equal(start.selected, HOME_WORLD.id);
+  assert.equal(sectorWindow(a.sx, a.sz).length, 36);
+});
+
+test("different seeded landscapes retain safe radial routes and matching landmark collisions", () => {
+  for (const [index, style] of Object.values(BIOMES).entries()) {
+    const a = createLayout(12345 + index, style),
+      b = createLayout(12345 + index, style),
+      obs = obstaclesFor(a);
+    assert.equal(JSON.stringify(a), JSON.stringify(b));
+    assert.equal(a.trees.length, style.trees);
+    assert.equal(obs.length, style.trees + 2);
+    assert.ok(
+      a.trees.every(
+        (t) =>
+          Math.abs(
+            t.normal.x * Math.cos(a.rotation) -
+              t.normal.z * Math.sin(a.rotation),
+          ) > 0.11,
+      ),
+    );
+    assert.deepEqual(
+      JSON.stringify(obs.at(-2).normal),
+      JSON.stringify(a.landmarks[0].normal.toArray()),
+    );
+    assert.equal(obs.at(-1).half[0], 1.3 * style.pondScale);
+  }
 });

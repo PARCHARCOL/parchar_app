@@ -1,0 +1,593 @@
+import * as THREE from "three";
+import { MapControls } from "three/addons/controls/MapControls.js";
+import {
+  BIOMES,
+  SECTOR_SIZE,
+  HOME_WORLD,
+  defaultMapState,
+  rebaseMap,
+  sectorWindow,
+} from "./worlds";
+import { createLayout, random } from "./layout";
+import { getEnvironment } from "./environment";
+
+export function createUniverse(
+  host,
+  { state, onReady, onError, onSelect, onCatalog, onSave, onVisit },
+) {
+  const small = host.clientWidth < 700,
+    reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !small,
+    powerPreference: "high-performance",
+  });
+  const gl = renderer.getContext(),
+    debug = gl.getExtension("WEBGL_debug_renderer_info"),
+    software =
+      debug &&
+      /swiftshader|llvmpipe|basic render|software/i.test(
+        gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+      );
+  renderer.setPixelRatio(
+    Math.min(devicePixelRatio || 1, software ? 0.65 : small ? 1 : 1.25),
+  );
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.3;
+  const canvas = renderer.domElement;
+  canvas.setAttribute(
+    "aria-label",
+    "Mapa tridimensional del universo de Parchar",
+  );
+  canvas.tabIndex = 0;
+  host.append(canvas);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#19152f");
+  const camera = new THREE.PerspectiveCamera(55, 1, 1, 3200),
+    controls = new MapControls(camera, canvas);
+  controls.enableRotate = false;
+  controls.enableDamping = !reduced;
+  controls.dampingFactor = 0.12;
+  controls.minDistance = 70;
+  controls.zoomSpeed = 0.8;
+  controls.panSpeed = 0.9;
+  const sky = new THREE.HemisphereLight("#e9dcff", "#727f9c", 2.6),
+    sun = new THREE.DirectionalLight("#fff1d1", 3);
+  sun.position.set(-180, 400, 220);
+  scene.add(sky, sun);
+  const makePool = (geometry, material, capacity) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, capacity);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    scene.add(mesh);
+    return mesh;
+  };
+  const bodyMat = new THREE.MeshLambertMaterial({ color: "#ffffff" }),
+    waterMat = new THREE.MeshLambertMaterial({ color: "#ffffff" }),
+    leavesMat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
+  const near = makePool(new THREE.SphereGeometry(1, 24, 16), bodyMat, 16),
+    far = makePool(new THREE.SphereGeometry(1, 12, 8), bodyMat, 100),
+    water = makePool(
+      new THREE.SphereGeometry(1.012, 16, 8, 0, Math.PI * 2, 0, 0.1),
+      waterMat,
+      16,
+    );
+  const trunks = makePool(
+      new THREE.CylinderGeometry(0.12, 0.23, 2.6, 6),
+      new THREE.MeshLambertMaterial({ color: "#d3ac80" }),
+      96,
+    ),
+    crowns = makePool(new THREE.SphereGeometry(1, 8, 6), leavesMat, 96);
+  const houses = makePool(
+      new THREE.BoxGeometry(4.8, 2.5, 3.7),
+      new THREE.MeshLambertMaterial({ color: "#f4ead5" }),
+      16,
+    ),
+    roofs = makePool(
+      new THREE.ConeGeometry(3.7, 1.8, 4),
+      new THREE.MeshLambertMaterial({ color: "#ffffff" }),
+      16,
+    );
+  const rings = makePool(
+    new THREE.TorusGeometry(1.38, 0.025, 5, 48),
+    new THREE.MeshBasicMaterial({
+      color: "#e8d09b",
+      transparent: true,
+      opacity: 0.6,
+    }),
+    100,
+  );
+  const marker = new THREE.Mesh(
+    new THREE.TorusGeometry(1, 0.027, 6, 64),
+    new THREE.MeshBasicMaterial({ color: "#ffda78" }),
+  );
+  scene.add(marker);
+  const starGeo = new THREE.BufferGeometry(),
+    starMaterial = new THREE.PointsMaterial({
+      color: "#e1e7ff",
+      size: 1.3,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    }),
+    stars = new THREE.Points(starGeo, starMaterial);
+  scene.add(stars);
+  const temp = new THREE.Object3D(),
+    root = new THREE.Object3D(),
+    matrix = new THREE.Matrix4(),
+    axis = new THREE.Vector3(0, 1, 0),
+    color = new THREE.Color(),
+    raycaster = new THREE.Raycaster(),
+    pointer = new THREE.Vector2(),
+    sphere = new THREE.Sphere(),
+    point = new THREE.Vector3();
+  const memory = state || defaultMapState(),
+    keys = new Set(),
+    pointers = new Set();
+  let sx = memory.sx,
+    sz = memory.sz,
+    selected = memory.selected || "",
+    worlds = [],
+    disposed = false,
+    paused = false,
+    dirty = true,
+    frame,
+    last = performance.now(),
+    lastEnvironment = -Infinity,
+    lastLoad = "",
+    drag = null,
+    multi = false;
+  const lastCenter = new THREE.Vector3(Infinity, 0, Infinity);
+  let lastDistance = 0;
+  controls.target.fromArray(memory.target);
+  const initialOffset = new THREE.Vector3(...memory.offset);
+  if (!state && small) initialOffset.multiplyScalar(1.35);
+  camera.position.copy(controls.target).add(initialOffset);
+  controls.update();
+  const relative = (w) =>
+    new THREE.Vector3(w.x - sx * SECTOR_SIZE, w.y, w.z - sz * SECTOR_SIZE);
+  function snapshot() {
+    return {
+      sx,
+      sz,
+      target: controls.target.toArray(),
+      offset: camera.position.clone().sub(controls.target).toArray(),
+      selected,
+    };
+  }
+  function place(mesh, index, position, scale, quaternion, colorValue) {
+    temp.position.copy(position);
+    temp.scale.set(...(Array.isArray(scale) ? scale : [scale, scale, scale]));
+    temp.quaternion.copy(quaternion || new THREE.Quaternion());
+    temp.updateMatrix();
+    mesh.setMatrixAt(index, temp.matrix);
+    if (colorValue) mesh.setColorAt(index, color.set(colorValue));
+  }
+  function refresh(force = false) {
+    const distance = camera.position.distanceTo(controls.target),
+      radius = distance > 440 ? 2 : 1,
+      centerX =
+        sx + Math.floor((controls.target.x + SECTOR_SIZE / 2) / SECTOR_SIZE),
+      centerZ =
+        sz + Math.floor((controls.target.z + SECTOR_SIZE / 2) / SECTOR_SIZE),
+      tag = `${centerX}:${centerZ}:${radius}`;
+    if (
+      !force &&
+      tag === lastLoad &&
+      lastCenter.distanceToSquared(controls.target) < 400 &&
+      Math.abs(distance - lastDistance) < 25
+    )
+      return;
+    if (tag !== lastLoad) {
+      worlds = sectorWindow(centerX, centerZ, radius);
+      lastLoad = tag;
+      onCatalog(worlds);
+      const randomStar = random(
+        (Math.imul(centerX, 739) + Math.imul(centerZ, 971)) >>> 0,
+        ),
+        positions = [];
+      for (let i = 0; i < 950; i++)
+        positions.push(
+          (randomStar() - 0.5) * 2000,
+          -150 + randomStar() * 650,
+          (randomStar() - 0.5) * 2000,
+        );
+      starGeo.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(positions, 3),
+      );
+      stars.position.copy(controls.target);
+      if (selected && !worlds.some((w) => w.id === selected)) {
+        selected = "";
+        onSelect(null);
+      }
+    }
+    lastCenter.copy(controls.target);
+    lastDistance = distance;
+    const sorted = [...worlds].sort(
+      (a, b) =>
+        relative(a).distanceToSquared(controls.target) -
+        relative(b).distanceToSquared(controls.target),
+    );
+    const close = sorted
+        .filter(
+          (w) =>
+            (w.radius / camera.position.distanceTo(relative(w))) *
+              host.clientHeight >
+            18,
+        )
+        .slice(0, 16),
+      closeIds = new Set(close.map((w) => w.id));
+    let ni = 0,
+      fi = 0,
+      ri = 0,
+      ti = 0;
+    const identity = new THREE.Quaternion();
+    for (const w of worlds) {
+      const pos = relative(w),
+        style = BIOMES[w.biome];
+      place(
+        closeIds.has(w.id) ? near : far,
+        closeIds.has(w.id) ? ni++ : fi++,
+        pos,
+        w.radius,
+        identity,
+        style.ground,
+      );
+      if (w.biome === "dorado") {
+        const q = new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(1.1, 0, 0.3),
+        );
+        place(rings, ri++, pos, w.radius, q);
+      }
+    }
+    close.forEach((w, i) => {
+      const style = BIOMES[w.biome],
+        pos = relative(w),
+        layout = createLayout(w.seed, style),
+        scale = w.radius / 18;
+      const n = layout.landmarks[1].normal,
+        q = new THREE.Quaternion().setFromUnitVectors(axis, n);
+      place(water, i, pos, w.radius, q, style.water);
+      const hn = layout.landmarks[0].normal,
+        hq = new THREE.Quaternion().setFromUnitVectors(axis, hn);
+      place(
+        houses,
+        i,
+        pos.clone().addScaledVector(hn, w.radius + 1.3 * scale),
+        scale,
+        hq,
+      );
+      const rq = hq
+        .clone()
+        .multiply(new THREE.Quaternion().setFromAxisAngle(axis, Math.PI / 4));
+      place(
+        roofs,
+        i,
+        pos.clone().addScaledVector(hn, w.radius + 3.35 * scale),
+        scale,
+        rq,
+        style.roof,
+      );
+      for (const t of layout.trees.slice(0, 6)) {
+        root.position.copy(pos).addScaledVector(t.normal, w.radius);
+        root.quaternion.setFromUnitVectors(axis, t.normal);
+        root.scale.setScalar(scale * t.scale);
+        root.updateMatrix();
+        temp.position.set(0, 1.3, 0);
+        temp.scale.set(1, 1, 1);
+        temp.quaternion.identity();
+        temp.updateMatrix();
+        trunks.setMatrixAt(
+          ti,
+          matrix.multiplyMatrices(root.matrix, temp.matrix),
+        );
+        temp.position.set(0, 3, 0);
+        temp.scale.set(1.35, 1.2, 1.35);
+        temp.updateMatrix();
+        crowns.setMatrixAt(
+          ti,
+          matrix.multiplyMatrices(root.matrix, temp.matrix),
+        );
+        crowns.setColorAt(ti, color.set(style.leaves[ti % 4]));
+        ti++;
+      }
+    });
+    for (const [mesh, count] of [
+      [near, ni],
+      [far, fi],
+      [water, close.length],
+      [houses, close.length],
+      [roofs, close.length],
+      [trunks, ti],
+      [crowns, ti],
+      [rings, ri],
+    ]) {
+      mesh.count = count;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    host.dataset.sector = `${centerX},${centerZ}`;
+    host.dataset.visibleWorlds = String(worlds.length);
+    host.dataset.detailedWorlds = String(close.length);
+    dirty = true;
+  }
+  function selectWorld(id, focus = false) {
+    const w = worlds.find((w) => w.id === id);
+    if (!w) return;
+    selected = w.id;
+    onSelect(w);
+    if (focus) {
+      const dest = relative(w);
+      dest.y = 0;
+      camera.position.add(dest.clone().sub(controls.target));
+      controls.target.copy(dest);
+      controls.update();
+    }
+    dirty = true;
+  }
+  function resize() {
+    const w = host.clientWidth,
+      h = Math.max(1, host.clientHeight);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    controls.maxDistance = Math.min(
+      1000,
+      1350 / (1.04 * Math.max(1, camera.aspect)),
+    );
+    controls.update();
+    refresh(true);
+    dirty = true;
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  function tick(now) {
+    if (disposed) return;
+    frame = requestAnimationFrame(tick);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (paused || document.hidden) return;
+    const speed = camera.position.distanceTo(controls.target) * 0.65 * dt,
+      dx =
+        (keys.has("arrowright") || keys.has("d") ? 1 : 0) -
+        (keys.has("arrowleft") || keys.has("a") ? 1 : 0),
+      dz =
+        (keys.has("arrowdown") || keys.has("s") ? 1 : 0) -
+        (keys.has("arrowup") || keys.has("w") ? 1 : 0);
+    if (dx || dz) {
+      const move = new THREE.Vector3(dx, 0, dz)
+        .normalize()
+        .multiplyScalar(speed);
+      controls.target.add(move);
+      camera.position.add(move);
+      dirty = true;
+    }
+    if (controls.update()) dirty = true;
+    const next = rebaseMap(
+      sx,
+      sz,
+      controls.target.toArray(),
+      camera.position.toArray(),
+    );
+    // MapControls keeps a world-space drag anchor. Rebase only after release.
+    if (next.changed && pointers.size === 0) {
+      sx = next.sx;
+      sz = next.sz;
+      controls.target.fromArray(next.target);
+      camera.position.fromArray(next.camera);
+      controls.update();
+      refresh(true);
+      dirty = true;
+    }
+    refresh();
+    if (now - lastEnvironment > 15000) {
+      const light = getEnvironment();
+      sun.intensity = 2 + light.key * 0.3;
+      sky.intensity = 2 + light.hemisphere * 0.3;
+      sun.color.copy(light.keyColor);
+      host.dataset.timeOfDay = light.phase;
+      lastEnvironment = now;
+      dirty = true;
+    }
+    const w = worlds.find((w) => w.id === selected);
+    marker.visible = !!w;
+    if (w) {
+      marker.position.copy(relative(w));
+      marker.scale.setScalar(w.radius * 1.18);
+      marker.quaternion.copy(camera.quaternion);
+    }
+    if (dirty) {
+      renderer.render(scene, camera);
+      dirty = false;
+      host.dataset.drawCalls = String(renderer.info.render.calls);
+      host.dataset.frames = String(renderer.info.render.frame);
+      host.dataset.triangles = String(renderer.info.render.triangles);
+      host.dataset.target = JSON.stringify([
+        sx * SECTOR_SIZE + controls.target.x,
+        sz * SECTOR_SIZE + controls.target.z,
+      ]);
+      host.dataset.distance = camera.position
+        .distanceTo(controls.target)
+        .toFixed(2);
+      host.dataset.selected = selected;
+    }
+  }
+  const down = (e) => {
+      pointers.add(e.pointerId);
+      if (pointers.size > 1) multi = true;
+      if (pointers.size === 1) {
+        multi = false;
+        drag = { x: e.clientX, y: e.clientY, max: 0 };
+      }
+    },
+    move = (e) => {
+      if (drag)
+        drag.max = Math.max(
+          drag.max,
+          Math.hypot(e.clientX - drag.x, e.clientY - drag.y),
+        );
+    },
+    up = (e) => {
+      pointers.delete(e.pointerId);
+      if (!pointers.size && drag) {
+        if (!multi && drag.max < 8) {
+          const r = canvas.getBoundingClientRect();
+          pointer.set(
+            ((e.clientX - r.left) / r.width) * 2 - 1,
+            (-(e.clientY - r.top) / r.height) * 2 + 1,
+          );
+          raycaster.setFromCamera(pointer, camera);
+          let chosen = null,
+            distance = Infinity;
+          for (const w of worlds) {
+            sphere.center.copy(relative(w));
+            sphere.radius = w.radius;
+            if (raycaster.ray.intersectSphere(sphere, point)) {
+              const d = point.distanceTo(camera.position);
+              if (d < distance) {
+                chosen = w;
+                distance = d;
+              }
+            }
+          }
+          if (chosen) selectWorld(chosen.id);
+        }
+        drag = null;
+      }
+    },
+    cancel = () => {
+      drag = null;
+      pointers.clear();
+      multi = false;
+    };
+  canvas.addEventListener("pointerdown", down);
+  canvas.addEventListener("pointermove", move);
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", cancel);
+  const keyDown = (e) => {
+      if (paused || e.target.closest("input,select,textarea,dialog,button,a"))
+        return;
+      const key = e.key.toLowerCase();
+      if (
+        [
+          "arrowleft",
+          "arrowright",
+          "arrowup",
+          "arrowdown",
+          "w",
+          "a",
+          "s",
+          "d",
+        ].includes(key)
+      ) {
+        e.preventDefault();
+        keys.add(key);
+      }
+      if (key === "enter" && selected) {
+        e.preventDefault();
+        onSave(snapshot());
+        onVisit(worlds.find((w) => w.id === selected));
+      }
+    },
+    keyUp = (e) => keys.delete(e.key.toLowerCase()),
+    blur = () => {
+      keys.clear();
+      cancel();
+      lastEnvironment = -Infinity;
+      last = performance.now();
+    };
+  window.addEventListener("keydown", keyDown);
+  window.addEventListener("keyup", keyUp);
+  window.addEventListener("blur", blur);
+  document.addEventListener("visibilitychange", blur);
+  const lost = (e) => {
+    e.preventDefault();
+    paused = true;
+    onError(
+      "El navegador interrumpio el 3D. Puedes volver a abrir el universo.",
+    );
+  };
+  canvas.addEventListener("webglcontextlost", lost);
+  resize();
+  refresh(true);
+  selectWorld(selected);
+  host.dataset.ready = "true";
+  host.dataset.mode = "universe";
+  onReady();
+  frame = requestAnimationFrame(tick);
+  return {
+    selectWorld,
+    snapshot,
+    visit() {
+      const w = worlds.find((w) => w.id === selected);
+      if (w) {
+        onSave(snapshot());
+        onVisit(w);
+      }
+    },
+    zoom(amount) {
+      const offset = camera.position.clone().sub(controls.target);
+      offset.multiplyScalar(amount < 0 ? 0.78 : 1.28);
+      offset.setLength(
+        THREE.MathUtils.clamp(
+          offset.length(),
+          controls.minDistance,
+          controls.maxDistance,
+        ),
+      );
+      camera.position.copy(controls.target).add(offset);
+      controls.update();
+      dirty = true;
+    },
+    reset() {
+      const home = defaultMapState(HOME_WORLD);
+      sx = 0;
+      sz = 0;
+      controls.target.fromArray(home.target);
+      camera.position
+        .copy(controls.target)
+        .add(
+          new THREE.Vector3(...home.offset).multiplyScalar(small ? 1.35 : 1),
+        );
+      controls.update();
+      refresh(true);
+      selectWorld(HOME_WORLD.id);
+    },
+    setPaused(value) {
+      paused = value;
+      controls.enabled = !value;
+      blur();
+    },
+    dispose() {
+      disposed = true;
+      onSave(snapshot());
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      controls.dispose();
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", blur);
+      document.removeEventListener("visibilitychange", blur);
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", up);
+      canvas.removeEventListener("pointercancel", cancel);
+      canvas.removeEventListener("webglcontextlost", lost);
+      const geometries = new Set(),
+        materials = new Set();
+      scene.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
+        if (o.geometry) geometries.add(o.geometry);
+        for (const m of [].concat(o.material || [])) materials.add(m);
+      });
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    },
+  };
+}

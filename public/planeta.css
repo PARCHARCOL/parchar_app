@@ -105,6 +105,7 @@
   color: #fff;
   font-size: 20px;
   line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 .pl-brand span {
   display: block;
@@ -206,10 +207,98 @@
   color: #fff7dd;
   pointer-events: none;
 }
-.pl-stick-up { top: 3px; left: 44px; }
-.pl-stick-down { bottom: 3px; left: 44px; }
-.pl-stick-left { left: 3px; top: 44px; }
-.pl-stick-right { right: 3px; top: 44px; }
+.pl-stick-up {
+  top: 3px;
+  left: 44px;
+}
+.pl-stick-down {
+  bottom: 3px;
+  left: 44px;
+}
+.pl-stick-left {
+  left: 3px;
+  top: 44px;
+}
+.pl-stick-right {
+  right: 3px;
+  top: 44px;
+}
+.pl-world-choice {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(390px, calc(100% - 110px));
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--pl-panel);
+  border: 1px solid #d7bfdf88;
+  border-radius: 6px;
+  color: #fff7ff;
+}
+.pl-world-choice > svg {
+  flex-shrink: 0;
+  color: #ffda78;
+}
+.pl-world-choice > div {
+  min-width: 0;
+  flex: 1;
+}
+.pl-world-choice select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  color: #fff;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.pl-world-choice option {
+  background: #39224e;
+  color: #fff;
+}
+.pl-world-choice span {
+  display: block;
+  font-size: 13px;
+  color: #e3d3ed;
+}
+.pl-enter {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 5px;
+  color: #39214b;
+  background: #ffda78;
+  padding: 9px 12px;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .pl-world-choice {
+    left: 12px;
+    right: 70px;
+    transform: none;
+    width: auto;
+    gap: 6px;
+    padding: 8px;
+  }
+  .pl-world-choice > svg {
+    display: none;
+  }
+  .pl-enter {
+    padding: 8px;
+  }
+  .pl-enter svg {
+    display: none;
+  }
+}
 .pl-near {
   position: absolute;
   left: 50%;
@@ -321,8 +410,8 @@
   font-weight: 700;
 }
 .pl-palette label {
-  position:relative;
-  cursor:pointer;
+  position: relative;
+  cursor: pointer;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -338,8 +427,16 @@
 .pl-palette label.is-selected {
   border-color: #ffda78;
 }
-.pl-palette input {position:absolute;width:1px;height:1px;opacity:0;}
-.pl-palette label:focus-within {outline:3px solid #ffda78;outline-offset:2px;}
+.pl-palette input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.pl-palette label:focus-within {
+  outline: 3px solid #ffda78;
+  outline-offset: 2px;
+}
 .pl-palette label span {
   display: block;
   width: 40px;

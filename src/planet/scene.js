@@ -6,10 +6,11 @@ import { createWalker } from "./physics";
 import { createTextures } from "./textures";
 import { makeStage, makeExplorer, makeCompanion } from "./models";
 import { getEnvironment } from "./environment";
+import { BIOMES, HOME_WORLD } from "./worlds";
 
 export function createPlanet(
   host,
-  { onReady, onError, onMode, onNear, onQuality },
+  { onReady, onError, onMode, onNear, onQuality, world = HOME_WORLD },
 ) {
   const small = host.clientWidth < 700,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -62,9 +63,10 @@ export function createPlanet(
   const fill = new THREE.DirectionalLight("#b8e1ed", 1.2);
   fill.position.set(-40, -20, -25);
   scene.add(fill);
-  const textures = createTextures(),
-    layout = createLayout(),
-    stage = makeStage(scene, textures, layout, PALETTES.jardin),
+  const style = BIOMES[world.biome] || BIOMES.jardin,
+    textures = createTextures(),
+    layout = createLayout(world.seed, style),
+    stage = makeStage(scene, textures, layout, { ground: style.ground }, style),
     walker = createWalker(obstaclesFor(layout)),
     avatar = makeExplorer(),
     pet = makeCompanion();
@@ -111,7 +113,7 @@ export function createPlanet(
   scene.add(starfield);
   let environmentAt = -Infinity;
   function updateEnvironment(now) {
-    if (now-environmentAt < 15000) return;
+    if (now - environmentAt < 15000) return;
     environmentAt = now;
     const light = getEnvironment();
     scene.background.copy(light.sky);
@@ -336,7 +338,10 @@ export function createPlanet(
         .map((v) => v.toFixed(3))
         .join(",");
       host.dataset.radius = state.position.length().toFixed(3);
-      host.dataset.heading = state.forward.toArray().map(v=>v.toFixed(4)).join(",");
+      host.dataset.heading = state.forward
+        .toArray()
+        .map((v) => v.toFixed(4))
+        .join(",");
       host.dataset.drawCalls = String(renderer.info.render.calls);
       host.dataset.triangles = String(renderer.info.render.triangles);
       host.dataset.frames = String(renderer.info.render.frame);
@@ -532,6 +537,7 @@ export function createPlanet(
       const gs = new Set(),
         ms = new Set();
       scene.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
         if (o.geometry) gs.add(o.geometry);
         for (const m of [].concat(o.material || [])) ms.add(m);
       });
@@ -540,6 +546,7 @@ export function createPlanet(
       textures.dispose();
       shadowMap.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     },
   };

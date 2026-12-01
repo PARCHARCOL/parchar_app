@@ -1,6 +1,7 @@
 # Planeta transitable de Parchar
 
-Acceso: `/planeta.html`, enlazado desde el icono de planeta del Muro. Este modulo
+Acceso: `/planeta.html`, enlazado desde el icono de planeta del Muro. Abre el mapa
+del universo; selecciona un mundo y entra en su orbita o recorrido. Este modulo
 no sustituye el buscador, el Muro 2D ni sus publicaciones. No implementa cuentas
 propietarias, adquisicion, pagos, visitas compartidas ni persistencia de cambios.
 
@@ -23,9 +24,22 @@ propietarias, adquisicion, pagos, visitas compartidas ni persistencia de cambios
 
 ## Rendimiento
 
-El planeta actual es finito. Su camara tiene limites de acercamiento para evitar
-atravesar el suelo o perder el mundo. No es todavia un universo de planetas ni
-un zoom infinito: eso requiere navegacion por sectores y niveles de detalle.
+Cada planeta es finito. El mapa se expande por sectores procedurales reproducibles:
+ventana de hasta 25 sectores / 100 mundos, con un maximo de 16 vistas detalladas.
+Las coordenadas logicas se mantienen separadas del origen flotante de WebGL. El
+rango numerico de sectores es +/-1.000.000.000; no se afirma infinitud literal.
+El zoom es continuo dentro del mapa y de la orbita; entrar/salir de un planeta
+es una accion explicita, no una transicion infinita sin limites de camara.
+
+El mapa guarda posicion, zoom y seleccion en memoria durante la sesion. El boton
+de regreso y el historial del navegador recuperan ese punto; al recargar solo se
+conserva el planeta del fragmento `#world=sectorX:sectorZ:slot`, no la camara previa.
+No hay propietarios ficticios ni asignaciones. Los cuatro paisajes cambian las
+paletas, vegetacion, rocas, tamano de la fuente y distribucion reproducible.
+
+Mapa y planeta se montan alternativamente: el renderer anterior y sus recursos
+se liberan antes de abrir el siguiente. El mapa renderiza bajo demanda y comparte
+geometrias/materiales mediante instancias; no envia ni simula conexiones de usuarios.
 
 Three.js y Cannon se descargan solamente al entrar en el planeta. No se
 precarga el modulo 3D con la instalacion PWA ni con el inicio o el Muro.

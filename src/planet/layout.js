@@ -33,8 +33,15 @@ export const LANDMARKS = [
     radius: 3,
   },
 ];
-export function createLayout() {
-  const rng = random(),
+export function createLayout(seed = 73, { trees = 30, pondScale = 1 } = {}) {
+  const rotation = seed === 73 ? 0 : random(seed)() * Math.PI * 2,
+    axis = unit(0, 1, 0),
+    landmarks = LANDMARKS.map((l) => ({
+      ...l,
+      normal: l.normal.clone().applyAxisAngle(axis, rotation),
+      radius: l.radius * (l.id === "fuente" ? pondScale : 1),
+    })),
+    rng = random(seed),
     candidates = [];
   for (let i = 0; i < 180; i++) {
     const y = 1 - (2 * (i + 0.5)) / 180,
@@ -44,9 +51,10 @@ export function createLayout() {
         y,
         Math.sqrt(1 - y * y) * Math.sin(angle),
       );
+    n.applyAxisAngle(axis, rotation);
     if (
-      Math.abs(n.x) < 0.11 ||
-      LANDMARKS.some((l) => n.distanceTo(l.normal) * RADIUS < l.radius + 1.2)
+      Math.abs(n.x * Math.cos(rotation) - n.z * Math.sin(rotation)) < 0.11 ||
+      landmarks.some((l) => n.distanceTo(l.normal) * RADIUS < l.radius + 1.2)
     )
       continue;
     candidates.push({
@@ -59,7 +67,13 @@ export function createLayout() {
     const j = Math.floor(rng() * (i + 1));
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
-  return { trees: candidates.slice(0, 30), landmarks: LANDMARKS };
+  return {
+    trees: candidates.slice(0, trees),
+    landmarks,
+    rotation,
+    seed,
+    pondScale,
+  };
 }
 export function obstaclesFor(layout) {
   return [
@@ -69,14 +83,18 @@ export function obstaclesFor(layout) {
       radius: 0.24 * t.scale,
     })),
     {
-      normal: LANDMARKS[0].normal.toArray(),
+      normal: layout.landmarks[0].normal.toArray(),
       height: 1.4,
       half: [2.7, 1.4, 2.1],
     },
     {
-      normal: LANDMARKS[1].normal.toArray(),
-      height: 0.18,
-      half: [1.3, 0.18, 1.3],
+      normal: layout.landmarks[1].normal.toArray(),
+      height: 0.18 * layout.pondScale,
+      half: [
+        1.3 * layout.pondScale,
+        0.18 * layout.pondScale,
+        1.3 * layout.pondScale,
+      ],
     },
   ];
 }

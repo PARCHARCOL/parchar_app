@@ -1,0 +1,149 @@
+export const SECTOR_SIZE = 320;
+export const MAX_SECTOR_RADIUS = 2;
+export const WORLDS_PER_SECTOR = 4;
+export const BIOMES = {
+  jardin: {
+    label: "Jard\u00edn",
+    ground: "#5b8f39",
+    water: "#49b8c7",
+    roof: "#c97650",
+    palette: "jardin",
+    trees: 30,
+    rocks: 22,
+    pondScale: 1,
+    leaves: ["#619449", "#4f803d", "#729e4f", "#477449"],
+  },
+  laguna: {
+    label: "Laguna",
+    ground: "#539582",
+    water: "#42bada",
+    roof: "#dfad72",
+    palette: "turquesa",
+    trees: 22,
+    rocks: 34,
+    pondScale: 1.65,
+    leaves: ["#399d86", "#4d927a", "#76b79a", "#427d74"],
+  },
+  bosque: {
+    label: "Bosque",
+    ground: "#42674e",
+    water: "#70b7b4",
+    roof: "#a990ae",
+    palette: "jardin",
+    trees: 42,
+    rocks: 18,
+    pondScale: 1,
+    leaves: ["#488b63", "#316f54", "#77a36c", "#47816e"],
+  },
+  dorado: {
+    label: "Dorado",
+    ground: "#a49b5e",
+    water: "#8ac8d1",
+    roof: "#bd8069",
+    palette: "dorado",
+    trees: 18,
+    rocks: 58,
+    pondScale: 1.2,
+    leaves: ["#b1b952", "#97a855", "#d3c370", "#829a60"],
+  },
+};
+const TYPES = Object.keys(BIOMES);
+const NAMES = [
+  "Brisa",
+  "Aurora",
+  "Alba",
+  "Prisma",
+  "N\u00e1car",
+  "Armon\u00eda",
+  "Lumbre",
+  "Celeste",
+  "\u00c1mbar",
+  "Violeta",
+  "Serena",
+  "Estela",
+];
+function hash(x, z, slot) {
+  let n =
+    (Math.imul(x, 73856093) ^
+      Math.imul(z, 19349663) ^
+      Math.imul(slot + 1, 83492791)) >>>
+    0;
+  n = Math.imul(n ^ (n >>> 16), 2246822507);
+  return (Math.imul(n ^ (n >>> 13), 3266489909) ^ (n >>> 16)) >>> 0;
+}
+export function worldAt(sx, sz, slot) {
+  if (
+    ![sx, sz].every(
+      (n) => Number.isSafeInteger(n) && Math.abs(n) <= 1000000000,
+    ) ||
+    !Number.isInteger(slot) ||
+    slot < 0 ||
+    slot >= 4
+  )
+    return null;
+  const home = sx === 0 && sz === 0 && slot === 0,
+    seed = home ? 73 : hash(sx, sz, slot),
+    biome = home ? "jardin" : TYPES[seed % 4];
+  return {
+    id: `${sx}:${sz}:${slot}`,
+    sx,
+    sz,
+    slot,
+    seed,
+    biome,
+    name: home
+      ? "Jard\u00edn origen"
+      : `${NAMES[(seed >>> 3) % NAMES.length]} ${1 + ((seed >>> 8) % 997)}`,
+    radius: home ? 18 : 16 + (seed % 7),
+    x: sx * SECTOR_SIZE + (slot % 2 ? 80 : -80) + (((seed >>> 8) % 97) - 48),
+    z: sz * SECTOR_SIZE + (slot < 2 ? -80 : 80) + (((seed >>> 16) % 97) - 48),
+    y: ((seed >>> 24) % 13) - 6,
+  };
+}
+export function worldFromId(id) {
+  if (typeof id !== "string" || !/^-?\d{1,10}:-?\d{1,10}:[0-3]$/.test(id))
+    return null;
+  return worldAt(...id.split(":").map(Number));
+}
+export const HOME_WORLD = worldAt(0, 0, 0);
+export function sectorWindow(sx, sz, radius = 1) {
+  radius = Math.max(1, Math.min(MAX_SECTOR_RADIUS, Math.floor(radius) || 1));
+  const worlds = [];
+  for (let x = sx - radius; x <= sx + radius; x++)
+    for (let z = sz - radius; z <= sz + radius; z++)
+      for (let slot = 0; slot < WORLDS_PER_SECTOR; slot++) {
+        const w = worldAt(x, z, slot);
+        if (w) worlds.push(w);
+      }
+  return worlds;
+}
+export function defaultMapState(world = HOME_WORLD) {
+  const x = world.x - world.sx * SECTOR_SIZE,
+    z = world.z - world.sz * SECTOR_SIZE;
+  return {
+    sx: world.sx,
+    sz: world.sz,
+    target: [x, 0, z],
+    offset: [0, 300, 200],
+    selected: world.id,
+  };
+}
+
+// Only the local window reaches WebGL; logical sector coordinates stay separate.
+export function rebaseMap(sx, sz, target, camera) {
+  const dx = Math.floor((target[0] + SECTOR_SIZE / 2) / SECTOR_SIZE),
+    dz = Math.floor((target[2] + SECTOR_SIZE / 2) / SECTOR_SIZE);
+  if (!dx && !dz)
+    return { sx, sz, target: [...target], camera: [...camera], changed: false };
+  const nextX = Math.max(-1000000000, Math.min(1000000000, sx + dx)),
+    nextZ = Math.max(-1000000000, Math.min(1000000000, sz + dz)),
+    x = (nextX - sx) * SECTOR_SIZE,
+    z = (nextZ - sz) * SECTOR_SIZE;
+  return {
+    sx: nextX,
+    sz: nextZ,
+    target: [target[0] - x, target[1], target[2] - z],
+    camera: [camera[0] - x, camera[1], camera[2] - z],
+    changed: true,
+  };
+}

@@ -463,8 +463,8 @@ export default function App() {
           <a
             className="sw-icon"
             href="/planeta.html"
-            aria-label="Explorar planeta 3D"
-            title="Explorar planeta 3D"
+            aria-label="Explorar universo 3D"
+            title="Explorar universo 3D"
           >
             <Globe2 size={21} />
           </a>
