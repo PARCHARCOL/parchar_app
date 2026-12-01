@@ -9,6 +9,10 @@ import {
   LocateFixed,
   RotateCcw,
   MapPin,
+  ChevronUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
 const PLACES = {
@@ -175,7 +179,7 @@ export default function App() {
               ref={stick}
               className="pl-joystick"
               aria-label="Control de movimiento"
-              title="Caminar"
+              title="Avanzar, retroceder y girar"
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 joystick(e);
@@ -189,6 +193,10 @@ export default function App() {
             >
               <span />
               <Footprints className="pl-stick-mark" size={20} />
+              <ChevronUp className="pl-stick-direction pl-stick-up" size={16} aria-hidden="true" />
+              <ChevronDown className="pl-stick-direction pl-stick-down" size={16} aria-hidden="true" />
+              <ChevronLeft className="pl-stick-direction pl-stick-left" size={16} aria-hidden="true" />
+              <ChevronRight className="pl-stick-direction pl-stick-right" size={16} aria-hidden="true" />
             </button>
           )}
           {mode === "walk" && near && (

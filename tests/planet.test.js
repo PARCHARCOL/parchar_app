@@ -18,7 +18,8 @@ function load(file) {
   return context.module.exports;
 }
 const { createWalker } = load("physics.js"),
-  { createLayout, obstaclesFor } = load("layout.js");
+  { createLayout, obstaclesFor } = load("layout.js"),
+  { getEnvironment } = load("environment.js");
 test("radial gravity keeps a walking body on the surface through a complete revolution", () => {
   const walker = createWalker();
   let arc = 0,
@@ -36,7 +37,7 @@ test("radial gravity keeps a walking body on the surface through a complete revo
   assert.ok(arc > Math.PI * 2, `arc=${arc}`);
   assert.ok(minimum > 18.4 && maximum < 18.55, `${minimum}..${maximum}`);
 });
-test("diagonal input is normalized and released controls stop movement", () => {
+test("steering does not increase walking speed and released controls stop movement", () => {
   const a = createWalker(),
     b = createWalker();
   let sa, sb;
@@ -47,6 +48,45 @@ test("diagonal input is normalized and released controls stop movement", () => {
   assert.ok(Math.abs(sa.speed - sb.speed) < 0.04);
   for (let i = 0; i < 180; i++) sa = a.step(1 / 60, { x: 0, y: 0 });
   assert.ok(sa.speed < 0.01);
+});
+
+test("left and right input turn in place and backwards input reverses travel", () => {
+  for (const x of [-1, 1]) {
+    const w = createWalker();
+    let s;
+    for (let i = 0; i < 45; i++) s = w.step(1 / 60, { x, y: 0 });
+    assert.ok(s.forward.x * x > 0.9, `heading=${s.forward.x}, input=${x}`);
+    assert.ok(Math.hypot(s.position.x, s.position.z) < 0.01);
+    for (let i = 0; i < 90; i++) s = w.step(1 / 60, { x: 0, y: 1 });
+    assert.ok(s.position.x * x > 4, "Walk must follow the new heading");
+  }
+  const w = createWalker();
+  let s;
+  for (let i = 0; i < 90; i++) s = w.step(1 / 60, { x: 0, y: -1 });
+  assert.ok(s.position.z > 5, `backwards z=${s.position.z}`);
+  assert.ok(s.forward.z < -0.9, "Reversing must not flip the heading");
+  assert.ok(s.position.length() > 18.4 && s.position.length() < 18.55);
+});
+
+test("local time controls daylight smoothly and does not rely on the server timezone", () => {
+  const at = (hour, minute = 0, second = 0) => getEnvironment({
+    getHours: () => hour, getMinutes: () => minute, getSeconds: () => second,
+  });
+  const night = at(23), day = at(12);
+  assert.equal(night.phase, "night");
+  assert.equal(day.phase, "day");
+  assert.equal(at(6).phase, "dawn");
+  assert.equal(at(18).phase, "dusk");
+  assert.ok(night.night > 0.95 && day.night === 0);
+  assert.ok(night.key < day.key && night.hemisphere >= 1);
+  assert.ok(night.sky.r + night.sky.g + night.sky.b < day.sky.r + day.sky.g + day.sky.b);
+  for (const [a, b] of [[at(23,59,59),at(0)], [at(6,59,59),at(7)], [at(19,59,59),at(20)]])
+    for (const k of ['r','g','b']) assert.ok(Math.abs(a.sky[k]-b.sky[k])<.001);
+  for (let h = 0; h < 24; h += 0.25) {
+    const e = at(Math.floor(h), (h % 1) * 60);
+    for (const k of ['hemisphere','key','fill','exposure','night']) assert.ok(Number.isFinite(e[k]));
+  }
+  assert.equal(getEnvironment(new Date(NaN)).phase, 'day');
 });
 test("solid obstacles cannot be crossed and reset restores the surface start", () => {
   const n = [0, Math.cos(0.25), -Math.sin(0.25)],
@@ -139,7 +179,7 @@ test("the planet is a separate lazy module and does not claim ownership or send 
     );
   const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
   assert.doesNotMatch(precache, /planet\.bundle/);
-  assert.match(html, /planet\.bundle\.js\?v=1/);
+  assert.match(html, /planet\.bundle\.js\?v=2/);
   assert.doesNotMatch(app, /fetch\(|localStorage|adquirir|comprar/);
   const raw = fs.readFileSync(
     path.join(__dirname, "../public/planet.bundle.js"),

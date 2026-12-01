@@ -5,6 +5,7 @@ import { createLayout, obstaclesFor, random } from "./layout";
 import { createWalker } from "./physics";
 import { createTextures } from "./textures";
 import { makeStage, makeExplorer, makeCompanion } from "./models";
+import { getEnvironment } from "./environment";
 
 export function createPlanet(
   host,
@@ -44,7 +45,8 @@ export function createPlanet(
   orbit.dampingFactor = 0.08;
   orbit.rotateSpeed = 0.65;
   orbit.zoomSpeed = 0.7;
-  scene.add(new THREE.HemisphereLight("#fff7dd", "#737c89", 2.3));
+  const ambient = new THREE.HemisphereLight("#fff7dd", "#737c89", 2.3);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight("#fff0ce", 3.2);
   sun.position.set(35, 55, 30);
   sun.castShadow = true;
@@ -107,6 +109,26 @@ export function createPlanet(
     }),
   );
   scene.add(starfield);
+  let environmentAt = -Infinity;
+  function updateEnvironment(now) {
+    if (now-environmentAt < 15000) return;
+    environmentAt = now;
+    const light = getEnvironment();
+    scene.background.copy(light.sky);
+    ambient.color.copy(light.skyLight);
+    ambient.groundColor.copy(light.groundLight);
+    ambient.intensity = light.hemisphere;
+    sun.color.copy(light.keyColor);
+    sun.intensity = light.key;
+    fill.color.copy(light.fillColor);
+    fill.intensity = light.fill;
+    renderer.toneMappingExposure = light.exposure;
+    starfield.material.opacity = light.night * 0.85;
+    starfield.visible = light.night > 0.02;
+    stage.windowMaterial.emissiveIntensity = light.night * 0.9;
+    host.dataset.timeOfDay = light.phase;
+    host.dataset.localHour = light.hour.toFixed(2);
+  }
   const input = { x: 0, y: 0 },
     keys = new Set(),
     touches = new Map(),
@@ -276,6 +298,7 @@ export function createPlanet(
     const dt = Math.min(0.2, (now - last) / 1000);
     last = rendered = now;
     elapsed += dt;
+    updateEnvironment(now);
     const move = {
       x:
         input.x +
@@ -313,6 +336,7 @@ export function createPlanet(
         .map((v) => v.toFixed(3))
         .join(",");
       host.dataset.radius = state.position.length().toFixed(3);
+      host.dataset.heading = state.forward.toArray().map(v=>v.toFixed(4)).join(",");
       host.dataset.drawCalls = String(renderer.info.render.calls);
       host.dataset.triangles = String(renderer.info.render.triangles);
       host.dataset.frames = String(renderer.info.render.frame);
@@ -419,6 +443,7 @@ export function createPlanet(
       input.x = input.y = 0;
       walker.body.velocity.setZero();
       touches.clear();
+      environmentAt = -Infinity;
       last = performance.now();
     };
   window.addEventListener("keydown", keyDown);
@@ -435,6 +460,7 @@ export function createPlanet(
   renderer.domElement.addEventListener("webglcontextlost", lost);
   setQuality("auto");
   resize();
+  updateEnvironment(performance.now());
   camera.lookAt(zero);
   orbit.update();
   pet.group.position.copy(
@@ -482,7 +508,6 @@ export function createPlanet(
     setPalette: (id) => {
       const p = PALETTES[id] || PALETTES.jardin;
       stage.groundMaterial.color.set(p.ground);
-      scene.background.set(p.sky);
     },
     setQuality,
     setPaused: (value) => {

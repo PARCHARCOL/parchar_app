@@ -40,7 +40,10 @@ export function makeStage(scene, textures, layout, palette) {
     wood = material("#e1b883", { map: textures.wood }),
     wall = material("#f4ead5"),
     roof = material("#c97650", { roughness: 0.64 }),
-    glass = material("#78a8a8", { roughness: 0.19, metalness: 0.3 }),
+    glass = material("#78a8a8", {
+      roughness: 0.19, metalness: 0.3,
+      emissive: "#ffd58c", emissiveIntensity: 0,
+    }),
     dark = material("#594e58"),
     leaf = material("#477737"),
     leafLight = material("#689748"),
@@ -398,7 +401,7 @@ export function makeStage(scene, textures, layout, palette) {
     [trunks, crowns, buds, grass, stones, flowers, stems],
     props,
   );
-  return { groundMaterial, planet, home, water, ripples, layout, cull };
+  return { groundMaterial, windowMaterial: glass, planet, home, water, ripples, layout, cull };
 }
 
 export function makeExplorer() {

@@ -55,7 +55,6 @@ export function createWalker(obstacles = []) {
   });
   const normal = new Vector3(0, 1, 0),
     forward = new Vector3(0, 0, -1),
-    right = new Vector3(),
     previous = new Vector3(),
     transport = new Quaternion(),
     position = new Vector3(),
@@ -79,7 +78,6 @@ export function createWalker(obstacles = []) {
     normal.copy(position).normalize();
     transport.setFromUnitVectors(previous, normal);
     forward.applyQuaternion(transport).projectOnPlane(normal).normalize();
-    right.crossVectors(forward, normal).normalize();
     const x =
         enabled && Number.isFinite(input.x)
           ? Math.max(-1, Math.min(1, input.x))
@@ -88,9 +86,9 @@ export function createWalker(obstacles = []) {
         enabled && Number.isFinite(input.y)
           ? Math.max(-1, Math.min(1, input.y))
           : 0;
-    const target = forward.clone().multiplyScalar(y).addScaledVector(right, x);
-    if (target.length() > 1) target.normalize();
-    target.multiplyScalar(SPEED);
+    // Side input steers the heading; negative forward input walks backwards.
+    turn(-x * 2 * dt);
+    const target = forward.clone().multiplyScalar(y * SPEED);
     velocity.set(body.velocity.x, body.velocity.y, body.velocity.z);
     const radial = velocity.dot(normal),
       tangent = velocity

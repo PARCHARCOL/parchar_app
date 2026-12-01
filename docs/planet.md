@@ -9,15 +9,23 @@ propietarias, adquisicion, pagos, visitas compartidas ni persistencia de cambios
 - Vista orbital con OrbitControls y recorrido en tercera persona.
 - Planeta esferico de radio 18 unidades con sendero cerrado, casa, fuente,
   jardin y mirador. Vegetacion distribuida por ambos hemisferios.
-- Avatar con teclado WASD/flechas o palanca tactil. Arrastre para orientar la
+- Avatar con teclado WASD/flechas o palanca tactil: arriba/abajo avanzan y
+  retroceden, izquierda/derecha giran, incluso sin caminar. Arrastre para orientar la
   camara; botones y gesto de pinza para acercamiento. Regreso al inicio.
 - Gravedad radial y colisiones de Cannon ES; pasos fijos con aplicacion de
   gravedad en cada subpaso. La camara evita los obstaculos solidos.
 - Companero tridimensional y tres paletas locales para evaluar el aspecto.
+- Ambiente segun la hora local del dispositivo: amanecer, dia, atardecer y noche,
+  con transiciones de iluminacion, estrellas y ventanas encendidas. Se actualiza
+  cada 15 segundos y al regresar a la pagina, sin ubicacion ni peticiones de red.
 - Pausa al abrir dialogos o dejar la pagina; liberacion de teclas y controles
   al perder el foco. Las opciones de esta demostracion se reinician al recargar.
 
 ## Rendimiento
+
+El planeta actual es finito. Su camara tiene limites de acercamiento para evitar
+atravesar el suelo o perder el mundo. No es todavia un universo de planetas ni
+un zoom infinito: eso requiere navegacion por sectores y niveles de detalle.
 
 Three.js y Cannon se descargan solamente al entrar en el planeta. No se
 precarga el modulo 3D con la instalacion PWA ni con el inicio o el Muro.

@@ -201,6 +201,15 @@
   transform: translate(var(--jx, 0px), var(--jy, 0px));
   pointer-events: none;
 }
+.pl-stick-direction {
+  position: absolute;
+  color: #fff7dd;
+  pointer-events: none;
+}
+.pl-stick-up { top: 3px; left: 44px; }
+.pl-stick-down { bottom: 3px; left: 44px; }
+.pl-stick-left { left: 3px; top: 44px; }
+.pl-stick-right { right: 3px; top: 44px; }
 .pl-near {
   position: absolute;
   left: 50%;
