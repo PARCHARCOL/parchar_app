@@ -56,6 +56,8 @@ export default function SocialPanel({
       session().client?.fullName?.split(" ")[0]?.slice(0, 24) || "",
     ),
     [needLogin, setNeedLogin] = useState(!session().token);
+  const [moderationChecks, setModerationChecks] = useState(0);
+  const [moderationWake, setModerationWake] = useState(0);
   const path = planetPath(world.id),
     post = data?.items?.find((p) => p.id === postId),
     owner = data?.capabilities?.owner;
@@ -161,6 +163,68 @@ export default function SocialPanel({
   useEffect(() => {
     if (postId) loadComments(postId);
   }, [postId]);
+  const automaticPending = [...(data?.items || []), ...comments].some(
+    (p) => p.mine && p.status === "pendiente" && p.moderation === "automatic",
+  );
+  useEffect(() => {
+    if (
+      !automaticPending ||
+      busy ||
+      needLogin ||
+      tab !== "posts" ||
+      moderationChecks >= 8
+    )
+      return;
+    let alive = true;
+    const controller = new AbortController();
+    const timer = setTimeout(
+      async () => {
+        if (document.hidden) return;
+        try {
+          const next = await planetApi(path, { signal: controller.signal });
+          if (!alive) return;
+          setData(next);
+          onChanged(next);
+          if (postId) {
+            const detail = await planetApi(`${path}/posts/${postId}/comments`, {
+              signal: controller.signal,
+            });
+            if (alive) {
+              setComments(detail.items);
+              setCommentNext(detail.next);
+            }
+          }
+        } catch {
+          /* The existing refresh button remains available after a connection failure. */
+        } finally {
+          if (alive) setModerationChecks((value) => value + 1);
+        }
+      },
+      Math.min(15000, 2000 * 2 ** moderationChecks),
+    );
+    const visible = () => {
+      if (!document.hidden && alive) {
+        setModerationChecks(0);
+        setModerationWake((value) => value + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      controller.abort();
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [
+    automaticPending,
+    busy,
+    needLogin,
+    tab,
+    moderationChecks,
+    moderationWake,
+    path,
+    postId,
+  ]);
   const send = (route, body) =>
     planetApi(route, { method: "POST", body: JSON.stringify(body) });
   const publicName = (
@@ -227,7 +291,11 @@ export default function SocialPanel({
         <h3>{p.title}</h3>
         <p>{p.text}</p>
         {p.status === "pendiente" ? (
-          <span className="pl-post-state">En revision</span>
+          <span className="pl-post-state">
+            {p.moderation === "automatic"
+              ? "Comprobando contenido"
+              : "Pendiente de comprobacion"}
+          </span>
         ) : (
           interactions(p)
         )}
@@ -402,7 +470,11 @@ export default function SocialPanel({
                           <strong>{c.alias}</strong>
                           <p>{c.text}</p>
                           {c.status === "pendiente" ? (
-                            <small>En revision</small>
+                            <small>
+                              {c.moderation === "automatic"
+                                ? "Comprobando contenido"
+                                : "Pendiente de comprobacion"}
+                            </small>
                           ) : (
                             interactions(c, false)
                           )}
@@ -430,9 +502,15 @@ export default function SocialPanel({
                                   alias,
                                   normal: getPosition(),
                                 }),
-                              "Comentario enviado a revision.",
+                              (value) =>
+                                value.moderation === "automatic"
+                                  ? "Comentario recibido. Se publicara al superar los filtros automaticos."
+                                  : "Este comentario necesita una comprobacion adicional.",
                             );
-                            if (r) await loadComments(post.id);
+                            if (r) {
+                              setModerationChecks(0);
+                              await loadComments(post.id);
+                            }
                             return !!r;
                           }}
                         />
@@ -467,9 +545,15 @@ export default function SocialPanel({
                                   alias,
                                   normal: getPosition(),
                                 }),
-                              "Publicacion enviada a revision.",
+                              (value) =>
+                                value.moderation === "automatic"
+                                  ? "Mensaje recibido. Se publicara al superar los filtros automaticos."
+                                  : "Este mensaje necesita una comprobacion adicional.",
                             );
-                            if (r) setWriting(false);
+                            if (r) {
+                              setModerationChecks(0);
+                              setWriting(false);
+                            }
                             return !!r;
                           }}
                         />
@@ -780,9 +864,25 @@ function AccessDecision({ request: r, busy, onDecision }) {
   );
 }
 function MessageForm({ comment = false, publicName, busy, onSubmit }) {
+  const consentKey = session().client?.id
+    ? `parchar_moderation_consent_v2_${session().client.id}`
+    : null;
   const [title, setTitle] = useState(""),
     [text, setText] = useState(""),
-    [consent, setConsent] = useState(false);
+    [consent, setConsent] = useState(() => {
+      try {
+        return !!consentKey && localStorage.getItem(consentKey) === "yes";
+      } catch {
+        return false;
+      }
+    });
+  useEffect(() => {
+    try {
+      setConsent(!!consentKey && localStorage.getItem(consentKey) === "yes");
+    } catch {
+      setConsent(false);
+    }
+  }, [consentKey]);
   return (
     <form
       className="pl-message-form"
@@ -819,14 +919,25 @@ function MessageForm({ comment = false, publicName, busy, onSubmit }) {
       <label className="pl-consent">
         <input
           type="checkbox"
+          required
           checked={consent}
-          onChange={(e) => setConsent(e.target.checked)}
+          onChange={(e) => {
+            const allowed = e.target.checked;
+            setConsent(allowed);
+            try {
+              if (consentKey) {
+                if (allowed) localStorage.setItem(consentKey, "yes");
+                else localStorage.removeItem(consentKey);
+              }
+            } catch {}
+          }}
         />
-        Permitir el análisis automático del texto para moderación
+        Autorizo enviar el texto y mi nombre publico a OpenAI para moderacion
+        automatica. Se recuerda en este dispositivo y puedo desactivarlo aqui.
       </label>
       <button className="pl-social-primary" disabled={busy} type="submit">
         <Send size={18} />
-        {comment ? "Enviar comentario" : "Enviar a revisión"}
+        {comment ? "Enviar comentario" : "Publicar mensaje"}
       </button>
     </form>
   );

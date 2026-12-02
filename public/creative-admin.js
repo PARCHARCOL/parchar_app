@@ -8,7 +8,7 @@
     if (!token) { feedback.replaceChildren(); const link = document.createElement("a"); link.href = "/admin.html"; link.textContent = "Inicia sesión en Admin para moderar el muro."; link.style.color = "#67ebda"; feedback.append(link); return; }
     try {
       const [data, summary] = await Promise.all([api(`/api/admin/creative?status=${document.querySelector("#creative-admin-status").value}`), api("/api/admin/creative/summary").catch(() => null)]);
-      feedback.textContent = summary ? `${summary.pending} pendientes · ${summary.reports} reportes abiertos. ${summary.configured ? "IA configurada; los casos dudosos y errores requieren revisión." : "IA sin activar: configura OPENAI_API_KEY en Render. Ninguna creación se aprobará automáticamente sin análisis."}` : "Resumen no disponible. Puedes revisar las publicaciones de la lista.";
+      feedback.textContent = summary ? `${summary.pending} excepciones por revisar · ${summary.automatic || 0} en filtros automáticos${summary.retrying ? ` (${summary.retrying} en reintento)` : ""} · ${summary.reports} reportes abiertos. ${summary.configured ? summary.automaticAvailable ? "IA conectada. Solo los casos dudosos necesitan revisión humana." : "Conexión de IA en comprobación o reintento. No se publica contenido sin análisis." : "IA sin activar: configura OPENAI_API_KEY en Render. Ninguna creación se aprobará automáticamente sin análisis."}` : "Resumen no disponible. Puedes revisar las publicaciones de la lista.";
       if (!data.items.length) feedback.textContent += " No hay publicaciones en este estado.";
       for (const item of data.items) {
         const card = CreativeRender.card(item, true); card.querySelector("button").remove();
@@ -19,6 +19,7 @@
         const actions = document.createElement("div"); actions.className = "wall-admin-actions";
         for (const [action, label] of [["aprobar", "Publicar"], ["retirar", "Retirar"], ["bloquear", "Bloquear autor"], ["desbloquear", "Desbloquear autor"]]) {
           if (action === "aprobar" && item.status === "activo") continue;
+          if (action === "aprobar" && ["queued", "processing"].includes(item.moderation?.state)) continue;
           const button = document.createElement("button"); button.type = "button"; button.dataset.action = action; button.textContent = label;
           button.onclick = async () => { if (!confirm(`${label}: ¿confirmas esta acción?${action === "bloquear" ? " Se retirarán todas las creaciones del autor y no podrá enviar nuevas." : ""}`)) return; button.disabled = true; try { await api(`/api/admin/creative/${item.id}/moderate`, { method: "POST", body: JSON.stringify({ action }) }); await load(); } catch (error) { feedback.textContent = error.message; button.disabled = false; } };
           actions.append(button);

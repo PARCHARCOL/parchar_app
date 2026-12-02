@@ -20,10 +20,26 @@ Sin clave o ante errores, las creaciones NO se publican automaticamente.
 - Solo se envian nombre publico, texto y el dibujo. No se envian datos de la cuenta.
 - La interfaz informa del tratamiento. Los clientes antiguos sin el indicador de
   divulgacion conservan revision manual; no se reenvian publicaciones anteriores.
-- Cola persistente con lease, recuperacion de trabajos interrumpidos y tres intentos.
-  Un proceso ejecuta hasta cuatro analisis consecutivos y vuelve cada 15 segundos.
+- El multiverso exige autorizacion explicita antes de crear mensajes o comentarios.
+  Puede recordarse por cuenta en el dispositivo, con opcion de desactivarla.
+  Rechazarla no crea una publicacion ni una solicitud manual.
+- Publicacion y alta en la cola se guardan en una misma transaccion.
+- Cola persistente con reclamacion atomica de hasta 16 trabajos por lote y hasta
+  dos solicitudes simultaneas por proceso. Los textos se agrupan sin rasterizarlos;
+  los dibujos se analizan individualmente. El orden y numero de resultados deben
+  coincidir exactamente con las entradas antes de aplicar cualquier decision.
+- El trabajador continua mientras hay trabajo, cediendo el event loop entre ciclos.
+  Recupera leases interrumpidos y renueva los activos entre tandas cortas.
 - Respuesta incompleta, timeout, rechazo del proveedor, error de imagen o falta de
-  configuracion: nunca aprobar. Tras tres fallos queda para revision humana.
+  configuracion: nunca aprobar. Reintentos persistentes con espera exponencial
+  hasta 15 minutos y respeto a Retry-After (hasta 24 horas). Los fallos tecnicos NO
+  se convierten en solicitudes de revision humana al tercer intento.
+- Los errores tecnicos de la version anterior pueden reanudarse si el registro
+  prueba un intento previo de OpenAI y no existe una decision humana. No se
+  reenvian mensajes antiguos sin autorizacion ni retenciones de los filtros locales.
+- Al iniciar, una frase fija sin datos personales comprueba la conexion real,
+  sin crear publicaciones ni usuarios. /api/creative/policy distingue entre
+  automaticConfigured (clave guardada) y automaticAvailable (proveedor comprobado).
 - Clasificaciones y puntuaciones se registran con version de politica y modelo.
 - El contenido claramente grave puede retirarse; los casos dudosos quedan pendientes.
   No hay bloqueos permanentes automaticos de autores.
@@ -36,8 +52,16 @@ calibradas: evaluar resultados reales y falsos positivos antes de relajar el umb
 La IA y las heuristicas no garantizan detectar todos los incumplimientos ni
 comprueban derechos de autor, veracidad o identidad.
 
-Admin ofrece pendientes, reportes, motivos y estado de configuracion. Los avisos
+Admin separa excepciones humanas, trabajos automaticos, reintentos y reportes.
+Los contadores de notificaciones solo incluyen excepciones y reportes, no cada
+mensaje que esta siendo analizado. Las excepciones locales de privacidad y los
+casos ambiguos del modelo todavia requieren intervencion humana. Los avisos
 se agregan al sondeo existente, no se reproduce un sonido por cada publicacion.
 Los endpoints de moderacion siguen restringidos a admin y asesor.
+
+La politica 2 no cambia el proceso de aprobacion de establecimientos. No garantiza
+una capacidad de 100000 mensajes simultaneos: la cola es durable y acotada en memoria,
+pero el rendimiento real depende del plan de Render, PostgreSQL y los limites del
+proveedor. Hace falta una prueba de carga antes de anunciar esa capacidad.
 
 Documentacion: https://developers.openai.com/api/docs/guides/moderation

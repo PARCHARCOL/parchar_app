@@ -37,7 +37,10 @@ async function setup(t) {
       return { client: { id: req.actor } };
     },
     moderation = {
-      init: async () => {},
+      init: async () =>
+        db.exec(
+          "CREATE TABLE creative_moderation (post_id TEXT PRIMARY KEY,state TEXT)",
+        ),
       duplicate: async () => false,
       enqueue: async (id, p) => queued.push({ id, p }),
       summary: async () => ({}),
@@ -124,6 +127,7 @@ async function setup(t) {
     grant,
     approve,
     queued,
+    moderation,
     queries,
     advance: (ms) => (time += ms),
   };
@@ -264,7 +268,11 @@ test("publications use moderation, comments and one idempotent reaction per acco
   r = await call("/0:0:0/posts/" + id + "/comments", {
     actor: 2,
     method: "POST",
-    body: { text: "Buena iniciativa para conversar.", alias: "Visitante" },
+    body: {
+      text: "Buena iniciativa para conversar.",
+      alias: "Visitante",
+      moderationConsent: true,
+    },
   });
   assert.equal(r.status, 201);
   assert.equal(
@@ -341,6 +349,7 @@ test("planet publications never corrupt the legacy positive slot allocator", asy
       title: "Un planeta",
       text: "Un mensaje para compartir.",
       alias: "Parcero",
+      moderationConsent: true,
     },
   });
   assert.equal(r.status, 201);
@@ -366,6 +375,51 @@ test("planet publications never corrupt the legacy positive slot allocator", asy
       .slot,
     0,
   );
+});
+
+test("planet publishing requires explicit automatic processing consent and does not create a manual backlog", async (t) => {
+  const { call, claim, db, queued } = await setup(t);
+  await claim("0:0:0", 1);
+  for (const consent of [undefined, false, "true"]) {
+    const result = await call("/0:0:0/posts", {
+      method: "POST",
+      body: {
+        title: "Hola",
+        text: "Un saludo",
+        alias: "Parcero",
+        moderationConsent: consent,
+      },
+    });
+    assert.equal(result.status, 400);
+  }
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM creative_posts").get().n,
+    0,
+  );
+  assert.equal(queued.length, 0);
+});
+
+test("publication and automatic queue enrollment roll back together on database failure", async (t) => {
+  const { call, claim, db, moderation } = await setup(t);
+  await claim("0:0:0", 1);
+  moderation.enqueue = async () => {
+    throw new Error("simulated_queue_database_failure");
+  };
+  const result = await call("/0:0:0/posts", {
+    method: "POST",
+    body: {
+      title: "Hola",
+      text: "Un saludo",
+      alias: "Parcero",
+      moderationConsent: true,
+    },
+  });
+  assert.equal(result.status, 500);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM creative_posts").get().n,
+    0,
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM planet_posts").get().n, 0);
 });
 test("one thousand simultaneous availability reads share one bounded public query and writes invalidate it", async (t) => {
   const { call, claim, queries } = await setup(t);

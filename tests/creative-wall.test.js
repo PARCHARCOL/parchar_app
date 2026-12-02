@@ -22,11 +22,27 @@ async function setup(t) {
   const db = new DatabaseSync(":memory:"); t.after(() => db.close());
   let publicQueries = 0;
   const pool = { async query(sql, values = []) { if (sql.includes("p.status=$1 AND p.x")) publicQueries++; const s = db.prepare(sql.replace(/\$\d+/g, "?")); if (/^\s*(SELECT|WITH)/i.test(sql)) return { rows: s.all(...values) }; s.run(...values); return { rows: [] }; } };
-  const wall = createCreativeWall({ pool, sendJson: (res, status, data) => { res.status = status; res.data = data; }, parseJsonBody: async (req) => req.body, requireClientAuth: async (req, res) => { if (!req.author) { res.status = 401; res.data = {}; return null; } return { client: { id: req.author, fullName: "Private name" } }; } });
+  const moderation = require("../lib/creative-moderation").createCreativeModeration({ pool, env: {} });
+  t.after(() => moderation.close());
+  const wall = createCreativeWall({ pool, moderation, sendJson: (res, status, data) => { res.status = status; res.data = data; }, parseJsonBody: async (req) => req.body, requireClientAuth: async (req, res) => { if (!req.author) { res.status = 401; res.data = {}; return null; } return { client: { id: req.author, fullName: "Private name" } }; } });
   await wall.init();
   const call = async (path = "", { method = "GET", body = {}, author = 1, role = "admin" } = {}) => { const res = {}; await wall.handle({ method, body, author }, res, new URL(`http://localhost${path.startsWith("/api") ? path : `/api/creative${path}`}`), { staff: { role, username: "moderador" } }); return res; };
   return { db, call, publicQueries: () => publicQueries };
 }
+
+test("admin separates automatic work from genuine human exceptions and public policy exposes no queue data", async (t) => {
+  const { call } = await setup(t);
+  const automatic = await call("", { method: "POST", body: { ...valid(), moderationConsent: true } });
+  const manual = await call("", { method: "POST", author: 2, body: valid() });
+  assert.deepEqual((await call("/api/admin/creative?status=pendiente")).data.items.map((p) => p.id), [manual.data.id]);
+  assert.deepEqual((await call("/api/admin/creative?status=automatic")).data.items.map((p) => p.id), [automatic.data.id]);
+  const summary = (await call("/api/admin/creative/summary")).data;
+  assert.equal(summary.pending, 1); assert.equal(summary.automatic, 1);
+  const policy = (await call("/policy")).data;
+  assert.equal(policy.automaticConfigured, false); assert.equal(policy.automaticAvailable, false);
+  assert.equal(policy.policyVersion, 2);
+  assert.doesNotMatch(JSON.stringify(policy), /pending|reports|providerError|author|Bearer/);
+});
 
 test("1000 simultaneous public wall reads share one SELECT and moderation invalidates it", async (t) => {
   const { call, publicQueries } = await setup(t);
