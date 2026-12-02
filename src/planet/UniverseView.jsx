@@ -8,12 +8,21 @@ import {
   Minus,
   RotateCcw,
   UserRound,
+  SkipForward,
 } from "lucide-react";
 import { BIOMES, systemForWorld, worldFromId } from "./worlds";
 import SocialPanel from "./SocialPanel";
 import { planetApi, session } from "./community-api";
+import { useTravelFeed } from "./travel-api";
 
-export default function UniverseView({ memory, onVisit }) {
+export default function UniverseView({
+  memory,
+  onVisit,
+  journey,
+  onJourneyStart,
+  onArrival,
+  sharingFailed,
+}) {
   const host = useRef(null),
     engine = useRef(null),
     [ready, setReady] = useState(false),
@@ -23,10 +32,14 @@ export default function UniverseView({ memory, onVisit }) {
     [availability, setAvailability] = useState(null),
     [mine, setMine] = useState(null),
     [manage, setManage] = useState(false),
-    [revision, setRevision] = useState(0);
+    [revision, setRevision] = useState(0),
+    progress = useRef(null),
+    journeyRef = useRef(journey);
+  journeyRef.current = journey;
+  useTravelFeed(engine, ready, manage);
   const ids = worlds.map((w) => w.id).join(",");
   useEffect(() => {
-    if (!ids) return;
+    if (!ids || journey) return;
     const controller = new AbortController();
     planetApi("?ids=" + encodeURIComponent(ids), { signal: controller.signal })
       .then((r) =>
@@ -42,7 +55,21 @@ export default function UniverseView({ memory, onVisit }) {
         .then(setMine)
         .catch(() => setMine(null));
     return () => controller.abort();
-  }, [ids, revision]);
+  }, [ids, revision, !!journey]);
+  useEffect(() => {
+    if (!ready) return;
+    if (!journey) {
+      engine.current.cancelJourney();
+      return;
+    }
+    engine.current.startJourney(journey, {
+      onStart: () => onJourneyStart(journey),
+      onFinish: () => onArrival(journey.id),
+      onProgress: (value) => {
+        if (progress.current) progress.current.value = value * 100;
+      },
+    });
+  }, [ready, journey?.id]);
   useEffect(() => engine.current?.setPaused(manage), [manage]);
   useEffect(() => {
     if (ready && availability)
@@ -66,7 +93,7 @@ export default function UniverseView({ memory, onVisit }) {
               if (alive) setSelected(w);
             },
             onCatalog: (w) => {
-              if (alive) setWorlds(w);
+              if (alive && !journeyRef.current) setWorlds(w);
             },
             onSave: (s) => {
               memory.current = s;
@@ -120,10 +147,11 @@ export default function UniverseView({ memory, onVisit }) {
           <img src="/assets/parchar-logo-home.png" alt="Parchar" />
           <div>
             <h1>Universo Parchar</h1>
-            {ready && !error ? (
+            {ready && !error && !journey ? (
               <select
                 className="pl-system-picker"
                 aria-label="Sistemas cercanos"
+                disabled={!!journey}
                 value={active?.id || ""}
                 onChange={(e) => engine.current.focusSystem(e.target.value)}
               >
@@ -135,11 +163,11 @@ export default function UniverseView({ memory, onVisit }) {
                 ))}
               </select>
             ) : (
-              <span>Mundos</span>
+              <span>{journey ? "En viaje" : "Mundos"}</span>
             )}
           </div>
         </div>
-        {mine?.planetId && (
+        {mine?.planetId && !journey && (
           <button
             className="pl-icon"
             title="Mi planeta"
@@ -150,7 +178,7 @@ export default function UniverseView({ memory, onVisit }) {
           </button>
         )}
       </header>
-      {ready && !error && (
+      {ready && !error && !journey && (
         <>
           <div className="pl-tools">
             <button
@@ -239,6 +267,30 @@ export default function UniverseView({ memory, onVisit }) {
             </button>
           </section>
         </>
+      )}
+      {ready && journey && !error && (
+        <section className="pl-travel-status" aria-label="Viaje entre planetas">
+          <div>
+            <strong>{journey.to.name}</strong>
+            <progress
+              ref={progress}
+              value={0}
+              max={100}
+              aria-label={`Viaje a ${journey.to.name}`}
+            />
+            {sharingFailed && (
+              <small role="status">No se pudo compartir este viaje.</small>
+            )}
+          </div>
+          <button
+            className="pl-icon"
+            aria-label="Llegar ahora"
+            title="Llegar ahora"
+            onClick={() => onArrival(journey.id)}
+          >
+            <SkipForward size={22} />
+          </button>
+        </section>
       )}
       {error && (
         <section className="pl-error" role="alert">

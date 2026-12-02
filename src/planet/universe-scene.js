@@ -14,9 +14,10 @@ import { createLayout, random } from "./layout";
 import { getEnvironment } from "./environment";
 import {
   createStellarTextures,
-  createGalaxyHorizon,
   createPlanetPreviewMaterial,
 } from "./celestial";
+import { createComets } from "./comets";
+import { pointOnJourney } from "./travel-path";
 
 export function createUniverse(
   host,
@@ -138,10 +139,6 @@ export function createUniverse(
       }),
       9,
     ),
-    horizon = createGalaxyHorizon(scene, {
-      map: true,
-      mapTexture: stellarTextures.halo,
-    }),
     orbitGeometry = new THREE.BufferGeometry(),
     orbitLines = new THREE.LineSegments(
       orbitGeometry,
@@ -152,6 +149,7 @@ export function createUniverse(
       }),
     );
   scene.add(orbitLines);
+  const comets = createComets(scene, stellarTextures.halo);
   const marker = new THREE.Mesh(
     new THREE.TorusGeometry(1, 0.027, 6, 64),
     new THREE.MeshBasicMaterial({ color: "#ffda78" }),
@@ -195,7 +193,12 @@ export function createUniverse(
     lastEnvironment = -Infinity,
     lastLoad = "",
     drag = null,
-    multi = false;
+    multi = false,
+    flight = null,
+    travelers = [],
+    previousComets = 0;
+  const flightPoint = {},
+    flightOffset = new THREE.Vector3(0, 235, 390);
   const lastCenter = new THREE.Vector3(Infinity, 0, Infinity);
   let lastDistance = 0;
   controls.target.fromArray(memory.target);
@@ -475,7 +478,7 @@ export function createUniverse(
       dz =
         (keys.has("arrowdown") || keys.has("s") ? 1 : 0) -
         (keys.has("arrowup") || keys.has("w") ? 1 : 0);
-    if (dx || dz) {
+    if (!flight && (dx || dz)) {
       const move = new THREE.Vector3(dx, 0, dz)
         .normalize()
         .multiplyScalar(speed);
@@ -483,7 +486,29 @@ export function createUniverse(
       camera.position.add(move);
       dirty = true;
     }
-    if (controls.update()) dirty = true;
+    if (flight) {
+      const progress = Math.max(
+        0,
+        Math.min(1, (now - flight.started) / (flight.ends - flight.started)),
+      );
+      pointOnJourney(flight.from, flight.to, progress, flightPoint);
+      const target = new THREE.Vector3(
+        flightPoint.x - sx * SECTOR_SIZE,
+        flightPoint.y,
+        flightPoint.z - sz * SECTOR_SIZE,
+      );
+      controls.target.copy(target);
+      camera.position.copy(target).add(flightOffset);
+      camera.lookAt(target);
+      flight.onProgress?.(progress);
+      host.dataset.travelProgress = progress.toFixed(3);
+      dirty = true;
+      if (progress >= 1 && !flight.completed) {
+        flight.completed = true;
+        flight.onFinish();
+        return;
+      }
+    } else if (controls.update()) dirty = true;
     const next = rebaseMap(
       sx,
       sz,
@@ -498,11 +523,25 @@ export function createUniverse(
       sz = next.sz;
       controls.target.fromArray(next.target);
       camera.position.fromArray(next.camera);
-      controls.update();
+      if (!flight) controls.update();
       refresh(true);
       dirty = true;
     }
     refresh();
+    const cometCount = comets.update(
+      flight ? [flight, ...travelers] : travelers,
+      now,
+      sx,
+      sz,
+      camera,
+      flight?.id,
+    );
+    if (cometCount || previousComets) dirty = true;
+    previousComets = cometCount;
+    host.dataset.comets = String(cometCount);
+    host.dataset.otherComets = String(
+      Math.max(0, cometCount - (flight && !flight.completed ? 1 : 0)),
+    );
     if (now - lastEnvironment > 15000) {
       const light = getEnvironment();
       sun.intensity = 2 + light.key * 0.3;
@@ -566,7 +605,6 @@ export function createUniverse(
       stellarHalos.instanceMatrix.needsUpdate = true;
       if (stellarHalos.instanceColor)
         stellarHalos.instanceColor.needsUpdate = true;
-      horizon.group.position.copy(controls.target);
       renderer.render(scene, camera);
       dirty = false;
       host.dataset.drawCalls = String(renderer.info.render.calls);
@@ -600,7 +638,7 @@ export function createUniverse(
     up = (e) => {
       pointers.delete(e.pointerId);
       if (!pointers.size && drag) {
-        if (!multi && drag.max < 8) {
+        if (!flight && !paused && !multi && drag.max < 8) {
           const r = canvas.getBoundingClientRect();
           pointer.set(
             ((e.clientX - r.left) / r.width) * 2 - 1,
@@ -648,7 +686,11 @@ export function createUniverse(
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", cancel);
   const keyDown = (e) => {
-      if (paused || e.target.closest("input,select,textarea,dialog,button,a"))
+      if (
+        flight ||
+        paused ||
+        e.target.closest("input,select,textarea,dialog,button,a")
+      )
         return;
       const key = e.key.toLowerCase();
       if (
@@ -699,6 +741,60 @@ export function createUniverse(
   onReady();
   frame = requestAnimationFrame(tick);
   return {
+    sector: () => ({ sx, sz }),
+    setTravels: (items) => {
+      travelers = items.slice(0, 32);
+      dirty = true;
+    },
+    startJourney(journey, callbacks) {
+      if (flight) return;
+      const started = performance.now();
+      flight = {
+        ...journey,
+        ...callbacks,
+        saved: snapshot(),
+        started,
+        ends: started + journey.duration,
+      };
+      controls.enabled = false;
+      keys.clear();
+      cancel();
+      sx = journey.from.systemX;
+      sz = journey.from.systemZ;
+      pointOnJourney(journey.from, journey.to, 0, flightPoint);
+      controls.target.set(
+        flightPoint.x - sx * SECTOR_SIZE,
+        flightPoint.y,
+        flightPoint.z - sz * SECTOR_SIZE,
+      );
+      camera.position.copy(controls.target).add(flightOffset);
+      camera.lookAt(controls.target);
+      lastLoad = "";
+      refresh(true);
+      dirty = true;
+      host.dataset.mode = "travel";
+      callbacks.onStart?.();
+    },
+    cancelJourney() {
+      if (!flight) return;
+      const saved = flight.saved;
+      flight = null;
+      controls.enabled = !paused;
+      sx = saved.sx;
+      sz = saved.sz;
+      selected = saved.selected;
+      controls.target.fromArray(saved.target);
+      camera.position
+        .copy(controls.target)
+        .add(new THREE.Vector3(...saved.offset));
+      controls.update();
+      lastLoad = "";
+      refresh(true);
+      selectWorld(selected);
+      host.dataset.mode = "universe";
+      delete host.dataset.travelProgress;
+      dirty = true;
+    },
     selectWorld,
     focusSystem,
     setConditions: (items) => {
@@ -709,6 +805,7 @@ export function createUniverse(
     },
     snapshot,
     visit() {
+      if (flight) return;
       const w = worlds.find((w) => w.id === selected);
       if (w) {
         onSave(snapshot());
@@ -745,12 +842,12 @@ export function createUniverse(
     },
     setPaused(value) {
       paused = value;
-      controls.enabled = !value;
+      controls.enabled = !value && !flight;
       blur();
     },
     dispose() {
       disposed = true;
-      onSave(snapshot());
+      if (!flight) onSave(snapshot());
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();

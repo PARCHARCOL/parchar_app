@@ -1,0 +1,137 @@
+import * as THREE from "three";
+import { SECTOR_SIZE } from "./worlds";
+import { pointOnJourney } from "./travel-path";
+const LIMIT = 33,
+  SEGMENTS = 9;
+export function createComets(scene, halo) {
+  const pool = (geometry, material, count) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.count = 0;
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+  };
+  const core = pool(
+    new THREE.SphereGeometry(1, 8, 6),
+    new THREE.MeshBasicMaterial({ color: "#ffffff" }),
+    LIMIT,
+  );
+  const glow = pool(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({
+      color: "#ffffff",
+      map: halo,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+    LIMIT,
+  );
+  const trail = pool(
+    new THREE.CylinderGeometry(1, 0.82, 1, 6, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: "#ffffff",
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+    LIMIT * SEGMENTS,
+  );
+  const temp = new THREE.Object3D(),
+    pos = new THREE.Vector3(),
+    older = new THREE.Vector3(),
+    newer = new THREE.Vector3(),
+    direction = new THREE.Vector3(),
+    up = new THREE.Vector3(0, 1, 0),
+    scratch = {};
+  const palette = ["#89e9ff", "#ffd795", "#b9aaff", "#9cf1c4"],
+    tint = new THREE.Color();
+  const local = (journey, p, sx, sz, out) => {
+    pointOnJourney(journey.from, journey.to, p, scratch);
+    return out.set(
+      scratch.x - sx * SECTOR_SIZE,
+      scratch.y,
+      scratch.z - sz * SECTOR_SIZE,
+    );
+  };
+  return {
+    update(items, now, sx, sz, camera, ownId) {
+      let count = 0,
+        tails = 0;
+      for (const journey of items) {
+        if (count >= LIMIT || now < journey.started || now >= journey.ends)
+          continue;
+        const progress =
+            (now - journey.started) / (journey.ends - journey.started),
+          own = journey.id === ownId;
+        local(journey, progress, sx, sz, pos);
+        if (!own && pos.distanceToSquared(camera.position) > 2800 * 2800)
+          continue;
+        const hash = [...journey.id].reduce((h, c) => h + c.charCodeAt(0), 0);
+        tint.set(own ? "#fff3bb" : palette[hash % palette.length]);
+        const radius = own ? 4.2 : 3.2;
+        temp.position.copy(pos);
+        temp.quaternion.identity();
+        temp.scale.setScalar(radius);
+        temp.updateMatrix();
+        core.setMatrixAt(count, temp.matrix);
+        core.setColorAt(count, tint);
+        temp.quaternion.copy(camera.quaternion);
+        temp.scale.setScalar(radius * 8);
+        temp.updateMatrix();
+        glow.setMatrixAt(count, temp.matrix);
+        glow.setColorAt(count, tint);
+        const distance = Math.hypot(
+          journey.to.x - journey.from.x,
+          journey.to.z - journey.from.z,
+        );
+        const span = Math.min(0.22, 130 / Math.max(1, distance));
+        local(journey, progress, sx, sz, newer);
+        for (let i = 0; i < SEGMENTS; i++) {
+          local(
+            journey,
+            Math.max(0, progress - (span * (i + 1)) / SEGMENTS),
+            sx,
+            sz,
+            older,
+          );
+          direction.copy(newer).sub(older);
+          const length = direction.length();
+          if (length > 0.001) {
+            temp.position.copy(newer).add(older).multiplyScalar(0.5);
+            temp.quaternion.setFromUnitVectors(
+              up,
+              direction.multiplyScalar(1 / length),
+            );
+            const width = radius * (1 - i / SEGMENTS) * 0.72;
+            temp.scale.set(width, length, width);
+            temp.updateMatrix();
+            trail.setMatrixAt(tails, temp.matrix);
+            trail.setColorAt(
+              tails,
+              tint.clone().multiplyScalar(1 - (i / SEGMENTS) * 0.85),
+            );
+            tails++;
+          }
+          newer.copy(older);
+        }
+        count++;
+      }
+      for (const [mesh, n] of [
+        [core, count],
+        [glow, count],
+        [trail, tails],
+      ]) {
+        mesh.count = n;
+        mesh.visible = n > 0;
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+      return count;
+    },
+  };
+}

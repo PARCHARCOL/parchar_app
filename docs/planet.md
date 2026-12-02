@@ -31,8 +31,8 @@ no se borran ni se asignan automaticamente a planetas de otra persona.
   consultas publicas coincidentes se agrupan durante un segundo con memoria
   acotada; una escritura invalida esa cache. Los paneles privados no se cachean.
 - Cada sistema tiene 12 planetas, cuatro orbitas y una estrella propia: solar,
-  enana roja, naranja, blanco-azulada, enana blanca o gigante roja. Galaxias
-  lejanas y estrellas son paisaje, no una simulacion astronomica a escala real.
+  enana roja, naranja, blanco-azulada, enana blanca o gigante roja. Las galaxias
+  decorativas fijas se retiraron; se conserva el cielo estrellado.
 - El propietario y visitantes expresamente autorizados pueden publicar en el
   planeta. Los permisos de publicar y cuidar son independientes y revocables.
   Visitar, comentar y reaccionar no concede permisos de modificacion.
@@ -53,10 +53,35 @@ no se borran ni se asignan automaticamente a planetas de otra persona.
 - SQLite serializa sus transacciones locales; PostgreSQL bloquea por propietario
   y cadena, no mediante una cola global de todas las personas.
 
-No hay chat en tiempo real ni avatares simultaneos sincronizados. La informacion
-se actualiza al abrir, recargar o realizar una accion. La comprobacion por cuentas,
+No hay chat en tiempo real ni avatares de superficie simultaneos sincronizados.
+Las publicaciones se actualizan al abrir, recargar o realizar una accion. La comprobacion por cuentas,
 permisos, confirmaciones y limites reduce abusos, pero no prueba que dos cuentas
 pertenezcan a personas distintas ni sustituye la moderacion humana.
+
+## Viajes como cometas
+
+Al salir al mapa desde un planeta y entrar en otro, el avatar se representa como
+un cometa con estela durante el traslado. La camara acompana el recorrido y al
+llegar se monta el planeta de destino. Un control permite llegar antes; el
+historial del navegador cancela el traslado y recupera el mapa anterior.
+
+Las cuentas autenticadas pueden compartir este movimiento. El feed publico
+solo transmite un identificador aleatorio del viaje, origen, destino y tiempos:
+no incluye nombres, identidad, contactos ni ubicacion fisica. Los invitados
+conservan su animacion local, pero no generan trafico publico ficticio.
+
+El mapa consulta viajes cada cuatro segundos aproximadamente y pausa las
+consultas al ocultarse o abrir un dialogo. El servidor agrupa consultas publicas
+coincidentes, entrega hasta 32 viajes cercanos y limita los envios por cuenta.
+Cada cuenta conserva una sola fila temporal; los viajes terminados dejan de
+mostrarse y una limpieza periodica elimina los registros caducados. No se
+utilizan estos movimientos para otorgar insumos, favores ni recompensas.
+
+Se interpolan posiciones entre consultas usando el reloj del servidor. Es
+presencia aproximada, no sincronizacion multijugador exacta ni un registro
+historico de recorridos. La animacion comparte tres llamadas instanciadas de
+dibujo para hasta 32 cometas remotos y uno propio; sin viajes, el mapa vuelve a
+renderizar bajo demanda. La preferencia de movimiento reducido acorta el viaje.
 
 ## Rendimiento
 

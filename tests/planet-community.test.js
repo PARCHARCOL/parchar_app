@@ -60,6 +60,7 @@ async function setup(t) {
     now: () => time,
   });
   await community.init();
+  t.after(() => community.close());
   const call = async (path, { actor = 1, method = "GET", body = {} } = {}) => {
     const res = {};
     await community.handle(

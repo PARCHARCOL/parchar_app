@@ -2,31 +2,85 @@ import React, { useEffect, useRef, useState } from "react";
 import PlanetView from "./PlanetView";
 import UniverseView from "./UniverseView";
 import { defaultMapState, worldFromId } from "./worlds";
+import { announceJourney } from "./travel-api";
 
 const fromHash = () =>
   worldFromId(new URLSearchParams(location.hash.slice(1)).get("world"));
 export default function App() {
   const [world, setWorld] = useState(fromHash),
+    [journey, setJourney] = useState(null),
+    [sharingFailed, setSharingFailed] = useState(false),
+    lastWorld = useRef(world),
+    activeJourney = useRef(null),
+    report = useRef(null),
     memory = useRef(world ? defaultMapState(world) : null);
   useEffect(() => {
-    const back = () => setWorld(fromHash());
+    const back = () => {
+      report.current?.();
+      report.current = null;
+      activeJourney.current = null;
+      setJourney(null);
+      const next = fromHash();
+      if (next) lastWorld.current = next;
+      setWorld(next);
+    };
     window.addEventListener("popstate", back);
-    return () => window.removeEventListener("popstate", back);
+    return () => {
+      window.removeEventListener("popstate", back);
+      report.current?.();
+    };
   }, []);
-  function visit(next) {
-    if (!next) return;
-    const method = world ? "replaceState" : "pushState";
-    history[method](
+  function commit(next, route) {
+    history[route.method](
       {
         parcharWorld: next.id,
-        fromUniverse: world ? !!history.state?.fromUniverse : true,
+        fromUniverse: route.fromUniverse,
       },
       "",
       `${location.pathname}${location.search}#world=${encodeURIComponent(next.id)}`,
     );
+    lastWorld.current = next;
     setWorld(next);
   }
+  function visit(next) {
+    if (!next || activeJourney.current) return;
+    const route = {
+      method: world ? "replaceState" : "pushState",
+      fromUniverse: world ? !!history.state?.fromUniverse : true,
+    };
+    const from = world || lastWorld.current;
+    if (!from || from.id === next.id) return commit(next, route);
+    const trip = {
+      id: crypto.randomUUID(),
+      from,
+      to: next,
+      route,
+      duration: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 600
+        : 6000,
+    };
+    activeJourney.current = trip;
+    setSharingFailed(false);
+    setJourney(trip);
+    setWorld(null);
+  }
+  function started(trip) {
+    if (activeJourney.current?.id !== trip.id || report.current) return;
+    report.current = announceJourney(trip, () => {
+      if (activeJourney.current?.id === trip.id) setSharingFailed(true);
+    });
+  }
+  function arrive(id) {
+    const trip = activeJourney.current;
+    if (trip?.id !== id) return;
+    report.current?.();
+    report.current = null;
+    activeJourney.current = null;
+    setJourney(null);
+    commit(trip.to, trip.route);
+  }
   function leave() {
+    lastWorld.current = world;
     if (history.state?.parcharWorld === world.id && history.state?.fromUniverse)
       history.back();
     else {
@@ -42,6 +96,13 @@ export default function App() {
       onNavigate={(id) => visit(worldFromId(id))}
     />
   ) : (
-    <UniverseView memory={memory} onVisit={visit} />
+    <UniverseView
+      memory={memory}
+      onVisit={visit}
+      journey={journey}
+      onJourneyStart={started}
+      onArrival={arrive}
+      sharingFailed={sharingFailed}
+    />
   );
 }

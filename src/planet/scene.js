@@ -7,7 +7,7 @@ import { createTextures } from "./textures";
 import { makeStage, makeExplorer, makeCompanion } from "./models";
 import { getEnvironment } from "./environment";
 import { BIOMES, HOME_WORLD, systemForWorld } from "./worlds";
-import { createStellarTextures, createGalaxyHorizon } from "./celestial";
+import { createStellarTextures } from "./celestial";
 import { createPostMarkers } from "./post-markers";
 
 export function createPlanet(
@@ -96,11 +96,7 @@ export function createPlanet(
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
-    ),
-    galaxyHorizon = createGalaxyHorizon(scene, {
-      seed: system.seed,
-      mapTexture: stellarTextures.halo,
-    });
+    );
   starBody.position.copy(sourceDirection).multiplyScalar(230);
   starHalo.position.copy(starBody.position);
   starHalo.scale.setScalar(system.star.radius * 1.2);
@@ -176,7 +172,6 @@ export function createPlanet(
     starfield.material.opacity = light.night * 0.85;
     starfield.visible = light.night > 0.02;
     stage.windowMaterial.emissiveIntensity = light.night * 0.9;
-    galaxyHorizon.setNight(light.night);
     starHalo.material.opacity = 0.3 + light.night * 0.15;
     host.dataset.timeOfDay = light.phase;
     host.dataset.localHour = light.hour.toFixed(2);
