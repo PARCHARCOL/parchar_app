@@ -728,7 +728,7 @@ function handleCategory(route, button) {
   }
 
   if (route === "social") {
-    window.location.href = "/social.html";
+    window.location.href = "/creative.html";
     return;
   }
 

@@ -1,6 +1,51 @@
-export const SECTOR_SIZE = 320;
-export const MAX_SECTOR_RADIUS = 2;
-export const WORLDS_PER_SECTOR = 4;
+export const SECTOR_SIZE = 900;
+export const MAX_SECTOR_RADIUS = 1;
+export const WORLDS_PER_SECTOR = 12;
+export const ORBIT_RADII = [110, 180, 250, 320];
+export const STAR_TYPES = {
+  solar: {
+    label: "Tipo solar",
+    color: "#ffdc91",
+    tint: "#fff0d0",
+    radius: 23,
+    power: 1,
+  },
+  redDwarf: {
+    label: "Enana roja",
+    color: "#ff9978",
+    tint: "#ffd9c7",
+    radius: 16,
+    power: 0.8,
+  },
+  orange: {
+    label: "Estrella naranja",
+    color: "#ffbc75",
+    tint: "#ffe2bc",
+    radius: 21,
+    power: 0.95,
+  },
+  blueWhite: {
+    label: "Blanco-azulada",
+    color: "#b8dcff",
+    tint: "#d8eaff",
+    radius: 27,
+    power: 1.15,
+  },
+  whiteDwarf: {
+    label: "Enana blanca",
+    color: "#eef5ff",
+    tint: "#e6efff",
+    radius: 14,
+    power: 0.85,
+  },
+  redGiant: {
+    label: "Gigante roja",
+    color: "#ff9871",
+    tint: "#ffe0cd",
+    radius: 34,
+    power: 1.1,
+  },
+};
 export const BIOMES = {
   jardin: {
     label: "Jard\u00edn",
@@ -71,11 +116,39 @@ function hash(x, z, slot) {
   n = Math.imul(n ^ (n >>> 16), 2246822507);
   return (Math.imul(n ^ (n >>> 13), 3266489909) ^ (n >>> 16)) >>> 0;
 }
+export function systemAt(x, z) {
+  if (
+    ![x, z].every((n) => Number.isSafeInteger(n) && Math.abs(n) <= 1000000000)
+  )
+    return null;
+  const seed = hash(x, z, 9),
+    home = x === 0 && z === 0,
+    starType = home ? "solar" : Object.keys(STAR_TYPES)[((x+3*z)%6+6)%6];
+  return {
+    id: `${x}:${z}`,
+    sx: x,
+    sz: z,
+    x: x * SECTOR_SIZE,
+    y: 8,
+    z: z * SECTOR_SIZE,
+    seed,
+    starType,
+    star: STAR_TYPES[starType],
+    rotation: home ? Math.PI * 1.25 : (seed % 6283) / 1000,
+    name: home
+      ? "Sistema Origen"
+      : `Sistema ${NAMES[(seed >>> 3) % NAMES.length]} ${1 + ((seed >>> 8) % 997)}`,
+  };
+}
+export function systemForWorld(world) {
+  return systemAt(Math.floor(world.sx / 3), world.sz);
+}
 export function worldAt(sx, sz, slot) {
   if (
-    ![sx, sz].every(
-      (n) => Number.isSafeInteger(n) && Math.abs(n) <= 1000000000,
-    ) ||
+    !Number.isSafeInteger(sx) ||
+    Math.abs(sx) > 3000000002 ||
+    !Number.isSafeInteger(sz) ||
+    Math.abs(sz) > 1000000000 ||
     !Number.isInteger(slot) ||
     slot < 0 ||
     slot >= 4
@@ -83,7 +156,18 @@ export function worldAt(sx, sz, slot) {
     return null;
   const home = sx === 0 && sz === 0 && slot === 0,
     seed = home ? 73 : hash(sx, sz, slot),
-    biome = home ? "jardin" : TYPES[seed % 4];
+    biome = home ? "jardin" : TYPES[seed % 4],
+    systemX = Math.floor(sx / 3),
+    system = systemAt(systemX, sz);
+  if (!system) return null;
+  const member = (((sx % 3) + 3) % 3) * 4 + slot,
+    band = Math.floor(member / 3),
+    angle =
+      system.rotation +
+      ((member % 3) * Math.PI * 2) / 3 +
+      band * 0.44 +
+      (((seed >>> 9) % 101) - 50) / 500,
+    r = ORBIT_RADII[band] + (seed % 7);
   return {
     id: `${sx}:${sz}:${slot}`,
     sx,
@@ -91,12 +175,17 @@ export function worldAt(sx, sz, slot) {
     slot,
     seed,
     biome,
+    systemId: system.id,
+    systemX,
+    systemZ: sz,
+    member,
+    orbit: band,
     name: home
       ? "Jard\u00edn origen"
       : `${NAMES[(seed >>> 3) % NAMES.length]} ${1 + ((seed >>> 8) % 997)}`,
     radius: home ? 18 : 16 + (seed % 7),
-    x: sx * SECTOR_SIZE + (slot % 2 ? 80 : -80) + (((seed >>> 8) % 97) - 48),
-    z: sz * SECTOR_SIZE + (slot < 2 ? -80 : 80) + (((seed >>> 16) % 97) - 48),
+    x: system.x + Math.cos(angle) * r,
+    z: system.z + Math.sin(angle) * r,
     y: ((seed >>> 24) % 13) - 6,
   };
 }
@@ -107,24 +196,28 @@ export function worldFromId(id) {
 }
 export const HOME_WORLD = worldAt(0, 0, 0);
 export function sectorWindow(sx, sz, radius = 1) {
+  if (
+    ![sx, sz].every((n) => Number.isSafeInteger(n) && Math.abs(n) <= 1000000000)
+  )
+    return [];
   radius = Math.max(1, Math.min(MAX_SECTOR_RADIUS, Math.floor(radius) || 1));
   const worlds = [];
   for (let x = sx - radius; x <= sx + radius; x++)
     for (let z = sz - radius; z <= sz + radius; z++)
-      for (let slot = 0; slot < WORLDS_PER_SECTOR; slot++) {
-        const w = worldAt(x, z, slot);
-        if (w) worlds.push(w);
-      }
+      for (let column = 0; column < 3; column++)
+        for (let slot = 0; slot < 4; slot++) {
+          const w = worldAt(x * 3 + column, z, slot);
+          if (w) worlds.push(w);
+        }
   return worlds;
 }
 export function defaultMapState(world = HOME_WORLD) {
-  const x = world.x - world.sx * SECTOR_SIZE,
-    z = world.z - world.sz * SECTOR_SIZE;
+  const system = systemForWorld(world);
   return {
-    sx: world.sx,
-    sz: world.sz,
-    target: [x, 0, z],
-    offset: [0, 300, 200],
+    sx: system.sx,
+    sz: system.sz,
+    target: [0, 0, 0],
+    offset: [0, 650, 420],
     selected: world.id,
   };
 }

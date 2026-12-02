@@ -1,9 +1,10 @@
 # Planeta transitable de Parchar
 
-Acceso: `/planeta.html`, enlazado desde el icono de planeta del Muro. Abre el mapa
-del universo; selecciona un mundo y entra en su orbita o recorrido. Este modulo
-no sustituye el buscador, el Muro 2D ni sus publicaciones. No implementa cuentas
-propietarias, adquisicion, pagos, visitas compartidas ni persistencia de cambios.
+Acceso principal: `/creative.html`, directamente desde Muro. `/planeta.html`
+conserva los enlaces anteriores y el regreso desde el inicio de sesion. Ambos
+abren el mismo multiverso sin un menu 2D intermedio. No sustituye el buscador.
+Los datos historicos del muro anterior se conservan en sus tablas y moderacion;
+no se borran ni se asignan automaticamente a planetas de otra persona.
 
 ## Alcance
 
@@ -20,12 +21,47 @@ propietarias, adquisicion, pagos, visitas compartidas ni persistencia de cambios
   con transiciones de iluminacion, estrellas y ventanas encendidas. Se actualiza
   cada 15 segundos y al regresar a la pagina, sin ubicacion ni peticiones de red.
 - Pausa al abrir dialogos o dejar la pagina; liberacion de teclas y controles
-  al perder el foco. Las opciones de esta demostracion se reinician al recargar.
+  al perder el foco. Camara, calidad y paleta son preferencias locales de la vista.
+
+## Comunidad y persistencia
+
+- Un planeta gratis por cuenta autenticada, elegido por la persona. La base de
+  datos impide dos propietarios por planeta o dos planetas por cuenta. La
+  disponibilidad se consulta en lotes, sin descargar perfiles privados. Las
+  consultas publicas coincidentes se agrupan durante un segundo con memoria
+  acotada; una escritura invalida esa cache. Los paneles privados no se cachean.
+- Cada sistema tiene 12 planetas, cuatro orbitas y una estrella propia: solar,
+  enana roja, naranja, blanco-azulada, enana blanca o gigante roja. Galaxias
+  lejanas y estrellas son paisaje, no una simulacion astronomica a escala real.
+- El propietario y visitantes expresamente autorizados pueden publicar en el
+  planeta. Los permisos de publicar y cuidar son independientes y revocables.
+  Visitar, comentar y reaccionar no concede permisos de modificacion.
+- Publicaciones ancladas a la posicion del avatar, con marcadores 3D limitados a
+  30 por vista. Mensajes y comentarios reutilizan la moderacion del muro: quedan
+  pendientes hasta superar los filtros o la revision humana. El propietario y
+  autor pueden retirar mensajes; cualquier cuenta puede reportar uno activo.
+- Reacciones Me gusta, Me encanta, Me sorprende y Me inspira: una por cuenta y
+  mensaje. Comentarios y publicaciones tienen paginacion y limites de envio.
+- Regar, sembrar arboles, cultivar y limpiar gastan insumos virtuales. Las ayudas
+  de visitantes requieren confirmacion del propietario y su permiso vigente.
+  Cada labor tiene un descanso minimo de 20 horas. Tras siete dias sin cuidados,
+  la vitalidad disminuye gradualmente; se puede recuperar y nunca borra contenido.
+- Cada favor confirmado recibido inicia una cadena. Ayudar a tres propietarios
+  diferentes, excluyendo al ayudante original, completa la cadena y entrega una
+  sola recompensa virtual de 3 agua, 2 semillas y 1 material. Ayudarse a uno mismo
+  o repetir el mismo destinatario no aumenta ese progreso. No hay pagos reales.
+- SQLite serializa sus transacciones locales; PostgreSQL bloquea por propietario
+  y cadena, no mediante una cola global de todas las personas.
+
+No hay chat en tiempo real ni avatares simultaneos sincronizados. La informacion
+se actualiza al abrir, recargar o realizar una accion. La comprobacion por cuentas,
+permisos, confirmaciones y limites reduce abusos, pero no prueba que dos cuentas
+pertenezcan a personas distintas ni sustituye la moderacion humana.
 
 ## Rendimiento
 
 Cada planeta es finito. El mapa se expande por sectores procedurales reproducibles:
-ventana de hasta 25 sectores / 100 mundos, con un maximo de 16 vistas detalladas.
+ventana de hasta 9 sistemas / 108 mundos, con un maximo de 12 vistas detalladas.
 Las coordenadas logicas se mantienen separadas del origen flotante de WebGL. El
 rango numerico de sectores es +/-1.000.000.000; no se afirma infinitud literal.
 El zoom es continuo dentro del mapa y de la orbita; entrar/salir de un planeta
@@ -34,15 +70,15 @@ es una accion explicita, no una transicion infinita sin limites de camara.
 El mapa guarda posicion, zoom y seleccion en memoria durante la sesion. El boton
 de regreso y el historial del navegador recuperan ese punto; al recargar solo se
 conserva el planeta del fragmento `#world=sectorX:sectorZ:slot`, no la camara previa.
-No hay propietarios ficticios ni asignaciones. Los cuatro paisajes cambian las
+No hay propietarios ficticios ni asignaciones automaticas. Los cuatro paisajes cambian las
 paletas, vegetacion, rocas, tamano de la fuente y distribucion reproducible.
 
 Mapa y planeta se montan alternativamente: el renderer anterior y sus recursos
 se liberan antes de abrir el siguiente. El mapa renderiza bajo demanda y comparte
 geometrias/materiales mediante instancias; no envia ni simula conexiones de usuarios.
 
-Three.js y Cannon se descargan solamente al entrar en el planeta. No se
-precarga el modulo 3D con la instalacion PWA ni con el inicio o el Muro.
+Three.js y Cannon se descargan solamente al entrar en Muro o `/planeta.html`. No se
+precarga el modulo 3D con la instalacion PWA ni con el inicio del buscador.
 El paquete se sirve con Brotli/gzip preparados durante la compilacion.
 
 La vegetacion usa instancias. Un margen de horizonte retira las instancias
@@ -59,7 +95,6 @@ Desde `D:\proyectos\parchar_app`:
 
 ```powershell
 npm run build:planet
-npm run build:wall
 npm test
 npm start
 ```

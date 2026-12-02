@@ -6,11 +6,21 @@ import { createWalker } from "./physics";
 import { createTextures } from "./textures";
 import { makeStage, makeExplorer, makeCompanion } from "./models";
 import { getEnvironment } from "./environment";
-import { BIOMES, HOME_WORLD } from "./worlds";
+import { BIOMES, HOME_WORLD, systemForWorld } from "./worlds";
+import { createStellarTextures, createGalaxyHorizon } from "./celestial";
+import { createPostMarkers } from "./post-markers";
 
 export function createPlanet(
   host,
-  { onReady, onError, onMode, onNear, onQuality, world = HOME_WORLD },
+  {
+    onReady,
+    onError,
+    onMode,
+    onNear,
+    onQuality,
+    onPostSelect = () => {},
+    world = HOME_WORLD,
+  },
 ) {
   const small = host.clientWidth < 700,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -63,6 +73,39 @@ export function createPlanet(
   const fill = new THREE.DirectionalLight("#b8e1ed", 1.2);
   fill.position.set(-40, -20, -25);
   scene.add(fill);
+  const system = systemForWorld(world),
+    stellarTextures = createStellarTextures(),
+    sourceDirection = new THREE.Vector3(
+      system.x - world.x,
+      85,
+      system.z - world.z,
+    ).normalize(),
+    starBody = new THREE.Mesh(
+      new THREE.SphereGeometry(system.star.radius * 0.16, 24, 16),
+      new THREE.MeshBasicMaterial({
+        map: stellarTextures.grain,
+        color: system.star.color,
+      }),
+    ),
+    starHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: stellarTextures.halo,
+        color: system.star.color,
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    ),
+    galaxyHorizon = createGalaxyHorizon(scene, {
+      seed: system.seed,
+      mapTexture: stellarTextures.halo,
+    });
+  starBody.position.copy(sourceDirection).multiplyScalar(230);
+  starHalo.position.copy(starBody.position);
+  starHalo.scale.setScalar(system.star.radius * 1.2);
+  scene.add(starBody, starHalo);
+  sun.position.copy(sourceDirection).multiplyScalar(75);
   const style = BIOMES[world.biome] || BIOMES.jardin,
     textures = createTextures(),
     layout = createLayout(world.seed, style),
@@ -71,6 +114,10 @@ export function createPlanet(
     avatar = makeExplorer(),
     pet = makeCompanion();
   scene.add(avatar.group, pet.group);
+  const postMarkers = createPostMarkers(scene);
+  let ecology = { health: 100, trees: 0 },
+    postTap = null,
+    postPointers = new Set();
   const shadowCanvas = document.createElement("canvas");
   shadowCanvas.width = shadowCanvas.height = 64;
   const sc = shadowCanvas.getContext("2d"),
@@ -121,15 +168,19 @@ export function createPlanet(
     ambient.groundColor.copy(light.groundLight);
     ambient.intensity = light.hemisphere;
     sun.color.copy(light.keyColor);
-    sun.intensity = light.key;
+    sun.color.lerp(new THREE.Color(system.star.tint), 0.28);
+    sun.intensity = light.key * (0.85 + system.star.power * 0.15);
     fill.color.copy(light.fillColor);
     fill.intensity = light.fill;
     renderer.toneMappingExposure = light.exposure;
     starfield.material.opacity = light.night * 0.85;
     starfield.visible = light.night > 0.02;
     stage.windowMaterial.emissiveIntensity = light.night * 0.9;
+    galaxyHorizon.setNight(light.night);
+    starHalo.material.opacity = 0.3 + light.night * 0.15;
     host.dataset.timeOfDay = light.phase;
     host.dataset.localHour = light.hour.toFixed(2);
+    host.dataset.starType = system.starType;
   }
   const input = { x: 0, y: 0 },
     keys = new Set(),
@@ -418,6 +469,46 @@ export function createPlanet(
   renderer.domElement.addEventListener("pointermove", move);
   renderer.domElement.addEventListener("pointerup", up);
   renderer.domElement.addEventListener("pointercancel", up);
+  const postDown = (e) => {
+      postPointers.add(e.pointerId);
+      if (postPointers.size === 1)
+        postTap = { x: e.clientX, y: e.clientY, moved: false };
+      else postTap = null;
+    },
+    postMove = (e) => {
+      if (
+        postTap &&
+        Math.hypot(e.clientX - postTap.x, e.clientY - postTap.y) > 7
+      )
+        postTap.moved = true;
+    },
+    postUp = (e) => {
+      postPointers.delete(e.pointerId);
+      if (
+        !postPointers.size &&
+        postTap &&
+        !postTap.moved &&
+        !paused &&
+        !transition
+      ) {
+        const id = postMarkers.pick(
+          e.clientX,
+          e.clientY,
+          renderer.domElement,
+          camera,
+        );
+        if (id) onPostSelect(id);
+      }
+      if (!postPointers.size) postTap = null;
+    },
+    postCancel = () => {
+      postPointers.clear();
+      postTap = null;
+    };
+  renderer.domElement.addEventListener("pointerdown", postDown);
+  renderer.domElement.addEventListener("pointermove", postMove);
+  renderer.domElement.addEventListener("pointerup", postUp);
+  renderer.domElement.addEventListener("pointercancel", postCancel);
   const keyDown = (e) => {
       if (
         mode !== "walk" ||
@@ -448,6 +539,7 @@ export function createPlanet(
       input.x = input.y = 0;
       walker.body.velocity.setZero();
       touches.clear();
+      postCancel();
       environmentAt = -Infinity;
       last = performance.now();
     };
@@ -512,7 +604,15 @@ export function createPlanet(
     },
     setPalette: (id) => {
       const p = PALETTES[id] || PALETTES.jardin;
-      stage.groundMaterial.color.set(p.ground);
+      stage.setEcology(ecology.health, ecology.trees, p.ground);
+    },
+    getPosition: () => state.normal.toArray(),
+    setPosts: (items) => postMarkers.set(items || []),
+    setEcology: (health, trees) => {
+      ecology = { health, trees };
+      stage.setEcology(health, trees);
+      host.dataset.health = String(health);
+      host.dataset.plantedTrees = String(trees);
     },
     setQuality,
     setPaused: (value) => {
@@ -533,6 +633,10 @@ export function createPlanet(
       renderer.domElement.removeEventListener("pointermove", move);
       renderer.domElement.removeEventListener("pointerup", up);
       renderer.domElement.removeEventListener("pointercancel", up);
+      renderer.domElement.removeEventListener("pointerdown", postDown);
+      renderer.domElement.removeEventListener("pointermove", postMove);
+      renderer.domElement.removeEventListener("pointerup", postUp);
+      renderer.domElement.removeEventListener("pointercancel", postCancel);
       renderer.domElement.removeEventListener("webglcontextlost", lost);
       const gs = new Set(),
         ms = new Set();
@@ -545,6 +649,7 @@ export function createPlanet(
       ms.forEach((m) => m.dispose());
       textures.dispose();
       shadowMap.dispose();
+      stellarTextures.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

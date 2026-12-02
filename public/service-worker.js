@@ -1,14 +1,7 @@
-const CACHE_NAME = "parchar-shell-v219";
+const CACHE_NAME = "parchar-shell-v220";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [
-  "/creative.html",
-  "/creative-render.js",
-  "/spatial-wall.bundle.js?v=4",
-  "/spatial-wall.css?v=2",
-  "/assets/spatial-islands-v2.webp",
-  "/assets/ui/wall-grid.svg",
-  "/assets/ui/pencil.svg",
   "/assets/ui/plus.svg",
   "/assets/ui/music.svg",
   "/index.html",
@@ -37,7 +30,7 @@ const CORE_ASSETS = [
   "/bike-navigation.js",
   "/vendor/leaflet/leaflet.css",
   "/vendor/leaflet/leaflet.js",
-  "/clients.js",
+  "/clients.js?v=97",
   "/admin.js",
   "/password-visibility.js",
   "/social.js",

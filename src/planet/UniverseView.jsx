@@ -7,8 +7,11 @@ import {
   Plus,
   Minus,
   RotateCcw,
+  UserRound,
 } from "lucide-react";
-import { BIOMES } from "./worlds";
+import { BIOMES, systemForWorld, worldFromId } from "./worlds";
+import SocialPanel from "./SocialPanel";
+import { planetApi, session } from "./community-api";
 
 export default function UniverseView({ memory, onVisit }) {
   const host = useRef(null),
@@ -16,7 +19,35 @@ export default function UniverseView({ memory, onVisit }) {
     [ready, setReady] = useState(false),
     [error, setError] = useState(""),
     [selected, setSelected] = useState(null),
-    [worlds, setWorlds] = useState([]);
+    [worlds, setWorlds] = useState([]),
+    [availability, setAvailability] = useState(null),
+    [mine, setMine] = useState(null),
+    [manage, setManage] = useState(false),
+    [revision, setRevision] = useState(0);
+  const ids = worlds.map((w) => w.id).join(",");
+  useEffect(() => {
+    if (!ids) return;
+    const controller = new AbortController();
+    planetApi("?ids=" + encodeURIComponent(ids), { signal: controller.signal })
+      .then((r) =>
+        setAvailability(
+          Object.fromEntries(r.items.map((p) => [p.planetId, p])),
+        ),
+      )
+      .catch((e) => {
+        if (e.name !== "AbortError") setAvailability(null);
+      });
+    if (session().token)
+      planetApi("/me")
+        .then(setMine)
+        .catch(() => setMine(null));
+    return () => controller.abort();
+  }, [ids, revision]);
+  useEffect(() => engine.current?.setPaused(manage), [manage]);
+  useEffect(() => {
+    if (ready && availability)
+      engine.current?.setConditions(Object.values(availability));
+  }, [ready, availability]);
   useEffect(() => {
     let alive = true;
     import("./universe-scene")
@@ -58,6 +89,10 @@ export default function UniverseView({ memory, onVisit }) {
       engine.current?.dispose();
     };
   }, []);
+  const systems = [
+      ...new Map(worlds.map((w) => [w.systemId, systemForWorld(w)])).values(),
+    ],
+    active = selected ? systemForWorld(selected) : null;
   return (
     <div className="pl-app pl-universe">
       <main
@@ -74,10 +109,10 @@ export default function UniverseView({ memory, onVisit }) {
       </main>
       <header className="pl-header">
         <a
-          href="/creative.html"
+          href="/"
           className="pl-icon"
-          title="Volver al Muro"
-          aria-label="Volver al Muro"
+          title="Volver a Parchar"
+          aria-label="Volver a Parchar"
         >
           <ArrowLeft size={22} />
         </a>
@@ -85,9 +120,35 @@ export default function UniverseView({ memory, onVisit }) {
           <img src="/assets/parchar-logo-home.png" alt="Parchar" />
           <div>
             <h1>Universo Parchar</h1>
-            <span>{selected ? BIOMES[selected.biome].label : "Mundos"}</span>
+            {ready && !error ? (
+              <select
+                className="pl-system-picker"
+                aria-label="Sistemas cercanos"
+                value={active?.id || ""}
+                onChange={(e) => engine.current.focusSystem(e.target.value)}
+              >
+                {!active && <option value="">Elegir sistema</option>}
+                {systems.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span>Mundos</span>
+            )}
           </div>
         </div>
+        {mine?.planetId && (
+          <button
+            className="pl-icon"
+            title="Mi planeta"
+            aria-label="Mi planeta"
+            onClick={() => onVisit(worldFromId(mine.planetId))}
+          >
+            <UserRound size={22} />
+          </button>
+        )}
       </header>
       {ready && !error && (
         <>
@@ -121,7 +182,23 @@ export default function UniverseView({ memory, onVisit }) {
             className="pl-world-choice"
             aria-label="Planeta seleccionado"
           >
-            <Globe2 size={25} aria-hidden="true" />
+            <button
+              className="pl-small-icon"
+              title={
+                availability && selected && !availability[selected.id]
+                  ? "Elegir este planeta gratis"
+                  : "Muro del planeta"
+              }
+              aria-label={
+                availability && selected && !availability[selected.id]
+                  ? "Elegir este planeta gratis"
+                  : "Muro del planeta"
+              }
+              disabled={!selected}
+              onClick={() => setManage(true)}
+            >
+              <Globe2 size={22} />
+            </button>
             <div>
               <select
                 aria-label="Planetas cercanos"
@@ -131,17 +208,26 @@ export default function UniverseView({ memory, onVisit }) {
                 }
               >
                 {!selected && <option value="">Elegir planeta</option>}
-                {worlds.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
+                {worlds
+                  .filter((w) => !active || w.systemId === active.id)
+                  .map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
               </select>
               <span>
                 {selected
-                  ? BIOMES[selected.biome].label
-                  : `${worlds.length} mundos cercanos`}
+                  ? `${BIOMES[selected.biome].label} · ${active.star.label}`
+                  : "12 planetas por sistema"}
               </span>
+              <small className="pl-world-owner">
+                {selected && availability
+                  ? availability[selected.id]
+                    ? `De ${availability[selected.id].alias}`
+                    : "Disponible"
+                  : "Disponibilidad por consultar"}
+              </small>
             </div>
             <button
               onClick={() => engine.current.visit()}
@@ -162,8 +248,28 @@ export default function UniverseView({ memory, onVisit }) {
             <RotateCcw size={18} />
             Reintentar
           </button>
-          <a href="/creative.html">Volver al Muro</a>
+          <a href="/">Volver a Parchar</a>
         </section>
+      )}
+      {manage && selected && (
+        <SocialPanel
+          world={selected}
+          snapshot={null}
+          onClose={() => {
+            setManage(false);
+            setRevision((v) => v + 1);
+          }}
+          onChanged={() => setRevision((v) => v + 1)}
+          getPosition={() => [0, 1, 0]}
+          onLocate={() => {
+            setManage(false);
+            onVisit(selected);
+          }}
+          onNavigate={(id) => {
+            setManage(false);
+            onVisit(worldFromId(id));
+          }}
+        />
       )}
     </div>
   );

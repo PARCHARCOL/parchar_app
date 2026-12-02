@@ -497,8 +497,15 @@ registerForm?.addEventListener("submit", async (event) => {
 });
 
 function returnToCreativeWall() {
+  const params=new URLSearchParams(location.search);
+  if(params.get('next')==='planet'){
+    const value=params.get('world')||'0:0:0';
+    const world=/^-?\d{1,10}:-?\d{1,10}:[0-3]$/.test(value)?value:'0:0:0';
+    location.replace('/planeta.html#world='+encodeURIComponent(world));
+    return true;
+  }
   if (new URLSearchParams(location.search).get("next") !== "creative") return false;
-  location.replace("/creative.html?editor=1");
+  location.replace("/creative.html");
   return true;
 }
 

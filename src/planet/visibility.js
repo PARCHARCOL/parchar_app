@@ -1,6 +1,6 @@
 import { Matrix4, Vector3, Color } from "three";
 import { RADIUS } from "./spec";
-export function createHorizonCuller(meshes, props) {
+export function createHorizonCuller(meshes, props, colorize) {
   const entries = meshes.map((mesh) => ({
     mesh,
     records: Array.from({ length: mesh.count }, (_, i) => {
@@ -13,8 +13,9 @@ export function createHorizonCuller(meshes, props) {
     }),
   }));
   const last = new Vector3(Infinity, Infinity, Infinity),
-    direction = new Vector3();
-  return (camera) => {
+    direction = new Vector3(),
+    shade = new Color();
+  const cull = (camera) => {
     if (last.distanceToSquared(camera) < 0.04) return;
     last.copy(camera);
     direction.copy(camera).normalize();
@@ -27,7 +28,11 @@ export function createHorizonCuller(meshes, props) {
       for (const record of records) {
         if (record.normal.dot(direction) < threshold) continue;
         mesh.setMatrixAt(count, record.matrix);
-        if (record.color) mesh.setColorAt(count, record.color);
+        if (record.color)
+          mesh.setColorAt(
+            count,
+            colorize ? colorize(record.color, shade) : record.color,
+          );
         count++;
       }
       mesh.count = count;
@@ -38,4 +43,6 @@ export function createHorizonCuller(meshes, props) {
       group.visible =
         group.position.clone().normalize().dot(direction) > threshold;
   };
+  cull.invalidate = () => last.set(Infinity, Infinity, Infinity);
+  return cull;
 }

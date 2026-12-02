@@ -15,22 +15,32 @@ export default function App() {
   }, []);
   function visit(next) {
     if (!next) return;
-    history.pushState(
-      { parcharWorld: next.id },
+    const method = world ? "replaceState" : "pushState";
+    history[method](
+      {
+        parcharWorld: next.id,
+        fromUniverse: world ? !!history.state?.fromUniverse : true,
+      },
       "",
       `${location.pathname}${location.search}#world=${encodeURIComponent(next.id)}`,
     );
     setWorld(next);
   }
   function leave() {
-    if (history.state?.parcharWorld === world.id) history.back();
+    if (history.state?.parcharWorld === world.id && history.state?.fromUniverse)
+      history.back();
     else {
       history.replaceState(null, "", `${location.pathname}${location.search}`);
       setWorld(null);
     }
   }
   return world ? (
-    <PlanetView key={world.id} world={world} onExit={leave} />
+    <PlanetView
+      key={world.id}
+      world={world}
+      onExit={leave}
+      onNavigate={(id) => visit(worldFromId(id))}
+    />
   ) : (
     <UniverseView memory={memory} onVisit={visit} />
   );

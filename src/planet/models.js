@@ -403,9 +403,53 @@ export function makeStage(scene, textures, layout, palette, style = {}) {
       );
     }
   }
+  let dryness = 0;
+  const dryColor = new THREE.Color("#a08b61"),
+    baseGround = new THREE.Color(palette.ground);
+  const plantedTrunks = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.05, 0.09, 0.7, 6),
+      wood,
+      24,
+    ),
+    plantedLeaves = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.3, 8, 6),
+      leafLight,
+      24,
+    );
+  scene.add(plantedTrunks, plantedLeaves);
+  for (let i = 0; i < 24; i++) {
+    const n = layout.landmarks[3].normal
+      .clone()
+      .add(
+        new THREE.Vector3(
+          Math.sin(i * 2.4) * 0.08,
+          0,
+          Math.cos(i * 2.4) * 0.08,
+        ),
+      )
+      .normalize();
+    anchor(root, n);
+    root.updateMatrix();
+    temp.quaternion.identity();
+    temp.scale.setScalar(1);
+    temp.position.set(0, 0.35, 0);
+    temp.updateMatrix();
+    plantedTrunks.setMatrixAt(
+      i,
+      matrix.multiplyMatrices(root.matrix, temp.matrix),
+    );
+    temp.position.set(0, 0.85, 0);
+    temp.updateMatrix();
+    plantedLeaves.setMatrixAt(
+      i,
+      matrix.multiplyMatrices(root.matrix, temp.matrix),
+    );
+  }
+  plantedTrunks.count = plantedLeaves.count = 0;
   const cull = createHorizonCuller(
     [trunks, crowns, buds, grass, stones, flowers, stems],
     props,
+    (value, out) => out.copy(value).lerp(dryColor, dryness * 0.85),
   );
   return {
     groundMaterial,
@@ -416,6 +460,21 @@ export function makeStage(scene, textures, layout, palette, style = {}) {
     ripples,
     layout,
     cull,
+    setEcology(health, trees = 0, ground) {
+      if (ground) baseGround.set(ground);
+      dryness = 1 - Math.max(0, Math.min(100, Number(health) || 0)) / 100;
+      groundMaterial.color
+        .copy(baseGround)
+        .lerp(new THREE.Color("#9b7759"), dryness * 0.9);
+      grass.material.color.set("#76a354").lerp(dryColor, dryness);
+      leafLight.color.set("#689748").lerp(dryColor, dryness);
+      leafDark.color.set("#38603d").lerp(dryColor, dryness);
+      plantedTrunks.count = plantedLeaves.count = Math.min(
+        24,
+        Math.max(0, Math.floor(trees) || 0),
+      );
+      cull.invalidate();
+    },
   };
 }
 

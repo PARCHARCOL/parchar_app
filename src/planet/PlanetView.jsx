@@ -13,16 +13,19 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  MessageCircle,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
 import { BIOMES } from "./worlds";
+import SocialPanel from "./SocialPanel";
+import { planetApi, planetPath } from "./community-api";
 const PLACES = {
   casa: "Una casa junto al sendero del jardín.",
   fuente: "Agua y piedra en un rincón del planeta.",
   jardin: "Flores, sombra y un lugar para detenerse.",
   mirador: "Un mirador al otro lado del pequeño mundo.",
 };
-export default function PlanetView({ world, onExit }) {
+export default function PlanetView({ world, onExit, onNavigate }) {
   const host = useRef(null),
     engine = useRef(null),
     stick = useRef(null),
@@ -33,7 +36,27 @@ export default function PlanetView({ world, onExit }) {
     [palette, setPalette] = useState(BIOMES[world.biome].palette),
     [quality, setQuality] = useState("auto"),
     [near, setNear] = useState(null),
-    [place, setPlace] = useState(null);
+    [place, setPlace] = useState(null),
+    [community, setCommunity] = useState(null),
+    [social, setSocial] = useState(false),
+    [socialPost, setSocialPost] = useState(null);
+  useEffect(() => {
+    let active = true;
+    planetApi(planetPath(world.id))
+      .then((data) => {
+        if (active && data.planetId === world.id) setCommunity(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [world.id]);
+  useEffect(() => {
+    if (ready && community) {
+      engine.current?.setEcology(community.health, community.trees);
+      engine.current?.setPosts(community.items);
+    }
+  }, [ready, community]);
   useEffect(() => {
     let alive = true;
     import("./scene")
@@ -47,6 +70,10 @@ export default function PlanetView({ world, onExit }) {
             onMode: setMode,
             onNear: setNear,
             onQuality: () => {},
+            onPostSelect: (id) => {
+              setSocialPost(id);
+              setSocial(true);
+            },
           });
         } catch (e) {
           console.error(e);
@@ -64,8 +91,8 @@ export default function PlanetView({ world, onExit }) {
     };
   }, []);
   useEffect(
-    () => engine.current?.setPaused(settings || !!place || !!error),
-    [settings, place, error],
+    () => engine.current?.setPaused(settings || social || !!place || !!error),
+    [settings, social, place, error],
   );
   const release = () => {
     engine.current?.setInput(0, 0);
@@ -119,6 +146,18 @@ export default function PlanetView({ world, onExit }) {
             <span>{BIOMES[world.biome].label}</span>
           </div>
         </div>
+        <button
+          className="pl-icon"
+          title="Muro del planeta"
+          aria-label="Muro del planeta"
+          disabled={!ready || !!error}
+          onClick={() => {
+            setSocialPost(null);
+            setSocial(true);
+          }}
+        >
+          <MessageCircle size={22} />
+        </button>
         <button
           className="pl-icon"
           title="Ajustes del planeta"
@@ -301,6 +340,24 @@ export default function PlanetView({ world, onExit }) {
         <Modal title={place.name} onClose={() => setPlace(null)}>
           <p className="pl-place-copy">{PLACES[place.id]}</p>
         </Modal>
+      )}
+      {social && (
+        <SocialPanel
+          world={world}
+          snapshot={community}
+          initialPostId={socialPost}
+          onClose={() => setSocial(false)}
+          onChanged={setCommunity}
+          getPosition={() => engine.current?.getPosition() || [0, 1, 0]}
+          onLocate={() => {
+            setSocial(false);
+            engine.current?.setMode("walk");
+          }}
+          onNavigate={(id) => {
+            setSocial(false);
+            onNavigate(id);
+          }}
+        />
       )}
     </div>
   );

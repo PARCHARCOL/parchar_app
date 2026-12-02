@@ -130,13 +130,15 @@ test("exploration is idempotent and bounded; expiration is respected", () => {
   assert.equal(domain.readLocal("unavailable", "fallback"), "fallback");
 });
 
-test("the deployed wall loads the 2D bundle without the old 3D runtime and compressed files match", () => {
+test("Muro opens the universe directly and legacy artifacts remain intact but are not precached", () => {
   const publicPath = path.join(__dirname, "../public"),
     html = fs.readFileSync(path.join(publicPath, "creative.html"), "utf8"),
     sw = fs.readFileSync(path.join(publicPath, "service-worker.js"), "utf8");
-  assert.match(html, /spatial-wall\.bundle\.js\?v=4/);
-  assert.doesNotMatch(html, /creative-3d|creative-world|three|webgl/i);
-  assert.match(sw, /spatial-wall\.bundle/);
+  assert.match(html, /id="planet-root"/);
+  assert.match(html, /planet\.bundle\.js\?v=4/);
+  assert.doesNotMatch(html, /spatial-wall\.bundle|creative-3d|creative-world/);
+  const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
+  assert.doesNotMatch(precache, /spatial-wall\.bundle|planet\.bundle/);
   assert.doesNotMatch(sw, /"\/creative-3d\.js"/);
   const raw = fs.readFileSync(path.join(publicPath, "spatial-wall.bundle.js")),
     br = fs.readFileSync(path.join(publicPath, "spatial-wall.bundle.js.br")),

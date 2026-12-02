@@ -7,9 +7,16 @@ import {
   defaultMapState,
   rebaseMap,
   sectorWindow,
+  systemForWorld,
+  ORBIT_RADII,
 } from "./worlds";
 import { createLayout, random } from "./layout";
 import { getEnvironment } from "./environment";
+import {
+  createStellarTextures,
+  createGalaxyHorizon,
+  createPlanetPreviewMaterial,
+} from "./celestial";
 
 export function createUniverse(
   host,
@@ -43,7 +50,7 @@ export function createUniverse(
   host.append(canvas);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#19152f");
-  const camera = new THREE.PerspectiveCamera(55, 1, 1, 3200),
+  const camera = new THREE.PerspectiveCamera(55, 1, 1, 10000),
     controls = new MapControls(camera, canvas);
   controls.enableRotate = false;
   controls.enableDamping = !reduced;
@@ -63,31 +70,31 @@ export function createUniverse(
     scene.add(mesh);
     return mesh;
   };
-  const bodyMat = new THREE.MeshLambertMaterial({ color: "#ffffff" }),
+  const bodyMat = createPlanetPreviewMaterial(),
     waterMat = new THREE.MeshLambertMaterial({ color: "#ffffff" }),
     leavesMat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
-  const near = makePool(new THREE.SphereGeometry(1, 24, 16), bodyMat, 16),
-    far = makePool(new THREE.SphereGeometry(1, 12, 8), bodyMat, 100),
+  const near = makePool(new THREE.SphereGeometry(1, 24, 16), bodyMat, 12),
+    far = makePool(new THREE.SphereGeometry(1, 12, 8), bodyMat, 108),
     water = makePool(
       new THREE.SphereGeometry(1.012, 16, 8, 0, Math.PI * 2, 0, 0.1),
       waterMat,
-      16,
+      12,
     );
   const trunks = makePool(
       new THREE.CylinderGeometry(0.12, 0.23, 2.6, 6),
       new THREE.MeshLambertMaterial({ color: "#d3ac80" }),
-      96,
+      72,
     ),
-    crowns = makePool(new THREE.SphereGeometry(1, 8, 6), leavesMat, 96);
+    crowns = makePool(new THREE.SphereGeometry(1, 8, 6), leavesMat, 72);
   const houses = makePool(
       new THREE.BoxGeometry(4.8, 2.5, 3.7),
       new THREE.MeshLambertMaterial({ color: "#f4ead5" }),
-      16,
+      12,
     ),
     roofs = makePool(
       new THREE.ConeGeometry(3.7, 1.8, 4),
       new THREE.MeshLambertMaterial({ color: "#ffffff" }),
-      16,
+      12,
     );
   const rings = makePool(
     new THREE.TorusGeometry(1.38, 0.025, 5, 48),
@@ -96,8 +103,55 @@ export function createUniverse(
       transparent: true,
       opacity: 0.6,
     }),
-    100,
+    108,
   );
+  for (const [mesh, capacity] of [
+    [near, 12],
+    [far, 108],
+  ]) {
+    mesh.geometry.setAttribute(
+      "stellarPosition",
+      new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3),
+    );
+    mesh.geometry.setAttribute(
+      "stellarTint",
+      new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3),
+    );
+  }
+  const stellarTextures = createStellarTextures(),
+    stellarCores = makePool(
+      new THREE.SphereGeometry(1, 24, 16),
+      new THREE.MeshBasicMaterial({
+        map: stellarTextures.grain,
+        color: "#ffffff",
+      }),
+      9,
+    ),
+    stellarHalos = makePool(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        map: stellarTextures.halo,
+        transparent: true,
+        opacity: 0.6,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+      9,
+    ),
+    horizon = createGalaxyHorizon(scene, {
+      map: true,
+      mapTexture: stellarTextures.halo,
+    }),
+    orbitGeometry = new THREE.BufferGeometry(),
+    orbitLines = new THREE.LineSegments(
+      orbitGeometry,
+      new THREE.LineBasicMaterial({
+        color: "#b3a8d7",
+        transparent: true,
+        opacity: 0.22,
+      }),
+    );
+  scene.add(orbitLines);
   const marker = new THREE.Mesh(
     new THREE.TorusGeometry(1, 0.027, 6, 64),
     new THREE.MeshBasicMaterial({ color: "#ffda78" }),
@@ -130,6 +184,9 @@ export function createUniverse(
     sz = memory.sz,
     selected = memory.selected || "",
     worlds = [],
+    systems = [],
+    orbitId = "",
+    conditions = new Map(),
     disposed = false,
     paused = false,
     dirty = true,
@@ -167,7 +224,7 @@ export function createUniverse(
   }
   function refresh(force = false) {
     const distance = camera.position.distanceTo(controls.target),
-      radius = distance > 440 ? 2 : 1,
+      radius = 1,
       centerX =
         sx + Math.floor((controls.target.x + SECTOR_SIZE / 2) / SECTOR_SIZE),
       centerZ =
@@ -182,10 +239,14 @@ export function createUniverse(
       return;
     if (tag !== lastLoad) {
       worlds = sectorWindow(centerX, centerZ, radius);
+      systems = [
+        ...new Map(worlds.map((w) => [w.systemId, systemForWorld(w)])).values(),
+      ];
+      orbitId = "";
       lastLoad = tag;
       onCatalog(worlds);
       const randomStar = random(
-        (Math.imul(centerX, 739) + Math.imul(centerZ, 971)) >>> 0,
+          (Math.imul(centerX, 739) + Math.imul(centerZ, 971)) >>> 0,
         ),
         positions = [];
       for (let i = 0; i < 950; i++)
@@ -206,6 +267,13 @@ export function createUniverse(
     }
     lastCenter.copy(controls.target);
     lastDistance = distance;
+    systems.forEach((s, i) =>
+      place(stellarCores, i, relative(s), s.star.radius, null, s.star.color),
+    );
+    stellarCores.count = stellarHalos.count = systems.length;
+    stellarCores.instanceMatrix.needsUpdate = true;
+    if (stellarCores.instanceColor)
+      stellarCores.instanceColor.needsUpdate = true;
     const sorted = [...worlds].sort(
       (a, b) =>
         relative(a).distanceToSquared(controls.target) -
@@ -218,7 +286,7 @@ export function createUniverse(
               host.clientHeight >
             18,
         )
-        .slice(0, 16),
+        .slice(0, 12),
       closeIds = new Set(close.map((w) => w.id));
     let ni = 0,
       fi = 0,
@@ -227,15 +295,29 @@ export function createUniverse(
     const identity = new THREE.Quaternion();
     for (const w of worlds) {
       const pos = relative(w),
-        style = BIOMES[w.biome];
+        style = BIOMES[w.biome],
+        dryness = 1 - (conditions.get(w.id) ?? 100) / 100;
+      const pool = closeIds.has(w.id) ? near : far,
+        index = closeIds.has(w.id) ? ni++ : fi++,
+        system = systemForWorld(w),
+        star = relative(system);
       place(
-        closeIds.has(w.id) ? near : far,
-        closeIds.has(w.id) ? ni++ : fi++,
+        pool,
+        index,
         pos,
         w.radius,
         identity,
-        style.ground,
+        new THREE.Color(style.ground)
+          .lerp(new THREE.Color("#9b7759"), dryness * 0.9)
+          .getHex(),
       );
+      pool.geometry
+        .getAttribute("stellarPosition")
+        .setXYZ(index, star.x, star.y, star.z);
+      const tint = color.set(system.star.tint);
+      pool.geometry
+        .getAttribute("stellarTint")
+        .setXYZ(index, tint.r, tint.g, tint.b);
       if (w.biome === "dorado") {
         const q = new THREE.Quaternion().setFromEuler(
           new THREE.Euler(1.1, 0, 0.3),
@@ -247,7 +329,8 @@ export function createUniverse(
       const style = BIOMES[w.biome],
         pos = relative(w),
         layout = createLayout(w.seed, style),
-        scale = w.radius / 18;
+        scale = w.radius / 18,
+        dryness = 1 - (conditions.get(w.id) ?? 100) / 100;
       const n = layout.landmarks[1].normal,
         q = new THREE.Quaternion().setFromUnitVectors(axis, n);
       place(water, i, pos, w.radius, q, style.water);
@@ -291,7 +374,12 @@ export function createUniverse(
           ti,
           matrix.multiplyMatrices(root.matrix, temp.matrix),
         );
-        crowns.setColorAt(ti, color.set(style.leaves[ti % 4]));
+        crowns.setColorAt(
+          ti,
+          color
+            .set(style.leaves[ti % 4])
+            .lerp(new THREE.Color("#a08b61"), dryness * 0.85),
+        );
         ti++;
       }
     });
@@ -308,10 +396,21 @@ export function createUniverse(
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      if (mesh === near || mesh === far) {
+        mesh.geometry.getAttribute("stellarPosition").needsUpdate = true;
+        mesh.geometry.getAttribute("stellarTint").needsUpdate = true;
+      }
     }
     host.dataset.sector = `${centerX},${centerZ}`;
     host.dataset.visibleWorlds = String(worlds.length);
     host.dataset.detailedWorlds = String(close.length);
+    host.dataset.systems = JSON.stringify(
+      systems.map((s) => ({
+        id: s.id,
+        star: s.starType,
+        count: worlds.filter((w) => w.systemId === s.id).length,
+      })),
+    );
     dirty = true;
   }
   function selectWorld(id, focus = false) {
@@ -328,6 +427,25 @@ export function createUniverse(
     }
     dirty = true;
   }
+  function focusSystem(id) {
+    const system = systems.find((s) => s.id === id);
+    if (!system) return;
+    const target = relative(system);
+    target.y = 0;
+    camera.position.add(target.clone().sub(controls.target));
+    controls.target.copy(target);
+    const offset = camera.position
+      .clone()
+      .sub(controls.target)
+      .setLength(Math.min(controls.maxDistance, small ? 1050 : 780));
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+    const w =
+      worlds.find((w) => w.id === selected && w.systemId === id) ||
+      worlds.find((w) => w.systemId === id);
+    if (w) selectWorld(w.id);
+    dirty = true;
+  }
   function resize() {
     const w = host.clientWidth,
       h = Math.max(1, host.clientHeight);
@@ -335,8 +453,8 @@ export function createUniverse(
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     controls.maxDistance = Math.min(
-      1000,
-      1350 / (1.04 * Math.max(1, camera.aspect)),
+      2200,
+      2700 / (1.04 * Math.max(1, camera.aspect)),
     );
     controls.update();
     refresh(true);
@@ -374,6 +492,8 @@ export function createUniverse(
     );
     // MapControls keeps a world-space drag anchor. Rebase only after release.
     if (next.changed && pointers.size === 0) {
+      stars.position.x -= (next.sx - sx) * SECTOR_SIZE;
+      stars.position.z -= (next.sz - sz) * SECTOR_SIZE;
       sx = next.sx;
       sz = next.sz;
       controls.target.fromArray(next.target);
@@ -388,6 +508,7 @@ export function createUniverse(
       sun.intensity = 2 + light.key * 0.3;
       sky.intensity = 2 + light.hemisphere * 0.3;
       sun.color.copy(light.keyColor);
+      bodyMat.uniforms.night.value = light.night;
       host.dataset.timeOfDay = light.phase;
       lastEnvironment = now;
       dirty = true;
@@ -400,6 +521,52 @@ export function createUniverse(
       marker.quaternion.copy(camera.quaternion);
     }
     if (dirty) {
+      const active =
+        (w && systems.find((s) => s.id === w.systemId)) ||
+        [...systems].sort(
+          (a, b) =>
+            relative(a).distanceToSquared(controls.target) -
+            relative(b).distanceToSquared(controls.target),
+        )[0];
+      if (active && orbitId !== active.id) {
+        const vertices = [];
+        for (const radius of ORBIT_RADII)
+          for (let i = 0; i < 96; i++) {
+            const a = (i * Math.PI * 2) / 96,
+              b = ((i + 1) * Math.PI * 2) / 96;
+            vertices.push(
+              Math.cos(a) * radius,
+              0,
+              Math.sin(a) * radius,
+              Math.cos(b) * radius,
+              0,
+              Math.sin(b) * radius,
+            );
+          }
+        orbitGeometry.setAttribute(
+          "position",
+          new THREE.Float32BufferAttribute(vertices, 3),
+        );
+        orbitId = active.id;
+      }
+      if (active) {
+        orbitLines.position.copy(relative(active));
+        orbitLines.position.y = 0;
+      }
+      systems.forEach((s, i) =>
+        place(
+          stellarHalos,
+          i,
+          relative(s),
+          s.star.radius * 7,
+          camera.quaternion,
+          s.star.color,
+        ),
+      );
+      stellarHalos.instanceMatrix.needsUpdate = true;
+      if (stellarHalos.instanceColor)
+        stellarHalos.instanceColor.needsUpdate = true;
+      horizon.group.position.copy(controls.target);
       renderer.render(scene, camera);
       dirty = false;
       host.dataset.drawCalls = String(renderer.info.render.calls);
@@ -453,7 +620,20 @@ export function createUniverse(
               }
             }
           }
-          if (chosen) selectWorld(chosen.id);
+          let star = null;
+          for (const s of systems) {
+            sphere.center.copy(relative(s));
+            sphere.radius = s.star.radius * 1.3;
+            if (raycaster.ray.intersectSphere(sphere, point)) {
+              const d = point.distanceTo(camera.position);
+              if (d < distance) {
+                star = s;
+                distance = d;
+              }
+            }
+          }
+          if (star) focusSystem(star.id);
+          else if (chosen) selectWorld(chosen.id);
         }
         drag = null;
       }
@@ -520,6 +700,13 @@ export function createUniverse(
   frame = requestAnimationFrame(tick);
   return {
     selectWorld,
+    focusSystem,
+    setConditions: (items) => {
+      conditions = new Map(
+        items.map((p) => [p.planetId, Math.max(0, Math.min(100, p.health))]),
+      );
+      refresh(true);
+    },
     snapshot,
     visit() {
       const w = worlds.find((w) => w.id === selected);
@@ -585,6 +772,7 @@ export function createUniverse(
       });
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
+      stellarTextures.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

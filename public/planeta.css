@@ -112,6 +112,22 @@
   font-size: 12px;
   color: #fff;
 }
+.pl-system-picker {
+  pointer-events: auto;
+  max-width: min(260px, 100%);
+  width: 100%;
+  min-height: 32px;
+  padding: 2px 0;
+  border: 0;
+  font-size: 14px;
+  color: #fff;
+  background: transparent;
+  text-overflow: ellipsis;
+}
+.pl-system-picker option {
+  background: #39224e;
+  color: #fff;
+}
 .pl-icon {
   display: grid;
   place-items: center;
@@ -268,6 +284,275 @@
   font-size: 13px;
   color: #e3d3ed;
 }
+.pl-world-owner {
+  display: block;
+  font-size: 13px;
+  color: #f4dca3;
+  overflow-wrap: anywhere;
+}
+.planet-body .pl-social-dialog-host .sw-dialog {
+  inset: 12px 0 auto;
+  margin: 0 auto;
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(
+    100dvh - var(--ad-height) - env(safe-area-inset-bottom, 0px) - 24px
+  );
+}
+.pl-social-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid #b79bc36b;
+  margin: 8px 0 12px;
+  padding-bottom: 8px;
+}
+.pl-social-tabs button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 5px;
+  padding: 8px 10px;
+  color: #fff;
+  background: transparent;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.pl-social-tabs button[aria-selected="true"] {
+  background: #ffda78;
+  color: #39214b;
+  font-weight: 700;
+}
+.pl-notification {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: #ec5594;
+  color: #fff;
+  font-size: 12px;
+}
+.pl-social-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 15px;
+  color: #eadcf2;
+}
+.pl-small-icon {
+  width: 40px;
+  height: 40px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid #b79bc3;
+  border-radius: 5px;
+  background: transparent;
+  color: #fff;
+}
+.pl-social-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 5px;
+  padding: 10px 14px;
+  margin: 6px 0;
+  color: #39214b;
+  background: #ffda78;
+  font-weight: 700;
+  text-decoration: none;
+  font-size: 16px;
+}
+.pl-text-command {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  color: #ffe4a2;
+  font-size: 15px;
+}
+.pl-social-dialog-host form {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 20px;
+}
+.pl-social-dialog-host label {
+  display: grid;
+  gap: 6px;
+  font-size: 16px;
+}
+.pl-social-dialog-host input:not([type="checkbox"]),
+.pl-social-dialog-host textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #b79bc3;
+  border-radius: 5px;
+  background: #251637;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+}
+.pl-social-dialog-host textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+.pl-social-dialog-host .pl-consent,
+.pl-access-row label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+}
+.pl-social-dialog-host input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #ffda78;
+}
+.pl-social-post,
+.pl-social-comment,
+.pl-access-row {
+  border-bottom: 1px solid #b79bc36b;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.pl-social-post header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 15px;
+}
+.pl-social-post time {
+  color: #d8c7e3;
+  font-size: 13px;
+}
+.pl-social-post h3,
+.pl-claim h3 {
+  font-size: 20px;
+  margin: 10px 0;
+  color: #fff;
+}
+.pl-social-post p,
+.pl-social-comment p {
+  font-size: 17px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.pl-social-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pl-social-reactions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  min-width: 48px;
+  border: 1px solid #b79bc3;
+  border-radius: 5px;
+  background: transparent;
+  color: #fff;
+  padding: 8px;
+}
+.pl-social-reactions button[aria-pressed="true"] {
+  border-color: #ffda78;
+  background: #ffda7829;
+  color: #ffdf87;
+}
+.pl-social-error {
+  color: #ffe5e5;
+  background: #842e4d;
+  padding: 10px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+.pl-social-message {
+  color: #e2ffe8;
+  background: #285c50;
+  padding: 10px;
+  border-radius: 5px;
+}
+.pl-post-state {
+  font-size: 14px;
+  color: #ffdf87;
+}
+.pl-inventory {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+  padding: 12px 0;
+  border-top: 1px solid #b79bc36b;
+  border-bottom: 1px solid #b79bc36b;
+}
+.pl-inventory dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.pl-inventory dd {
+  margin: 6px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #ffdf87;
+}
+.pl-care-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pl-care-actions button {
+  min-height: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 6px;
+  background: #53346a;
+  color: #fff;
+  border: 1px solid #b79bc3;
+  border-radius: 6px;
+}
+.pl-care-actions small {
+  font-size: 13px;
+}
+.pl-social-dialog-host meter,
+.pl-social-dialog-host progress {
+  width: 100%;
+  height: 18px;
+  accent-color: #72d8a2;
+}
+.pl-access-row {
+  display: grid;
+  gap: 10px;
+}
+.pl-chain {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  border-bottom: 1px solid #b79bc36b;
+  padding: 14px 0;
+}
+.pl-chain progress,
+.pl-chain small {
+  grid-column: 1/-1;
+}
+.pl-favor-rule {
+  font-size: 14px;
+  color: #e3d3ed;
+  line-height: 1.6;
+}
 .pl-enter {
   min-height: 44px;
   display: inline-flex;
@@ -354,10 +639,13 @@
   margin: 5px;
 }
 .planet-body .sw-dialog {
-  margin: auto;
+  inset: 12px 0 auto;
+  margin: 0 auto;
   padding: 20px;
   width: min(430px, calc(100% - 24px));
-  max-height: calc(100dvh - 24px);
+  max-height: calc(
+    100dvh - var(--ad-height) - env(safe-area-inset-bottom, 0px) - 24px
+  );
   overflow: auto;
   background: #39224f;
   border: 1px solid #c5a1d8;
@@ -373,6 +661,7 @@
 }
 .planet-body .sw-dialog-head {
   position: sticky;
+  z-index: 2;
   top: -20px;
   display: flex;
   justify-content: space-between;

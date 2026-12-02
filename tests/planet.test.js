@@ -28,7 +28,53 @@ const {
   sectorWindow,
   rebaseMap,
   defaultMapState,
+  SECTOR_SIZE,
+  systemForWorld,
+  STAR_TYPES,
 } = load("worlds.js");
+test("planet messages use bounded landscape markers and cannot be selected through the far hemisphere", async () => {
+  const THREE = await import("three");
+  const { createPostMarkers } = load("post-markers.js");
+  const scene = new THREE.Scene(),
+    markers = createPostMarkers(scene);
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.set(0, 40, 0);
+  camera.up.set(0, 0, -1);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  const canvas = {
+    getBoundingClientRect: () => ({
+      left: 0,
+      top: 0,
+      width: 1000,
+      height: 1000,
+    }),
+  };
+  markers.set([
+    { id: "front", status: "activo", normal: [0, 1, 0] },
+    { id: "back", status: "activo", normal: [0, -1, 0] },
+    { id: "pending", status: "pendiente", normal: [0, 1, 0] },
+  ]);
+  assert.equal(scene.children[0].count, 2);
+  assert.equal(markers.pick(500, 500, canvas, camera), "front");
+  markers.set([{ id: "hidden", status: "activo", normal: [0, -1, 0] }]);
+  assert.equal(markers.pick(500, 500, canvas, camera), null);
+  markers.set(
+    Array.from({ length: 100 }, (_, i) => ({
+      id: String(i),
+      status: "activo",
+      normal: [0, 1, 0],
+    })),
+  );
+  assert.ok(scene.children.every((o) => o.count === 30));
+  markers.set([]);
+  assert.equal(markers.pick(500, 500, canvas, camera), null);
+  for (const o of scene.children) {
+    o.geometry.dispose();
+    o.material.dispose();
+    o.dispose();
+  }
+});
 test("radial gravity keeps a walking body on the surface through a complete revolution", () => {
   const walker = createWalker();
   let arc = 0,
@@ -185,7 +231,7 @@ test("world layout is bounded, reproducible and keeps the main path clear", () =
   );
   assert.equal(obstaclesFor(a).length, 32);
 });
-test("the planet is a separate lazy module and does not claim ownership or send account data", () => {
+test("the planet is a separate lazy module; ownership is not stored as a browser flag", () => {
   const sw = fs.readFileSync(
       path.join(__dirname, "../public/service-worker.js"),
       "utf8",
@@ -200,7 +246,7 @@ test("the planet is a separate lazy module and does not claim ownership or send 
     );
   const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
   assert.doesNotMatch(precache, /planet\.bundle/);
-  assert.match(html, /planet\.bundle\.js\?v=3/);
+  assert.match(html, /planet\.bundle\.js\?v=4/);
   assert.doesNotMatch(app, /fetch\(|localStorage|adquirir|comprar/);
   const raw = fs.readFileSync(
     path.join(__dirname, "../public/planet.bundle.js"),
@@ -217,8 +263,8 @@ test("the planet is a separate lazy module and does not claim ownership or send 
 
 test("universe sectors are reproducible, bounded in memory and never overlap their neighbors", () => {
   const worlds = sectorWindow(0, 0, 999);
-  assert.equal(worlds.length, 100);
-  assert.equal(new Set(worlds.map((w) => w.id)).size, 100);
+  assert.equal(worlds.length, 108);
+  assert.equal(new Set(worlds.map((w) => w.id)).size, 108);
   assert.deepEqual(
     JSON.stringify(worlds),
     JSON.stringify(sectorWindow(0, 0, 2)),
@@ -234,7 +280,7 @@ test("universe sectors are reproducible, bounded in memory and never overlap the
     JSON.stringify(worldFromId(HOME_WORLD.id)),
     JSON.stringify(HOME_WORLD),
   );
-  for (const id of ["../x", "0:0:4", "NaN:0:0", "1000000001:0:1", "<script>"])
+  for (const id of ["../x", "0:0:4", "NaN:0:0", "3000000003:0:1", "<script>"])
     assert.equal(worldFromId(id), null);
   assert.deepEqual(
     JSON.stringify(worldAt(-100000, 90000, 2)),
@@ -246,13 +292,39 @@ test("floating origin preserves the logical camera and selected worlds across di
   const start = defaultMapState(),
     a = rebaseMap(99800, -7000, [1200, 0, -840], [1200, 430, -550]);
   assert.equal(a.changed, true);
-  assert.equal(a.sx * 320 + a.target[0], 99800 * 320 + 1200);
-  assert.equal(a.sz * 320 + a.target[2], -7000 * 320 - 840);
+  assert.equal(a.sx * SECTOR_SIZE + a.target[0], 99800 * SECTOR_SIZE + 1200);
+  assert.equal(a.sz * SECTOR_SIZE + a.target[2], -7000 * SECTOR_SIZE - 840);
   assert.equal(a.camera[1] - a.target[1], 430);
   assert.equal(a.camera[2] - a.target[2], 290);
-  assert.ok(Math.abs(a.target[0]) <= 160 && Math.abs(a.target[2]) <= 160);
+  assert.ok(
+    Math.abs(a.target[0]) <= SECTOR_SIZE / 2 &&
+      Math.abs(a.target[2]) <= SECTOR_SIZE / 2,
+  );
   assert.equal(start.selected, HOME_WORLD.id);
-  assert.equal(sectorWindow(a.sx, a.sz).length, 36);
+  assert.equal(sectorWindow(a.sx, a.sz).length, 108);
+});
+
+test("each stellar system has exactly twelve planets, six star families and safe star clearances", () => {
+  const groups = new Map();
+  for (const w of sectorWindow(0, 0)) {
+    const s = systemForWorld(w);
+    const list = groups.get(s.id) || [];
+    list.push(w);
+    groups.set(s.id, list);
+    assert.ok(Math.hypot(w.x - s.x, w.z - s.z) > w.radius + s.star.radius + 40);
+  }
+  assert.equal(groups.size, 9);
+  for (const list of groups.values()) {
+    assert.equal(list.length, 12);
+    assert.equal(new Set(list.map((w) => w.member)).size, 12);
+  }
+  assert.equal(
+    new Set(
+      [...groups.values()].map((list) => systemForWorld(list[0]).starType),
+    ).size,
+    Object.keys(STAR_TYPES).length,
+  );
+  assert.equal(sectorWindow(Infinity, 0).length, 0);
 });
 
 test("different seeded landscapes retain safe radial routes and matching landmark collisions", () => {

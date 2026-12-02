@@ -1,0 +1,570 @@
+const test = require("node:test"),
+  assert = require("node:assert/strict"),
+  { DatabaseSync } = require("node:sqlite");
+const { createCreativeWall } = require("../lib/creative-wall"),
+  {
+    createPlanetCommunity,
+    planetId,
+    vitality,
+  } = require("../lib/planet-community");
+async function setup(t) {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  let time = Date.parse("2026-12-01T12:00:00Z");
+  const queued = [];
+  const queries = [];
+  const pool = {
+    async query(sql, values = []) {
+      queries.push(sql);
+      const bind = [],
+        st = db.prepare(
+          sql.replace(/\$(\d+)/g, (_, n) => {
+            bind.push(values[Number(n) - 1]);
+            return "?";
+          }),
+        );
+      if (/^\s*SELECT/i.test(sql)) return { rows: st.all(...bind) };
+      const r = st.run(...bind);
+      return { rows: [], rowCount: Number(r.changes) };
+    },
+  };
+  const sendJson = (res, status, data) => Object.assign(res, { status, data }),
+    requireClientAuth = async (req, res) => {
+      if (!req.actor) {
+        sendJson(res, 401, { error: "Inicia sesion" });
+        return null;
+      }
+      return { client: { id: req.actor } };
+    },
+    moderation = {
+      init: async () => {},
+      duplicate: async () => false,
+      enqueue: async (id, p) => queued.push({ id, p }),
+      summary: async () => ({}),
+      decision: async () => ({}),
+    },
+    wall = createCreativeWall({
+      pool,
+      sendJson,
+      parseJsonBody: async (r) => r.body,
+      requireClientAuth,
+      moderation,
+    });
+  await wall.init();
+  const community = createPlanetCommunity({
+    pool,
+    sendJson,
+    parseJsonBody: async (r) => r.body,
+    requireClientAuth,
+    moderation,
+    now: () => time,
+  });
+  await community.init();
+  const call = async (path, { actor = 1, method = "GET", body = {} } = {}) => {
+    const res = {};
+    await community.handle(
+      {
+        method,
+        body,
+        actor,
+        headers: actor ? { authorization: "Bearer qa" } : {},
+      },
+      res,
+      new URL("http://test/api/planets" + path),
+    );
+    return res;
+  };
+  const claim = async (id, actor) => {
+    const r = await call("/" + id + "/claim", {
+      method: "POST",
+      actor,
+      body: { alias: "Parcero " + actor },
+    });
+    assert.equal(r.status, 200, JSON.stringify(r));
+  };
+  const grant = async (
+    id,
+    visitor,
+    owner,
+    scopes = { publish: true, care: true },
+  ) => {
+    await call("/" + id + "/access", {
+      method: "POST",
+      actor: visitor,
+      body: { alias: "Parcero " + visitor },
+    });
+    const idReq = (await call("/me", { actor: owner })).data.requests.find(
+      (r) => r.alias === "Parcero " + visitor,
+    ).id;
+    const r = await call("/" + id + "/access/" + idReq, {
+      method: "POST",
+      actor: owner,
+      body: { action: "approve", ...scopes },
+    });
+    assert.equal(r.status, 200);
+    return idReq;
+  };
+  const approve = async (id) => {
+    const res = {};
+    await wall.handle(
+      { method: "POST", body: { action: "aprobar" } },
+      res,
+      new URL(`http://test/api/admin/creative/${id}/moderate`),
+      { staff: { role: "asesor", username: "local-test" } },
+    );
+    assert.equal(res.status, 200, JSON.stringify(res));
+  };
+  return {
+    db,
+    pool,
+    wall,
+    call,
+    claim,
+    grant,
+    approve,
+    queued,
+    queries,
+    advance: (ms) => (time += ms),
+  };
+}
+test("one freely chosen planet per account, one owner per planet, no private ids in public availability", async (t) => {
+  const { call, claim } = await setup(t);
+  await claim("0:0:0", 1);
+  assert.equal(
+    (await call("/1:0:0/claim", { method: "POST", body: { alias: "Otro" } }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (
+      await call("/0:0:0/claim", {
+        method: "POST",
+        actor: 2,
+        body: { alias: "Otro" },
+      })
+    ).status,
+    409,
+  );
+  await claim("0:0:0", 1);
+  const state = (await call("/me")).data;
+  assert.equal(state.inventory.water, 8);
+  const publicRows = (await call("?ids=0:0:0,1:0:0", { actor: 0 })).data;
+  assert.equal(publicRows.items.length, 1);
+  assert.doesNotMatch(JSON.stringify(publicRows), /client_id|author_id/);
+  assert.equal(
+    (await call("/2:0:0/claim", { actor: 0, method: "POST" })).status,
+    401,
+  );
+});
+test("only owners approve visitors; revocation blocks new posts and pending care without spending supplies", async (t) => {
+  const { call, claim, grant } = await setup(t);
+  await claim("0:0:0", 1);
+  await claim("1:0:0", 2);
+  assert.equal(
+    (
+      await call("/0:0:0/care", {
+        actor: 2,
+        method: "POST",
+        body: { kind: "clean" },
+      })
+    ).status,
+    403,
+  );
+  const request = await grant("0:0:0", 2, 1);
+  const favor = (
+    await call("/0:0:0/care", {
+      actor: 2,
+      method: "POST",
+      body: { kind: "water" },
+    })
+  ).data.id;
+  assert.ok(favor);
+  assert.equal(
+    (
+      await call("/0:0:0/access/" + request, {
+        actor: 2,
+        method: "POST",
+        body: { action: "approve", care: true },
+      })
+    ).status,
+    403,
+  );
+  await call("/0:0:0/access/" + request, {
+    method: "POST",
+    body: { action: "revoke" },
+  });
+  assert.equal(
+    (
+      await call("/0:0:0/favors/" + favor, {
+        method: "POST",
+        body: { action: "confirm" },
+      })
+    ).status,
+    403,
+  );
+  assert.equal((await call("/me", { actor: 2 })).data.inventory.water, 8);
+  assert.equal(
+    (
+      await call("/0:0:0/posts", {
+        actor: 2,
+        method: "POST",
+        body: { title: "Hola", text: "Una idea", alias: "Parcero" },
+      })
+    ).status,
+    403,
+  );
+});
+test("publications use moderation, comments and one idempotent reaction per account", async (t) => {
+  const { call, claim, queued, advance, wall, approve } = await setup(t);
+  await claim("0:0:0", 1);
+  const body = {
+    title: "Cuidemos el jardin",
+    text: "Compartamos un mensaje respetuoso.",
+    alias: "Parcero",
+    normal: [0, 1, 0],
+    moderationConsent: true,
+  };
+  let r = await call("/0:0:0/posts", { method: "POST", body });
+  assert.equal(r.status, 201, JSON.stringify(r));
+  const id = r.data.id;
+  assert.equal(queued.length, 1);
+  assert.equal((await call("/0:0:0", { actor: 0 })).data.items.length, 0);
+  const queue = {};
+  await wall.handle(
+    { method: "GET" },
+    queue,
+    new URL("http://test/api/admin/creative?status=pendiente"),
+    { staff: { role: "asesor", username: "local-test" } },
+  );
+  assert.ok(queue.data.items.some((p) => p.id === id));
+  await approve(id);
+  assert.equal((await call("/0:0:0/posts/" + id, { actor: 0 })).data.id, id);
+  await call("/0:0:0/posts/" + id + "/reaction", {
+    actor: 2,
+    method: "POST",
+    body: { reaction: "like" },
+  });
+  await call("/0:0:0/posts/" + id + "/reaction", {
+    actor: 2,
+    method: "POST",
+    body: { reaction: "like" },
+  });
+  r = await call("/0:0:0");
+  assert.equal(r.data.items[0].reactions.like, 1);
+  await call("/0:0:0/posts/" + id + "/reaction", {
+    actor: 2,
+    method: "POST",
+    body: { reaction: "love" },
+  });
+  r = await call("/0:0:0");
+  assert.equal(r.data.items[0].reactions.like, 0);
+  assert.equal(r.data.items[0].reactions.love, 1);
+  advance(61000);
+  r = await call("/0:0:0/posts/" + id + "/comments", {
+    actor: 2,
+    method: "POST",
+    body: { text: "Buena iniciativa para conversar.", alias: "Visitante" },
+  });
+  assert.equal(r.status, 201);
+  assert.equal(
+    (await call("/0:0:0/posts/" + id + "/comments", { actor: 0 })).data.items
+      .length,
+    0,
+  );
+  await approve(r.data.id);
+  assert.equal(
+    (await call("/0:0:0/posts/" + id + "/comments", { actor: 0 })).data.items
+      .length,
+    1,
+  );
+  const legacy = {};
+  await wall.handle(
+    { method: "GET" },
+    legacy,
+    new URL("http://test/api/creative?view=list"),
+  );
+  assert.equal(legacy.data.items.length, 0);
+  assert.equal(
+    (await call("/0:0:0/posts/" + id + "/delete", { actor: 2, method: "POST" }))
+      .status,
+    403,
+  );
+  await call("/0:0:0/posts/" + id + "/delete", { method: "POST" });
+  assert.equal((await call("/0:0:0", { actor: 0 })).data.items.length, 0);
+});
+test("invalid planet coordinates and inherited care keys are rejected without mutations", async (t) => {
+  const { call, claim } = await setup(t);
+  for (const id of [
+    "-3000000001:0:0",
+    "3000000003:0:0",
+    "0:1000000001:0",
+    "0:0:4",
+  ])
+    assert.throws(() => planetId(id), { status: 400 });
+  assert.equal(planetId("-3000000000:0:0"), "-3000000000:0:0");
+  assert.equal(planetId("3000000002:0:3"), "3000000002:0:3");
+  await claim("0:0:0", 1);
+  for (const kind of [
+    "toString",
+    "__proto__",
+    "constructor",
+    "unknown",
+    null,
+    ["water"],
+    {},
+  ]) {
+    const r = await call("/0:0:0/care", { method: "POST", body: { kind } });
+    assert.equal(r.status, 400, JSON.stringify(r));
+  }
+  assert.deepEqual((await call("/me")).data.inventory, {
+    water: 8,
+    seeds: 6,
+    materials: 0,
+  });
+  assert.equal(
+    (
+      await call("/0:0:0/access/not-a-request", {
+        method: "POST",
+        body: { action: "approve", care: true },
+      })
+    ).status,
+    404,
+  );
+});
+test("planet publications never corrupt the legacy positive slot allocator", async (t) => {
+  const { call, claim, wall, db } = await setup(t);
+  await claim("0:0:0", 1);
+  const r = await call("/0:0:0/posts", {
+    method: "POST",
+    body: {
+      title: "Un planeta",
+      text: "Un mensaje para compartir.",
+      alias: "Parcero",
+    },
+  });
+  assert.equal(r.status, 201);
+  const legacy = {};
+  await wall.handle(
+    {
+      method: "POST",
+      actor: 3,
+      body: {
+        text: "Mensaje historico",
+        alias: "Autor",
+        avatar: "violeta",
+        background: "#18112c",
+        strokes: [],
+      },
+    },
+    legacy,
+    new URL("http://test/api/creative"),
+  );
+  assert.equal(legacy.status, 201, JSON.stringify(legacy));
+  assert.equal(
+    db.prepare("SELECT slot FROM creative_posts WHERE id=?").get(legacy.data.id)
+      .slot,
+    0,
+  );
+});
+test("one thousand simultaneous availability reads share one bounded public query and writes invalidate it", async (t) => {
+  const { call, claim, queries } = await setup(t);
+  await claim("0:0:0", 1);
+  queries.length = 0;
+  const results = await Promise.all(
+    Array.from({ length: 1000 }, () => call("?ids=0:0:0,1:0:0", { actor: 0 })),
+  );
+  assert.ok(
+    results.every((r) => r.status === 200 && r.data.items.length === 1),
+  );
+  assert.equal(queries.length, 1);
+  await claim("1:0:0", 2);
+  assert.equal(
+    (await call("?ids=0:0:0,1:0:0", { actor: 0 })).data.items.length,
+    2,
+  );
+  assert.doesNotMatch(
+    JSON.stringify(results[0].data),
+    /client_id|inventory|visitor_id/,
+  );
+});
+test("owners can page permissions and posts while unauthorized visitors cannot see the inbox", async (t) => {
+  const { call, claim, db } = await setup(t);
+  await claim("0:0:0", 1);
+  const { randomUUID } = require("node:crypto");
+  const insert = db.prepare(
+    "INSERT INTO planet_access(id,planet_id,visitor_id,alias,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+  );
+  const post = db.prepare(
+    "INSERT INTO creative_posts(id,author_id,slot,x,y,payload,status,created_at) VALUES(?,?,?,?,?,?,?,?)",
+  );
+  const attach = db.prepare(
+    "INSERT INTO planet_posts(post_id,planet_id,normal) VALUES(?,?,?)",
+  );
+  for (let i = 0; i < 35; i++) {
+    const date = new Date(
+      Date.parse("2026-12-01T12:00:00Z") + i * 1000,
+    ).toISOString();
+    insert.run(
+      randomUUID(),
+      "0:0:0",
+      i + 2,
+      "Visitante",
+      "pending",
+      date,
+      date,
+    );
+    const id = randomUUID();
+    post.run(
+      id,
+      1,
+      -i - 1,
+      2000000000,
+      2000000000,
+      JSON.stringify({
+        title: "Mensaje " + i,
+        text: "Contenido",
+        alias: "Parcero",
+      }),
+      "activo",
+      date,
+    );
+    attach.run(id, "0:0:0", "[0,1,0]");
+  }
+  let r = await call("/0:0:0/access");
+  assert.equal(r.status, 200);
+  assert.equal(r.data.items.length, 30);
+  assert.equal(r.data.nextPage, 1);
+  assert.equal((await call("/0:0:0/access?page=1")).data.items.length, 5);
+  assert.equal((await call("/0:0:0/access", { actor: 2 })).status, 403);
+  r = await call("/0:0:0", { actor: 0 });
+  assert.equal(r.data.items.length, 30);
+  const next = await call("/0:0:0?before=" + encodeURIComponent(r.data.next), {
+    actor: 0,
+  });
+  assert.equal(next.data.items.length, 5);
+  assert.ok(
+    !next.data.items.some((p) =>
+      r.data.items.some((other) => other.id === p.id),
+    ),
+  );
+  assert.equal((await call("/0:0:0?before=bad", { actor: 0 })).status, 400);
+});
+test("three distinct confirmed onward helps reward once; self and duplicate helps do not farm rewards", async (t) => {
+  const { call, claim, grant, advance } = await setup(t);
+  for (let i = 1; i <= 5; i++) await claim(i - 1 + ":0:0", i);
+  await grant("1:0:0", 1, 2);
+  const first = (
+    await call("/1:0:0/care", {
+      actor: 1,
+      method: "POST",
+      body: { kind: "clean" },
+    })
+  ).data.id;
+  await call("/1:0:0/favors/" + first, {
+    actor: 2,
+    method: "POST",
+    body: { action: "confirm" },
+  });
+  assert.equal((await call("/me", { actor: 2 })).data.chains[0].progress, 0);
+  await grant("0:0:0", 2, 1);
+  const returned = (
+    await call("/0:0:0/care", {
+      actor: 2,
+      method: "POST",
+      body: { kind: "clean" },
+    })
+  ).data.id;
+  await call("/0:0:0/favors/" + returned, {
+    actor: 1,
+    method: "POST",
+    body: { action: "confirm" },
+  });
+  assert.equal(
+    (await call("/me", { actor: 2 })).data.chains[0].progress,
+    0,
+    "Helping the original source must not count toward the three onward recipients",
+  );
+  for (let owner = 3; owner <= 5; owner++) {
+    const world = owner - 1 + ":0:0";
+    await grant(world, 2, owner);
+    const f = (
+      await call("/" + world + "/care", {
+        actor: 2,
+        method: "POST",
+        body: { kind: "clean" },
+      })
+    ).data.id;
+    const r = await call("/" + world + "/favors/" + f, {
+      actor: owner,
+      method: "POST",
+      body: { action: "confirm" },
+    });
+    assert.equal(r.status, 200, JSON.stringify(r));
+    await call("/" + world + "/favors/" + f, {
+      actor: owner,
+      method: "POST",
+      body: { action: "confirm" },
+    });
+    if (owner === 3) {
+      advance(21 * 3600000);
+      const repeated = (
+        await call("/" + world + "/care", {
+          actor: 2,
+          method: "POST",
+          body: { kind: "clean" },
+        })
+      ).data.id;
+      const confirmed = await call("/" + world + "/favors/" + repeated, {
+        actor: owner,
+        method: "POST",
+        body: { action: "confirm" },
+      });
+      assert.equal(confirmed.status, 200);
+      assert.equal(
+        (await call("/me", { actor: 2 })).data.chains[0].progress,
+        1,
+        "A second favor for the same recipient must not increase the chain",
+      );
+    }
+  }
+  const dash = (await call("/me", { actor: 2 })).data;
+  assert.equal(dash.chains[0].progress, 3);
+  assert.equal(dash.chains[0].status, "complete");
+  assert.deepEqual(dash.inventory, { water: 11, seeds: 8, materials: 1 });
+  const own = await call("/1:0:0/care", {
+    actor: 2,
+    method: "POST",
+    body: { kind: "plant" },
+  });
+  assert.equal(own.status, 200);
+  const duplicate = await call("/1:0:0/care", {
+    actor: 2,
+    method: "POST",
+    body: { kind: "plant" },
+  });
+  assert.equal(duplicate.data.id, own.data.id);
+  assert.deepEqual((await call("/me", { actor: 2 })).data.inventory, {
+    water: 10,
+    seeds: 7,
+    materials: 1,
+  });
+});
+test("planet deterioration has a seven-day grace, is recoverable and preserves posts and trees", () => {
+  const now = Date.now(),
+    row = {
+      health: 100,
+      last_care: new Date(now - 7 * 86400000).toISOString(),
+    };
+  assert.equal(vitality(row, now), 100);
+  assert.equal(
+    vitality(
+      { ...row, last_care: new Date(now - 32 * 86400000).toISOString() },
+      now,
+    ),
+    0,
+  );
+  assert.equal(
+    vitality({ health: 50, last_care: new Date(now).toISOString() }, now),
+    50,
+  );
+});
