@@ -1,5 +1,5 @@
 .planet-body {
-  --ad-height: 125px;
+  --ad-height: 62.5px;
   --pl-ink: #fff7ff;
   --pl-panel: #39224ef0;
   margin: 0;
@@ -40,6 +40,15 @@
   outline: 3px solid #ffcd58;
   outline-offset: 4px;
 }
+.pl-care-tray { position: absolute; top: 132px; left: 12px; width: min(350px, calc(100% - 24px)); padding: 12px; border: 1px solid #d7bfdf88; border-radius: 6px; background: var(--pl-panel); }
+.pl-care-tray header { display: flex; align-items: center; justify-content: space-between; }
+.pl-care-tray p { margin: 6px 0; font-size: 14px; }
+.pl-care-tray > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
+.pl-care-tray > div button { display: grid; place-items: center; gap: 5px; min-height: 64px; padding: 7px 2px; border: 1px solid #d7bfdf88; border-radius: 6px; color: #fff; background: #4b2a61; font-size: 13px; }
+.pl-task-progress, .pl-task-result { position: absolute; top: 132px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); padding: 8px 12px; border-radius: 6px; background: var(--pl-panel); font-size: 14px; }
+.pl-task-progress progress { width: 110px; accent-color: #ffda78; }
+.pl-task-result span { overflow-wrap: anywhere; }
+@media (max-height: 520px) { .pl-care-tray { top: 68px; left: 50%; transform: translateX(-50%); } .pl-task-progress, .pl-task-result { top: 68px; } }
 #planet-root,
 .pl-app {
   height: 100%;
@@ -802,7 +811,7 @@
 }
 @media (min-width: 1000px) {
   .planet-body {
-    --ad-height: 150px;
+    --ad-height: 75px;
   }
   .pl-header {
     padding: 14px 20px;
@@ -839,7 +848,7 @@
 }
 @media (max-height: 520px) {
   .planet-body {
-    --ad-height: 80px;
+    --ad-height: 40px;
   }
   .pl-joystick {
     width: 86px;

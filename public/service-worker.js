@@ -1,7 +1,10 @@
-const CACHE_NAME = "parchar-shell-v222";
+const CACHE_NAME = "parchar-shell-v223";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [
+  "/assets/ui/ad-on.svg",
+  "/assets/ui/ad-off.svg",
+  "/assets/ui/ad-play.svg",
   "/assets/ui/plus.svg",
   "/assets/ui/music.svg",
   "/index.html",

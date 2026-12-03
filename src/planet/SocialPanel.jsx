@@ -41,6 +41,7 @@ export default function SocialPanel({
   onLocate,
   onNavigate,
   initialPostId,
+  onCare,
 }) {
   const [data, setData] = useState(snapshot),
     [dashboard, setDashboard] = useState(null),
@@ -598,15 +599,7 @@ export default function SocialPanel({
                         dashboard.inventory.water < water ||
                         dashboard.inventory.seeds < seeds
                       }
-                      onClick={() =>
-                        run(
-                          () => send(path + "/care", { kind }),
-                          (r) =>
-                            r.status === "pending"
-                              ? "Ayuda enviada al propietario para confirmar."
-                              : "Labor realizada y guardada.",
-                        )
-                      }
+                      onClick={() => (onCare ? onCare(kind) : onLocate())}
                     >
                       <Icon size={24} />
                       <strong>{label}</strong>

@@ -523,6 +523,7 @@ export function makeExplorer() {
   }
   return {
     group,
+    arms,
     animate: (t, speed) => {
       const stride = Math.min(1, speed / 3);
       legs.forEach(

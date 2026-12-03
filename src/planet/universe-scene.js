@@ -11,6 +11,7 @@ import {
   ORBIT_RADII,
 } from "./worlds";
 import { createLayout, random } from "./layout";
+import { GALAXIES, stellarExposure } from "./astronomy";
 import { getEnvironment } from "./environment";
 import {
   createStellarTextures,
@@ -317,7 +318,14 @@ export function createUniverse(
       pool.geometry
         .getAttribute("stellarPosition")
         .setXYZ(index, star.x, star.y, star.z);
-      const tint = color.set(system.star.tint);
+      const tint = color
+        .set(system.star.tint)
+        .multiplyScalar(
+          stellarExposure(
+            system.star,
+            Math.hypot(w.x - system.x, w.z - system.z),
+          ),
+        );
       pool.geometry
         .getAttribute("stellarTint")
         .setXYZ(index, tint.r, tint.g, tint.b);
@@ -741,6 +749,18 @@ export function createUniverse(
   onReady();
   frame = requestAnimationFrame(tick);
   return {
+    focusGalaxy: (id) => {
+      const galaxy = GALAXIES.find((g) => g.id === id);
+      if (!galaxy || flight) return;
+      sx = galaxy.sx;
+      sz = galaxy.sz;
+      controls.target.set(0, 0, 0);
+      camera.position.set(0, 650, 420);
+      controls.update();
+      refresh(true);
+      selectWorld(`${sx * 3}:${sz}:0`);
+      dirty = true;
+    },
     sector: () => ({ sx, sz }),
     setTravels: (items) => {
       travelers = items.slice(0, 32);

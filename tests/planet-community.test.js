@@ -132,6 +132,41 @@ async function setup(t) {
     advance: (ms) => (time += ms),
   };
 }
+test("work sites persist only after confirmation and invalid positions never spend supplies", async (t) => {
+  const { call, claim, grant } = await setup(t);
+  await claim("0:0:0", 1);
+  await claim("1:0:0", 2);
+  await grant("0:0:0", 2, 1);
+  const bad = await call("/0:0:0/care", {
+    actor: 2,
+    method: "POST",
+    body: { kind: "plant", normal: [0, 0, 0] },
+  });
+  assert.equal(bad.status, 400);
+  assert.equal((await call("/me", { actor: 2 })).data.inventory.water, 8);
+  const action = await call("/0:0:0/care", {
+    actor: 2,
+    method: "POST",
+    body: { kind: "plant", normal: [0, 1, 0] },
+  });
+  assert.equal(action.data.status, "pending");
+  assert.equal((await call("/0:0:0")).data.workSites.length, 0);
+  await call("/0:0:0/favors/" + action.data.id, {
+    method: "POST",
+    body: { action: "confirm" },
+  });
+  const world = (await call("/0:0:0", { actor: 0 })).data;
+  assert.deepEqual(world.workSites, [{ kind: "plant", normal: [0, 1, 0] }]);
+  assert.equal((await call("/me", { actor: 2 })).data.inventory.water, 7);
+  const again = await call("/0:0:0/care", {
+    actor: 2,
+    method: "POST",
+    body: { kind: "plant", normal: [1, 0, 0] },
+  });
+  assert.equal(again.data.replayed, true);
+  assert.equal((await call("/0:0:0")).data.workSites.length, 1);
+});
+
 test("one freely chosen planet per account, one owner per planet, no private ids in public availability", async (t) => {
   const { call, claim } = await setup(t);
   await claim("0:0:0", 1);

@@ -9,6 +9,8 @@ import { getEnvironment } from "./environment";
 import { BIOMES, HOME_WORLD, systemForWorld } from "./worlds";
 import { createStellarTextures } from "./celestial";
 import { createPostMarkers } from "./post-markers";
+import { createCareActions } from "./care-actions";
+import { stellarExposure } from "./astronomy";
 
 export function createPlanet(
   host,
@@ -110,6 +112,7 @@ export function createPlanet(
     avatar = makeExplorer(),
     pet = makeCompanion();
   scene.add(avatar.group, pet.group);
+  const care = createCareActions(avatar, scene);
   const postMarkers = createPostMarkers(scene);
   let ecology = { health: 100, trees: 0 },
     postTap = null,
@@ -165,7 +168,12 @@ export function createPlanet(
     ambient.intensity = light.hemisphere;
     sun.color.copy(light.keyColor);
     sun.color.lerp(new THREE.Color(system.star.tint), 0.28);
-    sun.intensity = light.key * (0.85 + system.star.power * 0.15);
+    sun.intensity =
+      light.key *
+      stellarExposure(
+        system.star,
+        Math.hypot(world.x - system.x, world.z - system.z),
+      );
     fill.color.copy(light.fillColor);
     fill.intensity = light.fill;
     renderer.toneMappingExposure = light.exposure;
@@ -257,6 +265,8 @@ export function createPlanet(
     basis.lookAt(zero, state.forward, state.normal);
     avatar.group.quaternion.setFromRotationMatrix(basis);
     avatar.animate(t, state.speed);
+    care.update(transition ? 0 : dt, reduced);
+    host.dataset.careAction = care.kind;
     const side = new THREE.Vector3().crossVectors(state.forward, state.normal),
       petNormal = state.normal
         .clone()
@@ -279,6 +289,14 @@ export function createPlanet(
       .copy(viewLook)
       .addScaledVector(state.forward, -distance * Math.cos(pitch))
       .addScaledVector(state.normal, distance * Math.sin(pitch) + 0.35);
+    if (care.active) {
+      const side = new THREE.Vector3().crossVectors(
+        state.forward,
+        state.normal,
+      );
+      targetEye.addScaledVector(side, distance * 0.55);
+      viewLook.addScaledVector(state.forward, 0.45);
+    }
     targetEye.copy(walker.cameraPosition(viewLook, targetEye));
   }
   function switchMode(next) {
@@ -357,7 +375,11 @@ export function createPlanet(
         (keys.has("w") || keys.has("arrowup") ? 1 : 0) -
         (keys.has("s") || keys.has("arrowdown") ? 1 : 0),
     };
-    state = walker.step(dt, move, mode === "walk" && !transition);
+    state = walker.step(
+      dt,
+      move,
+      mode === "walk" && !transition && !care.active,
+    );
     updateActors(dt, elapsed);
     if (transition) updateTransition(now);
     else if (mode === "walk") {
@@ -564,6 +586,23 @@ export function createPlanet(
   onReady();
   frame = requestAnimationFrame(update);
   return {
+    performCare: (kind, onProgress) => {
+      switchMode("walk");
+      input.x = input.y = 0;
+      keys.clear();
+      return care.start(kind, (progress) => {
+        host.dataset.careProgress = progress.toFixed(2);
+        onProgress?.(progress);
+      });
+    },
+    cancelCare: () => care.cancel(),
+    getWorkPosition: () =>
+      state.normal
+        .clone()
+        .addScaledVector(state.forward, 1 / RADIUS)
+        .normalize()
+        .toArray(),
+    setWorkSites: (sites) => care.setSites(sites),
     setMode: switchMode,
     setInput: (x, y) => {
       input.x = x;
@@ -615,6 +654,7 @@ export function createPlanet(
       blur();
     },
     dispose: () => {
+      care.cancel();
       disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();

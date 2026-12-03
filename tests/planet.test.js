@@ -246,7 +246,7 @@ test("the planet is a separate lazy module; ownership is not stored as a browser
     );
   const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
   assert.doesNotMatch(precache, /planet\.bundle/);
-  assert.match(html, /planet\.bundle\.js\?v=6/);
+  assert.match(html, /planet\.bundle\.js\?v=7/);
   assert.doesNotMatch(app, /fetch\(|localStorage|adquirir|comprar/);
   const raw = fs.readFileSync(
     path.join(__dirname, "../public/planet.bundle.js"),

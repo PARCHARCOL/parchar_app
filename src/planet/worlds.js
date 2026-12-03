@@ -1,3 +1,4 @@
+import { REFERENCE_STARS, galaxyForSector } from "./astronomy";
 export const SECTOR_SIZE = 900;
 export const MAX_SECTOR_RADIUS = 1;
 export const WORLDS_PER_SECTOR = 12;
@@ -5,7 +6,7 @@ export const ORBIT_RADII = [110, 180, 250, 320];
 export const STAR_TYPES = {
   solar: {
     label: "Tipo solar",
-    color: "#ffdc91",
+    color: "#fff4e7",
     tint: "#fff0d0",
     radius: 23,
     power: 1,
@@ -14,8 +15,8 @@ export const STAR_TYPES = {
     label: "Enana roja",
     color: "#ff9978",
     tint: "#ffd9c7",
-    radius: 16,
-    power: 0.8,
+    radius: 10,
+    power: 0.5,
   },
   orange: {
     label: "Estrella naranja",
@@ -29,21 +30,21 @@ export const STAR_TYPES = {
     color: "#b8dcff",
     tint: "#d8eaff",
     radius: 27,
-    power: 1.15,
+    power: 1.5,
   },
   whiteDwarf: {
     label: "Enana blanca",
     color: "#eef5ff",
     tint: "#e6efff",
-    radius: 14,
-    power: 0.85,
+    radius: 6,
+    power: 0.45,
   },
   redGiant: {
     label: "Gigante roja",
     color: "#ff9871",
     tint: "#ffe0cd",
-    radius: 34,
-    power: 1.1,
+    radius: 42,
+    power: 1.4,
   },
 };
 export const BIOMES = {
@@ -123,7 +124,10 @@ export function systemAt(x, z) {
     return null;
   const seed = hash(x, z, 9),
     home = x === 0 && z === 0,
-    starType = home ? "solar" : Object.keys(STAR_TYPES)[((x+3*z)%6+6)%6];
+    reference = REFERENCE_STARS[`${x}:${z}`],
+    starType =
+      reference?.type ||
+      (home ? "solar" : Object.keys(STAR_TYPES)[(((x + 3 * z) % 6) + 6) % 6]);
   return {
     id: `${x}:${z}`,
     sx: x,
@@ -134,9 +138,11 @@ export function systemAt(x, z) {
     seed,
     starType,
     star: STAR_TYPES[starType],
+    galaxy: galaxyForSector(x, z),
+    reference: !!reference,
     rotation: home ? Math.PI * 1.25 : (seed % 6283) / 1000,
-    name: home
-      ? "Sistema Origen"
+    name: reference
+      ? reference.name
       : `Sistema ${NAMES[(seed >>> 3) % NAMES.length]} ${1 + ((seed >>> 8) % 997)}`,
   };
 }

@@ -1,4 +1,5 @@
 const adBanner = document.querySelector(".ad-banner");
+adBanner?.classList.add("ad-compact");
 const publicFixedNav = document.querySelector(
   ".bottom-nav.public-nav:not(.home-nav)"
 );
@@ -9,6 +10,15 @@ let adRequestSeq = 0;
 let adSoundEnabled = false;
 let adSoundButton = null;
 let adPlayButton = null;
+
+function adControlIcon(name) {
+  const icon = document.createElement("img");
+  icon.className = "ad-control-icon";
+  icon.src = `/assets/ui/ad-${name}.svg`;
+  icon.alt = "";
+  icon.setAttribute("aria-hidden", "true");
+  return icon;
+}
 
 function getAdVideoPoster(mediaPath) {
   try {
@@ -52,7 +62,9 @@ function ensureAdPlayButton() {
   adPlayButton = document.createElement("button");
   adPlayButton.type = "button";
   adPlayButton.className = "ad-play-toggle";
-  adPlayButton.textContent = "Reproducir video";
+  adPlayButton.replaceChildren(adControlIcon("play"));
+  adPlayButton.setAttribute("aria-label", "Reproducir video publicitario");
+  adPlayButton.title = "Reproducir video publicitario";
   adPlayButton.addEventListener("click", (event) => {
     event.stopPropagation();
     const video = adBanner.querySelector("video.ad-media-main");
@@ -66,7 +78,7 @@ function ensureAdPlayButton() {
 function updateAdSoundButton() {
   if (!adSoundButton) return;
   const label = adSoundEnabled ? "Silenciar publicidad" : "Activar audio de la publicidad";
-  adSoundButton.textContent = adSoundEnabled ? "🔊 Silenciar" : "🔇 Activar audio";
+  adSoundButton.replaceChildren(adControlIcon(adSoundEnabled ? "on" : "off"));
   adSoundButton.setAttribute("aria-label", label);
   adSoundButton.setAttribute("aria-pressed", String(adSoundEnabled));
   adSoundButton.title = label;
@@ -922,24 +934,6 @@ async function loadAdBanner() {
       );
       mediaContainer.removeAttribute(
         "rel"
-      );
-      Object.assign(
-        adBanner.style,
-        {
-          background: "#130227",
-          display: "grid",
-          gridTemplateColumns:
-            showBannerCta
-              ? "minmax(0, 1fr) auto"
-              : "minmax(0, 1fr)",
-          gridTemplateAreas:
-            showBannerCta
-              ? '"pill cta" "text cta"'
-              : '"pill" "text"',
-          alignItems: "center",
-          gap: "7px 14px",
-          overflow: "hidden",
-        }
       );
       Object.assign(
         mediaContainer.style,

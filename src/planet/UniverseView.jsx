@@ -11,6 +11,7 @@ import {
   SkipForward,
 } from "lucide-react";
 import { BIOMES, systemForWorld, worldFromId } from "./worlds";
+import { GALAXIES } from "./astronomy";
 import SocialPanel from "./SocialPanel";
 import { planetApi, session } from "./community-api";
 import { useTravelFeed } from "./travel-api";
@@ -153,14 +154,29 @@ export default function UniverseView({
                 aria-label="Sistemas cercanos"
                 disabled={!!journey}
                 value={active?.id || ""}
-                onChange={(e) => engine.current.focusSystem(e.target.value)}
+                onChange={(e) =>
+                  e.target.value.startsWith("galaxy:")
+                    ? engine.current.focusGalaxy(e.target.value.slice(7))
+                    : engine.current.focusSystem(e.target.value)
+                }
               >
                 {!active && <option value="">Elegir sistema</option>}
-                {systems.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
+                <optgroup
+                  label={`${active?.galaxy.name || "Sistemas"} · recreacion`}
+                >
+                  {systems.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Explorar galaxias · recreacion">
+                  {GALAXIES.map((g) => (
+                    <option key={g.id} value={`galaxy:${g.id}`}>
+                      {g.name}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             ) : (
               <span>{journey ? "En viaje" : "Mundos"}</span>
@@ -246,7 +262,7 @@ export default function UniverseView({
               </select>
               <span>
                 {selected
-                  ? `${BIOMES[selected.biome].label} · ${active.star.label}`
+                  ? `${active.galaxy.name} · ${active.star.label} · recreacion`
                   : "12 planetas por sistema"}
               </span>
               <small className="pl-world-owner">
