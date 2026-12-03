@@ -71,6 +71,44 @@ export function createWalker(obstacles = []) {
   function turn(angle) {
     forward.applyAxisAngle(normal, angle).projectOnPlane(normal).normalize();
   }
+  function locate(targetNormal) {
+    const target = new Vector3(...targetNormal).normalize(),
+      tangent = new Vector3(1, 0, 0).projectOnPlane(target);
+    if (tangent.lengthSq() < 0.01) tangent.set(0, 0, 1).projectOnPlane(target);
+    tangent.normalize();
+    for (let i = 0; i < 16; i++) {
+      const side = tangent.clone().applyAxisAngle(target, (i * Math.PI) / 8);
+      const candidate = target
+        .clone()
+        .multiplyScalar(Math.cos(0.25))
+        .addScaledVector(side, Math.sin(0.25))
+        .normalize();
+      if (
+        obstacles.some(
+          (o) =>
+            candidate.distanceTo(new Vector3(...o.normal).normalize()) *
+              RADIUS <
+            (o.radius || Math.hypot(...o.half)) + PLAYER_RADIUS + 0.5,
+        )
+      )
+        continue;
+      normal.copy(candidate);
+      forward.copy(target).projectOnPlane(normal).normalize();
+      body.position.copy(
+        new CANNON.Vec3(
+          ...normal
+            .clone()
+            .multiplyScalar(RADIUS + PLAYER_RADIUS + 0.03)
+            .toArray(),
+        ),
+      );
+      body.velocity.setZero();
+      body.force.setZero();
+      world.accumulator = 0;
+      return true;
+    }
+    return false;
+  }
   function step(dt, input = { x: 0, y: 0 }, enabled = true) {
     dt = Math.max(0, Math.min(0.2, dt));
     previous.copy(normal);
@@ -132,5 +170,15 @@ export function createWalker(obstacles = []) {
     }
     return to;
   }
-  return { step, turn, reset, cameraPosition, world, body, normal, forward };
+  return {
+    step,
+    turn,
+    reset,
+    locate,
+    cameraPosition,
+    world,
+    body,
+    normal,
+    forward,
+  };
 }

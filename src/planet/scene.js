@@ -11,6 +11,7 @@ import { createStellarTextures } from "./celestial";
 import { createPostMarkers } from "./post-markers";
 import { createCareActions } from "./care-actions";
 import { stellarExposure } from "./astronomy";
+import { createWorldObjects } from "./world-objects";
 
 export function createPlanet(
   host,
@@ -50,6 +51,7 @@ export function createPlanet(
       );
   host.append(renderer.domElement);
   const scene = new THREE.Scene();
+  const worldObjects = createWorldObjects(scene);
   scene.background = new THREE.Color(PALETTES.jardin.sky);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.06, 600),
     orbit = new OrbitControls(camera, renderer.domElement);
@@ -192,6 +194,7 @@ export function createPlanet(
     basis = new THREE.Matrix4(),
     zero = new THREE.Vector3();
   let mode = "orbit",
+    focusedSite = null,
     state = walker.step(1 / 60, input, false),
     distance = 5.4,
     pitch = 0.28,
@@ -235,6 +238,7 @@ export function createPlanet(
     renderOnce();
   }
   function renderOnce() {
+    postMarkers.update(camera);
     if (!disposed) {
       camera.updateMatrixWorld();
       renderer.render(scene, camera);
@@ -296,6 +300,14 @@ export function createPlanet(
       );
       targetEye.addScaledVector(side, distance * 0.55);
       viewLook.addScaledVector(state.forward, 0.45);
+    }
+    if (focusedSite && !care.active) {
+      viewLook.copy(focusedSite).multiplyScalar(RADIUS + 0.7);
+      const side = new THREE.Vector3().crossVectors(
+        state.forward,
+        state.normal,
+      );
+      targetEye.addScaledVector(side, distance * 0.65);
     }
     targetEye.copy(walker.cameraPosition(viewLook, targetEye));
   }
@@ -375,6 +387,7 @@ export function createPlanet(
         (keys.has("w") || keys.has("arrowup") ? 1 : 0) -
         (keys.has("s") || keys.has("arrowdown") ? 1 : 0),
     };
+    if (move.x || move.y) focusedSite = null;
     state = walker.step(
       dt,
       move,
@@ -395,7 +408,8 @@ export function createPlanet(
     stage.ripples.forEach((r, i) => {
       r.material.opacity = 0.2 + Math.sin(elapsed * 1.2 - i) * 0.1;
     });
-    stage.cull(camera.position);
+    stage.cull(camera.position, mode === "walk" ? currentLook : null);
+    postMarkers.update(camera);
     renderer.render(scene, camera);
     statsFrames++;
     if (now - statsTime > 800) {
@@ -587,6 +601,7 @@ export function createPlanet(
   frame = requestAnimationFrame(update);
   return {
     performCare: (kind, onProgress) => {
+      focusedSite = null;
       switchMode("walk");
       input.x = input.y = 0;
       keys.clear();
@@ -602,9 +617,27 @@ export function createPlanet(
         .addScaledVector(state.forward, 1 / RADIUS)
         .normalize()
         .toArray(),
-    setWorkSites: (sites) => care.setSites(sites),
+    setWorkSites: (sites, objects = []) => {
+      worldObjects.set([...sites, ...objects]);
+      host.dataset.worldObjects = String(sites.length + objects.length);
+    },
+    focusObject: (normal) => {
+      if (!walker.locate(normal)) return;
+      switchMode("walk");
+      transition = null;
+      orbit.enabled = false;
+      state = walker.step(1 / 60, { x: 0, y: 0 }, false);
+      focusedSite = new THREE.Vector3(...normal).normalize();
+      walkCamera();
+      camera.position.copy(targetEye);
+      currentLook.copy(viewLook);
+      camera.up.copy(state.normal);
+      camera.lookAt(currentLook);
+      host.dataset.focusObject = JSON.stringify(normal);
+    },
     setMode: switchMode,
     setInput: (x, y) => {
+      if (x || y) focusedSite = null;
       input.x = x;
       input.y = y;
     },
@@ -622,6 +655,7 @@ export function createPlanet(
       }
     },
     reset: () => {
+      focusedSite = null;
       walker.reset();
       state = walker.step(1 / 60, input, false);
       if (mode === "walk") {
@@ -631,6 +665,8 @@ export function createPlanet(
         camera.up.copy(state.normal);
         camera.lookAt(currentLook);
       } else {
+        camera.up.set(0, 1, 0);
+        orbit.minDistance = fit * 0.7;
         camera.position.set(0.5, 1.1, 0.65).normalize().multiplyScalar(fit);
         orbit.target.copy(zero);
         orbit.update();
@@ -638,13 +674,13 @@ export function createPlanet(
     },
     setPalette: (id) => {
       const p = PALETTES[id] || PALETTES.jardin;
-      stage.setEcology(ecology.health, ecology.trees, p.ground);
+      stage.setEcology(ecology.health, 0, p.ground);
     },
     getPosition: () => state.normal.toArray(),
     setPosts: (items) => postMarkers.set(items || []),
     setEcology: (health, trees) => {
       ecology = { health, trees };
-      stage.setEcology(health, trees);
+      stage.setEcology(health, 0);
       host.dataset.health = String(health);
       host.dataset.plantedTrees = String(trees);
     },
@@ -654,6 +690,7 @@ export function createPlanet(
       blur();
     },
     dispose: () => {
+      postMarkers.dispose();
       care.cancel();
       disposed = true;
       cancelAnimationFrame(frame);

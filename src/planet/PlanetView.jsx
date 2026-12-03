@@ -15,10 +15,6 @@ import {
   ChevronRight,
   MessageCircle,
   Backpack,
-  Droplets,
-  Sprout,
-  Leaf,
-  BrushCleaning,
   X,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
@@ -26,12 +22,8 @@ import { BIOMES } from "./worlds";
 import SocialPanel from "./SocialPanel";
 import { planetApi, planetPath } from "./community-api";
 import { CARE_TASKS } from "./care-actions";
-const TASK_ICONS = {
-  water: Droplets,
-  plant: Sprout,
-  cultivate: Leaf,
-  clean: BrushCleaning,
-};
+import BackpackPanel from "./BackpackPanel";
+import catalog from "../../lib/planet-works";
 const PLACES = {
   casa: "Una casa junto al sendero del jardín.",
   fuente: "Agua y piedra en un rincón del planeta.",
@@ -56,7 +48,8 @@ export default function PlanetView({ world, onExit, onNavigate }) {
   const [bag, setBag] = useState(false),
     [inventory, setInventory] = useState(null),
     [task, setTask] = useState(null),
-    [taskMessage, setTaskMessage] = useState("");
+    [taskMessage, setTaskMessage] = useState(""),
+    [locatedPost, setLocatedPost] = useState(null);
   const taskLock = useRef(false),
     alive = useRef(true);
   useEffect(
@@ -80,31 +73,41 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       setTaskMessage("Inicia sesion y elige tu planeta para usar la mochila.");
     }
   }
-  async function performCare(kind) {
-    if (taskLock.current || !engine.current || !community?.capabilities.care)
+  async function performCare(kind, type = null) {
+    if (
+      taskLock.current ||
+      !engine.current ||
+      !(kind === "build"
+        ? community?.capabilities.build
+        : community?.capabilities.care)
+    )
       return;
     taskLock.current = true;
     setBag(false);
     setSocial(false);
     setTaskMessage("");
-    setTask({ kind, progress: 0 });
+    setTask({ kind, type, progress: 0 });
     release();
     try {
       const action = await engine.current.performCare(kind, (progress) => {
-        if (alive.current) setTask({ kind, progress });
+        if (alive.current) setTask({ kind, type, progress });
       });
       if (!alive.current) return;
       if (!action) {
         setTaskMessage("Labor cancelada. No se consumieron insumos.");
         return;
       }
-      const result = await planetApi(planetPath(world.id) + "/care", {
-        method: "POST",
-        body: JSON.stringify({
-          kind,
-          normal: engine.current.getWorkPosition(),
-        }),
-      });
+      const result = await planetApi(
+        planetPath(world.id) + (type ? "/works" : "/care"),
+        {
+          method: "POST",
+          body: JSON.stringify({
+            kind,
+            ...(type ? { type, requestId: crypto.randomUUID() } : {}),
+            normal: engine.current.getWorkPosition(),
+          }),
+        },
+      );
       const next = await planetApi(planetPath(world.id)),
         supplies = await planetApi("/me");
       if (!alive.current) return;
@@ -139,7 +142,10 @@ export default function PlanetView({ world, onExit, onNavigate }) {
     if (ready && community) {
       engine.current?.setEcology(community.health, community.trees);
       engine.current?.setPosts(community.items);
-      engine.current?.setWorkSites(community.workSites || []);
+      engine.current?.setWorkSites(
+        community.workSites || [],
+        community.objects || [],
+      );
     }
   }, [ready, community]);
   useEffect(() => {
@@ -317,60 +323,38 @@ export default function PlanetView({ world, onExit, onNavigate }) {
             </button>
           </div>
           {bag && (
-            <section className="pl-care-tray" aria-label="Mochila y labores">
-              <header>
-                <strong>Mochila</strong>
-                <button
-                  className="pl-small-icon"
-                  aria-label="Cerrar mochila"
-                  onClick={() => setBag(false)}
-                >
-                  <X size={18} />
-                </button>
-              </header>
-              {inventory && (
-                <p>
-                  {inventory.inventory.water} agua · {inventory.inventory.seeds}{" "}
-                  semillas
-                </p>
-              )}
-              <div>
-                {Object.entries(CARE_TASKS).map(([kind, spec]) => {
-                  const Icon = TASK_ICONS[kind];
-                  return (
-                    <button
-                      key={kind}
-                      disabled={
-                        !community?.capabilities.care ||
-                        !inventory?.planetId ||
-                        inventory.inventory.water < spec.water ||
-                        inventory.inventory.seeds < spec.seeds
-                      }
-                      title={`${spec.water} agua, ${spec.seeds} semillas`}
-                      onClick={() => performCare(kind)}
-                    >
-                      <Icon size={22} />
-                      <span>{spec.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {!community?.capabilities.care && (
-                <button
-                  className="pl-text-command"
-                  onClick={() => {
-                    setBag(false);
-                    setSocial(true);
-                  }}
-                >
-                  Ver permisos del planeta
-                </button>
-              )}
-            </section>
+            <BackpackPanel
+              inventory={inventory}
+              community={community}
+              onClose={() => setBag(false)}
+              onCare={performCare}
+              onWork={(type) =>
+                performCare(
+                  catalog.WORKS[type].group === "build"
+                    ? "build"
+                    : type === "restore"
+                      ? "restore"
+                      : "plant",
+                  type,
+                )
+              }
+              onPermissions={() => {
+                setBag(false);
+                setSocial(true);
+              }}
+              onFocus={(normal) => {
+                setBag(false);
+                engine.current?.focusObject(normal);
+              }}
+            />
           )}
           {task && (
             <section className="pl-task-progress" role="status">
-              <strong>{CARE_TASKS[task.kind].label}</strong>
+              <strong>
+                {task.type
+                  ? catalog.WORKS[task.type].label
+                  : CARE_TASKS[task.kind].label}
+              </strong>
               <progress
                 max="1"
                 value={task.progress}
@@ -446,6 +430,28 @@ export default function PlanetView({ world, onExit, onNavigate }) {
               <MapPin size={17} />
               {near.name}
             </button>
+          )}
+          {locatedPost && !task && !bag && (
+            <section
+              className="pl-post-locate"
+              aria-label="Mensaje en el paisaje"
+            >
+              <button
+                onClick={() => {
+                  setSocialPost(locatedPost.id);
+                  setSocial(true);
+                }}
+              >
+                Leer: {locatedPost.title}
+              </button>
+              <button
+                className="pl-small-icon"
+                aria-label="Cerrar mensaje localizado"
+                onClick={() => setLocatedPost(null)}
+              >
+                <X size={18} />
+              </button>
+            </section>
           )}
         </>
       )}
@@ -531,6 +537,11 @@ export default function PlanetView({ world, onExit, onNavigate }) {
           onClose={() => setSocial(false)}
           onChanged={setCommunity}
           onCare={performCare}
+          onFocusPost={(post) => {
+            setSocial(false);
+            setLocatedPost(post);
+            engine.current?.focusObject(post.normal);
+          }}
           getPosition={() => engine.current?.getPosition() || [0, 1, 0]}
           onLocate={() => {
             setSocial(false);

@@ -1,5 +1,10 @@
 import { worldFromId } from "./worlds";
-export function pointOnJourney(from, to, progress, out = {}) {
+import { orbitalPosition } from "./orbits";
+export function pointOnJourney(from, to, progress, out = {}, orbitTime = null) {
+  if (orbitTime != null) {
+    from = orbitalPosition(from, orbitTime, {});
+    to = orbitalPosition(to, orbitTime, {});
+  }
   const p = Math.max(0, Math.min(1, progress));
   if (p === 0 || p === 1) {
     const endpoint = p === 0 ? from : to;

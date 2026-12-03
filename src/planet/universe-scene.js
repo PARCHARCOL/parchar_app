@@ -19,6 +19,7 @@ import {
 } from "./celestial";
 import { createComets } from "./comets";
 import { pointOnJourney } from "./travel-path";
+import { orbitalPosition } from "./orbits";
 
 export function createUniverse(
   host,
@@ -197,7 +198,12 @@ export function createUniverse(
     multi = false,
     flight = null,
     travelers = [],
-    previousComets = 0;
+    previousComets = 0,
+    orbitTime = Date.now(),
+    lastOrbitFrame = 0;
+  const orbitBindings = [],
+    orbitPoint = {},
+    orbitMatrix = new THREE.Matrix4();
   const flightPoint = {},
     flightOffset = new THREE.Vector3(0, 235, 390);
   const lastCenter = new THREE.Vector3(Infinity, 0, Infinity);
@@ -207,8 +213,47 @@ export function createUniverse(
   if (!state && small) initialOffset.multiplyScalar(1.35);
   camera.position.copy(controls.target).add(initialOffset);
   controls.update();
-  const relative = (w) =>
-    new THREE.Vector3(w.x - sx * SECTOR_SIZE, w.y, w.z - sz * SECTOR_SIZE);
+  const relative = (w) => {
+    const p = orbitalPosition(w, orbitTime, orbitPoint);
+    return new THREE.Vector3(
+      p.x - sx * SECTOR_SIZE,
+      p.y,
+      p.z - sz * SECTOR_SIZE,
+    );
+  };
+  function bindOrbit(mesh, index, world) {
+    mesh.getMatrixAt(index, orbitMatrix);
+    orbitBindings.push({
+      mesh,
+      index,
+      world,
+      matrix: orbitMatrix.clone(),
+      origin: relative(world),
+    });
+  }
+  function animateOrbits() {
+    const meshes = new Set();
+    for (const binding of orbitBindings) {
+      const p = orbitalPosition(binding.world, orbitTime, orbitPoint),
+        e = binding.matrix.elements;
+      orbitMatrix.copy(binding.matrix);
+      orbitMatrix.elements[12] =
+        e[12] + p.x - sx * SECTOR_SIZE - binding.origin.x;
+      orbitMatrix.elements[13] = e[13] + p.y - binding.origin.y;
+      orbitMatrix.elements[14] =
+        e[14] + p.z - sz * SECTOR_SIZE - binding.origin.z;
+      binding.mesh.setMatrixAt(binding.index, orbitMatrix);
+      meshes.add(binding.mesh);
+    }
+    meshes.forEach((mesh) => {
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+    host.dataset.orbitTime = String(orbitTime);
+    const chosen = worlds.find((w) => w.id === selected);
+    if (chosen)
+      host.dataset.orbitPosition = JSON.stringify(relative(chosen).toArray());
+    dirty = true;
+  }
   function snapshot() {
     return {
       sx,
@@ -271,6 +316,7 @@ export function createUniverse(
     }
     lastCenter.copy(controls.target);
     lastDistance = distance;
+    orbitBindings.length = 0;
     systems.forEach((s, i) =>
       place(stellarCores, i, relative(s), s.star.radius, null, s.star.color),
     );
@@ -318,6 +364,7 @@ export function createUniverse(
       pool.geometry
         .getAttribute("stellarPosition")
         .setXYZ(index, star.x, star.y, star.z);
+      bindOrbit(pool, index, w);
       const tint = color
         .set(system.star.tint)
         .multiplyScalar(
@@ -334,6 +381,7 @@ export function createUniverse(
           new THREE.Euler(1.1, 0, 0.3),
         );
         place(rings, ri++, pos, w.radius, q);
+        bindOrbit(rings, ri - 1, w);
       }
     }
     close.forEach((w, i) => {
@@ -345,6 +393,7 @@ export function createUniverse(
       const n = layout.landmarks[1].normal,
         q = new THREE.Quaternion().setFromUnitVectors(axis, n);
       place(water, i, pos, w.radius, q, style.water);
+      bindOrbit(water, i, w);
       const hn = layout.landmarks[0].normal,
         hq = new THREE.Quaternion().setFromUnitVectors(axis, hn);
       place(
@@ -354,6 +403,7 @@ export function createUniverse(
         scale,
         hq,
       );
+      bindOrbit(houses, i, w);
       const rq = hq
         .clone()
         .multiply(new THREE.Quaternion().setFromAxisAngle(axis, Math.PI / 4));
@@ -365,6 +415,7 @@ export function createUniverse(
         rq,
         style.roof,
       );
+      bindOrbit(roofs, i, w);
       for (const t of layout.trees.slice(0, 6)) {
         root.position.copy(pos).addScaledVector(t.normal, w.radius);
         root.quaternion.setFromUnitVectors(axis, t.normal);
@@ -391,6 +442,8 @@ export function createUniverse(
             .set(style.leaves[ti % 4])
             .lerp(new THREE.Color("#a08b61"), dryness * 0.85),
         );
+        bindOrbit(trunks, ti, w);
+        bindOrbit(crowns, ti, w);
         ti++;
       }
     });
@@ -479,6 +532,14 @@ export function createUniverse(
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (paused || document.hidden) return;
+    if (
+      !reduced &&
+      now - lastOrbitFrame >= (software ? 100 : small ? 66 : 40)
+    ) {
+      orbitTime = Date.now();
+      lastOrbitFrame = now;
+      animateOrbits();
+    }
     const speed = camera.position.distanceTo(controls.target) * 0.65 * dt,
       dx =
         (keys.has("arrowright") || keys.has("d") ? 1 : 0) -
@@ -499,7 +560,7 @@ export function createUniverse(
         0,
         Math.min(1, (now - flight.started) / (flight.ends - flight.started)),
       );
-      pointOnJourney(flight.from, flight.to, progress, flightPoint);
+      pointOnJourney(flight.from, flight.to, progress, flightPoint, orbitTime);
       const target = new THREE.Vector3(
         flightPoint.x - sx * SECTOR_SIZE,
         flightPoint.y,
@@ -543,6 +604,7 @@ export function createUniverse(
       sz,
       camera,
       flight?.id,
+      orbitTime,
     );
     if (cometCount || previousComets) dirty = true;
     previousComets = cometCount;
@@ -781,7 +843,7 @@ export function createUniverse(
       cancel();
       sx = journey.from.systemX;
       sz = journey.from.systemZ;
-      pointOnJourney(journey.from, journey.to, 0, flightPoint);
+      pointOnJourney(journey.from, journey.to, 0, flightPoint, orbitTime);
       controls.target.set(
         flightPoint.x - sx * SECTOR_SIZE,
         flightPoint.y,

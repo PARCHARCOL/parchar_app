@@ -5294,7 +5294,7 @@ body > .ad-banner.ad-compact:not([hidden]) :is(.ad-sound-toggle, .ad-play-toggle
 }
 
 body > .ad-banner.ad-compact .ad-control-icon { width: 20px; height: 20px; margin: 0; border: 0; border-radius: 0; }
-.ad-banner.ad-compact .ad-media-main { object-fit: contain !important; animation: none; }
+.ad-banner.ad-compact .ad-media-main { object-fit: cover !important; object-position: center; animation: none; }
 .ad-banner.ad-compact .ad-template-layout { grid-template-columns: minmax(24px, 16%) minmax(0, 1fr) minmax(32px, 30%); gap: 6px; padding: 4px 8px; }
 .ad-banner.ad-compact .ad-template-copy { gap: 2px; }
 .ad-banner.ad-compact .ad-template-copy span { display: none; }

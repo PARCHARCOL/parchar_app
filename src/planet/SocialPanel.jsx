@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
 import { planetApi, planetPath, session, loginUrl } from "./community-api";
+import catalog from "../../lib/planet-works";
 const REACTIONS = [
   ["like", "Me gusta", ThumbsUp],
   ["love", "Me encanta", Heart],
@@ -31,7 +32,12 @@ const TASKS = [
   ["cultivate", "Cultivar", Leaf, 0, 1],
   ["clean", "Limpiar", Trash2, 0, 0],
 ];
-const TASK_NAMES = Object.fromEntries(TASKS.map((t) => [t[0], t[1]]));
+const TASK_NAMES = {
+  ...Object.fromEntries(TASKS.map((t) => [t[0], t[1]])),
+  ...Object.fromEntries(
+    Object.entries(catalog.WORKS).map(([k, s]) => ["work_" + k, s.label]),
+  ),
+};
 export default function SocialPanel({
   world,
   snapshot,
@@ -42,6 +48,7 @@ export default function SocialPanel({
   onNavigate,
   initialPostId,
   onCare,
+  onFocusPost,
 }) {
   const [data, setData] = useState(snapshot),
     [dashboard, setDashboard] = useState(null),
@@ -291,6 +298,12 @@ export default function SocialPanel({
         </header>
         <h3>{p.title}</h3>
         <p>{p.text}</p>
+        {p.status === "activo" && onFocusPost && (
+          <button className="pl-text-command" onClick={() => onFocusPost(p)}>
+            <MapPin size={17} />
+            Ver en el planeta
+          </button>
+        )}
         {p.status === "pendiente" ? (
           <span className="pl-post-state">
             {p.moderation === "automatic"
@@ -655,7 +668,7 @@ export default function SocialPanel({
                         ? "Acceso autorizado"
                         : data.capabilities.request === "pending"
                           ? "Solicitud pendiente de respuesta"
-                          : "El propietario decide quienes pueden publicar y cuidar."}
+                          : "El propietario decide quienes pueden publicar, cuidar y construir."}
                     </p>
                     {!["pending", "approved"].includes(
                       data.capabilities.request,
@@ -717,8 +730,10 @@ export default function SocialPanel({
                     ))}
                     <p className="pl-favor-rule">
                       Cada cadena se completa con ayudas confirmadas a tres
-                      usuarios distintos, sin contar a quien te ayudo. La
-                      recompensa es virtual y se entrega una sola vez.
+                      usuarios distintos. No necesitas haber recibido ayuda. Por
+                      cada grupo de tres recibes 3 de agua, 2 semillas y 1
+                      material. La recompensa es virtual y se entrega una sola
+                      vez por grupo.
                     </p>
                     {owner && (
                       <>
@@ -810,7 +825,8 @@ function Inventory({ inventory }) {
 }
 function AccessDecision({ request: r, busy, onDecision }) {
   const [publish, setPublish] = useState(!!Number(r.can_publish)),
-    [care, setCare] = useState(!!Number(r.can_care));
+    [care, setCare] = useState(!!Number(r.can_care)),
+    [build, setBuild] = useState(!!Number(r.can_build));
   return (
     <div className="pl-access-row">
       <strong>{r.alias}</strong>
@@ -833,11 +849,21 @@ function AccessDecision({ request: r, busy, onDecision }) {
         />
         Cuidar
       </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={build}
+          onChange={(e) => setBuild(e.target.checked)}
+        />
+        Construir regalos
+      </label>
       <div>
         <button
           className="pl-social-primary"
-          disabled={busy || (!publish && !care)}
-          onClick={() => onDecision({ action: "approve", publish, care })}
+          disabled={busy || (!publish && !care && !build)}
+          onClick={() =>
+            onDecision({ action: "approve", publish, care, build })
+          }
         >
           <Check size={17} />
           {r.status === "approved" ? "Guardar" : "Autorizar"}

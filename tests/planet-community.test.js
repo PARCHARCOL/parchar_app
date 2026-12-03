@@ -363,7 +363,7 @@ test("invalid planet coordinates and inherited care keys are rejected without mu
   assert.deepEqual((await call("/me")).data.inventory, {
     water: 8,
     seeds: 6,
-    materials: 0,
+    materials: 4,
   });
   assert.equal(
     (
@@ -539,7 +539,7 @@ test("owners can page permissions and posts while unauthorized visitors cannot s
   );
   assert.equal((await call("/0:0:0?before=bad", { actor: 0 })).status, 400);
 });
-test("three distinct confirmed onward helps reward once; self and duplicate helps do not farm rewards", async (t) => {
+test("three distinct confirmed helps reward without first receiving help; self and duplicates never farm rewards", async (t) => {
   const { call, claim, grant, advance } = await setup(t);
   for (let i = 1; i <= 5; i++) await claim(i - 1 + ":0:0", i);
   await grant("1:0:0", 1, 2);
@@ -555,7 +555,8 @@ test("three distinct confirmed onward helps reward once; self and duplicate help
     method: "POST",
     body: { action: "confirm" },
   });
-  assert.equal((await call("/me", { actor: 2 })).data.chains[0].progress, 0);
+  assert.equal((await call("/me", { actor: 2 })).data.chains.length, 0);
+  assert.equal((await call("/me", { actor: 1 })).data.chains[0].progress, 1);
   await grant("0:0:0", 2, 1);
   const returned = (
     await call("/0:0:0/care", {
@@ -571,10 +572,10 @@ test("three distinct confirmed onward helps reward once; self and duplicate help
   });
   assert.equal(
     (await call("/me", { actor: 2 })).data.chains[0].progress,
-    0,
-    "Helping the original source must not count toward the three onward recipients",
+    1,
+    "An outgoing help counts even when helping the original helper",
   );
-  for (let owner = 3; owner <= 5; owner++) {
+  for (let owner = 3; owner <= 4; owner++) {
     const world = owner - 1 + ":0:0";
     await grant(world, 2, owner);
     const f = (
@@ -612,7 +613,7 @@ test("three distinct confirmed onward helps reward once; self and duplicate help
       assert.equal(confirmed.status, 200);
       assert.equal(
         (await call("/me", { actor: 2 })).data.chains[0].progress,
-        1,
+        2,
         "A second favor for the same recipient must not increase the chain",
       );
     }
@@ -620,7 +621,7 @@ test("three distinct confirmed onward helps reward once; self and duplicate help
   const dash = (await call("/me", { actor: 2 })).data;
   assert.equal(dash.chains[0].progress, 3);
   assert.equal(dash.chains[0].status, "complete");
-  assert.deepEqual(dash.inventory, { water: 11, seeds: 8, materials: 1 });
+  assert.deepEqual(dash.inventory, { water: 11, seeds: 8, materials: 5 });
   const own = await call("/1:0:0/care", {
     actor: 2,
     method: "POST",
@@ -636,7 +637,7 @@ test("three distinct confirmed onward helps reward once; self and duplicate help
   assert.deepEqual((await call("/me", { actor: 2 })).data.inventory, {
     water: 10,
     seeds: 7,
-    materials: 1,
+    materials: 5,
   });
 });
 test("planet deterioration has a seven-day grace, is recoverable and preserves posts and trees", () => {
@@ -657,4 +658,194 @@ test("planet deterioration has a seven-day grace, is recoverable and preserves p
     vitality({ health: 50, last_care: new Date(now).toISOString() }, now),
     50,
   );
+});
+
+test("typed seeds and buildings persist, use own supplies, reject overlap and retry without duplication", async (t) => {
+  const { call, claim } = await setup(t),
+    { randomUUID } = require("node:crypto");
+  await claim("0:0:0", 1);
+  assert.equal((await call("/me")).data.inventory.materials, 4);
+  assert.equal(
+    (await call("/me")).data.inventory.materials,
+    4,
+    "starter supplies are granted only once",
+  );
+  const normals = [
+    [0, 1, 0],
+    [1, 0, 0],
+    [0, 0, 1],
+    [-1, 0, 0],
+    [0, -1, 0],
+    [0, 0, -1],
+  ];
+  for (const [i, type] of [
+    "tree",
+    "grass",
+    "flowers",
+    "fruit",
+    "bench",
+    "shelter",
+  ].entries()) {
+    const body = { type, normal: normals[i], requestId: randomUUID() };
+    const r = await call("/0:0:0/works", { method: "POST", body });
+    assert.equal(r.status, 200, JSON.stringify(r));
+    assert.equal(r.data.status, "done");
+    assert.equal(
+      (await call("/0:0:0/works", { method: "POST", body })).data.replayed,
+      true,
+    );
+  }
+  const publicState = (await call("/0:0:0", { actor: 0 })).data;
+  assert.deepEqual(
+    publicState.objects.map((o) => o.type).sort(),
+    ["tree", "grass", "flowers", "fruit", "bench", "shelter"].sort(),
+  );
+  assert.deepEqual(
+    publicState.objects.find((o) => o.type === "tree").normal,
+    normals[0],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(publicState.objects),
+    /actor_id|client_id/,
+  );
+  const before = (await call("/me")).data.inventory;
+  assert.deepEqual(before, { water: 4, seeds: 2, materials: 1 });
+  const overlap = await call("/0:0:0/works", {
+    method: "POST",
+    body: { type: "tree", normal: [0, 1, 0], requestId: randomUUID() },
+  });
+  assert.equal(overlap.status, 409);
+  for (const type of ["__proto__", "toString", "unknown"])
+    assert.equal(
+      (
+        await call("/0:0:0/works", {
+          method: "POST",
+          body: { type, normal: [0, 1, 0], requestId: randomUUID() },
+        })
+      ).status,
+      400,
+    );
+  assert.deepEqual((await call("/me")).data.inventory, before);
+});
+
+test("building gifts need a separate permission and owner confirmation; revoked jobs cannot debit materials", async (t) => {
+  const { call, claim, grant } = await setup(t),
+    { randomUUID } = require("node:crypto");
+  await claim("0:0:0", 1);
+  await claim("1:0:0", 2);
+  await call("/me", { actor: 2 });
+  const request = await grant("0:0:0", 2, 1);
+  const body = { type: "bench", normal: [0, 1, 0], requestId: randomUUID() };
+  assert.equal(
+    (await call("/0:0:0/works", { actor: 2, method: "POST", body })).status,
+    403,
+  );
+  const permission = { action: "approve", build: true };
+  assert.equal(
+    (
+      await call("/0:0:0/access/" + request, {
+        method: "POST",
+        body: permission,
+      })
+    ).status,
+    200,
+  );
+  const caps = (await call("/0:0:0", { actor: 2 })).data.capabilities;
+  assert.equal(caps.build, true);
+  assert.equal(caps.care, false);
+  const pending = await call("/0:0:0/works", {
+    actor: 2,
+    method: "POST",
+    body,
+  });
+  assert.equal(pending.data.status, "pending");
+  assert.equal((await call("/0:0:0")).data.objects.length, 0);
+  assert.equal((await call("/me", { actor: 2 })).data.inventory.materials, 4);
+  await call("/0:0:0/access/" + request, {
+    method: "POST",
+    body: { action: "revoke" },
+  });
+  assert.equal(
+    (
+      await call("/0:0:0/favors/" + pending.data.id, {
+        method: "POST",
+        body: { action: "confirm" },
+      })
+    ).status,
+    403,
+  );
+  await call("/0:0:0/access/" + request, { method: "POST", body: permission });
+  assert.equal(
+    (
+      await call("/0:0:0/favors/" + pending.data.id, {
+        method: "POST",
+        body: { action: "confirm" },
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await call("/0:0:0")).data.objects.length, 1);
+  assert.equal((await call("/me", { actor: 2 })).data.inventory.materials, 3);
+  assert.equal((await call("/me")).data.inventory.materials, 4);
+});
+
+test("soil recovery restores actual vitality, preserves objects, respects cooldown and cannot overspend", async (t) => {
+  const { call, claim, advance, db } = await setup(t),
+    { randomUUID } = require("node:crypto");
+  await claim("0:0:0", 1);
+  advance(20 * 86400000);
+  const before = (await call("/0:0:0")).data.health;
+  const body = { type: "restore", normal: [0, 1, 0], requestId: randomUUID() };
+  assert.equal(
+    (await call("/0:0:0/works", { method: "POST", body })).status,
+    200,
+  );
+  assert.equal((await call("/0:0:0")).data.health, before + 25);
+  assert.equal(
+    (
+      await call("/0:0:0/works", {
+        method: "POST",
+        body: { ...body, requestId: randomUUID() },
+      })
+    ).status,
+    409,
+  );
+  assert.equal((await call("/me")).data.inventory.water, 6);
+  db.exec("UPDATE planet_inventory SET water=0");
+  advance(21 * 3600000);
+  assert.equal(
+    (
+      await call("/0:0:0/works", {
+        method: "POST",
+        body: { ...body, requestId: randomUUID() },
+      })
+    ).status,
+    409,
+  );
+  assert.equal((await call("/me")).data.inventory.water, 0);
+});
+
+test("old work sites beyond twenty four remain visible and capacity never silently removes existing objects", async (t) => {
+  const { call, claim, db } = await setup(t);
+  await claim("0:0:0", 1);
+  const date = "2026-12-01T12:00:00.000Z";
+  for (let i = 0; i < 96; i++) {
+    db.prepare(
+      "INSERT INTO planet_favors(id,planet_id,actor_id,kind,day_key,status,created_at,completed_at) VALUES(?,'0:0:0',1,'plant',?,'done',?,?)",
+    ).run("old" + i, "day" + i, date, date);
+    db.prepare(
+      "INSERT INTO planet_work_sites(favor_id,planet_id,kind,normal) VALUES(?,'0:0:0','plant','[0,1,0]')",
+    ).run("old" + i);
+  }
+  assert.equal((await call("/0:0:0", { actor: 0 })).data.workSites.length, 96);
+  const r = await call("/0:0:0/works", {
+    method: "POST",
+    body: {
+      type: "tree",
+      normal: [1, 0, 0],
+      requestId: require("node:crypto").randomUUID(),
+    },
+  });
+  assert.equal(r.status, 409);
+  assert.equal((await call("/0:0:0")).data.workSites.length, 96);
 });

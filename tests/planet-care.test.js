@@ -83,3 +83,70 @@ test("astronomy references do not rename fictional planets or repeat real stars 
       stellarExposure(STAR_TYPES.solar, 320),
   );
 });
+
+test("persistent plants and buildings use four shared pools and survive a fresh renderer", () => {
+  const { createWorldObjects } = load("world-objects.js");
+  const items = [
+    "tree",
+    "grass",
+    "flowers",
+    "fruit",
+    "bench",
+    "lantern",
+    "shelter",
+  ].map((type, i) => ({
+    type,
+    normal: [Math.sin(i), 1, Math.cos(i)],
+    createdAt: "2026-12-01T00:00:00Z",
+  }));
+  for (let reload = 0; reload < 2; reload++) {
+    const scene = new THREE.Scene(),
+      garden = createWorldObjects(scene);
+    garden.set(items);
+    assert.equal(scene.children[0].userData.count, 7);
+    assert.equal(scene.children[0].children.length, 4);
+    const pools = scene.children[0].children;
+    assert.ok(pools.every((p) => p.isInstancedMesh));
+    assert.ok(pools.reduce((n, p) => n + p.count, 0) > 65);
+    const matrix = new THREE.Matrix4();
+    pools[0].getMatrixAt(0, matrix);
+    assert.ok(
+      new THREE.Vector3().setFromMatrixPosition(matrix).length() > 18,
+      "objects stay above the planet surface",
+    );
+    garden.set(items);
+    assert.equal(
+      scene.children[0].children.length,
+      4,
+      "refresh does not leak meshes",
+    );
+  }
+});
+
+test("orbits move all twelve stable worlds around their star at different speeds", () => {
+  const { orbitalPosition } = load("orbits.js"),
+    { sectorWindow } = load("worlds.js"),
+    { pointOnJourney } = load("travel-path.js");
+  const worlds = sectorWindow(0, 0).filter((w) => w.systemId === "0:0"),
+    time = Date.UTC(2026, 11, 1);
+  assert.equal(worlds.length, 12);
+  for (const w of worlds) {
+    const before = JSON.stringify(w),
+      a = orbitalPosition(w, time),
+      b = orbitalPosition(w, time + 10000);
+    assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 12);
+    assert.ok(Math.abs(Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)) < 1e-8);
+    assert.equal(
+      JSON.stringify(w),
+      before,
+      "ownership and saved world IDs remain stable",
+    );
+  }
+  const p = pointOnJourney(worlds[0], worlds[1], 1, {}, time + 10000),
+    target = orbitalPosition(worlds[1], time + 10000);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(p)),
+    JSON.parse(JSON.stringify(target)),
+    "comets arrive at the moving destination",
+  );
+});

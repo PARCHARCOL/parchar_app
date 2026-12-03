@@ -5,7 +5,7 @@ const test = require("node:test"),
   path = require("node:path"),
   fs = require("node:fs"),
   zlib = require("node:zlib");
-function load(file) {
+function load(file, globals = {}) {
   const js = buildSync({
       entryPoints: [path.join(__dirname, "../src/planet", file)],
       bundle: true,
@@ -13,7 +13,13 @@ function load(file) {
       format: "cjs",
       write: false,
     }).outputFiles[0].text,
-    context = { module: { exports: {} }, performance, console, require };
+    context = {
+      module: { exports: {} },
+      performance,
+      console,
+      require,
+      ...globals,
+    };
   vm.runInNewContext(js, context);
   return context.module.exports;
 }
@@ -34,7 +40,13 @@ const {
 } = load("worlds.js");
 test("planet messages use bounded landscape markers and cannot be selected through the far hemisphere", async () => {
   const THREE = await import("three");
-  const { createPostMarkers } = load("post-markers.js");
+  const context2d = new Proxy(
+    { measureText: (text) => ({ width: text.length * 12 }) },
+    { get: (target, key) => target[key] || (() => {}) },
+  );
+  const { createPostMarkers } = load("post-markers.js", {
+    document: { createElement: () => ({ getContext: () => context2d }) },
+  });
   const scene = new THREE.Scene(),
     markers = createPostMarkers(scene);
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
@@ -66,13 +78,18 @@ test("planet messages use bounded landscape markers and cannot be selected throu
       normal: [0, 1, 0],
     })),
   );
-  assert.ok(scene.children.every((o) => o.count === 30));
+  assert.ok(
+    scene.children
+      .filter((o) => o.isInstancedMesh)
+      .every((o) => o.count === 30),
+  );
+  assert.equal(scene.children.filter((o) => !o.isInstancedMesh).length, 30);
   markers.set([]);
   assert.equal(markers.pick(500, 500, canvas, camera), null);
   for (const o of scene.children) {
     o.geometry.dispose();
     o.material.dispose();
-    o.dispose();
+    o.dispose?.();
   }
 });
 test("radial gravity keeps a walking body on the surface through a complete revolution", () => {
@@ -91,6 +108,15 @@ test("radial gravity keeps a walking body on the surface through a complete revo
   }
   assert.ok(arc > Math.PI * 2, `arc=${arc}`);
   assert.ok(minimum > 18.4 && maximum < 18.55, `${minimum}..${maximum}`);
+});
+
+test("locating a planting or message places the avatar nearby facing it, on the surface", () => {
+  const walker = createWalker();
+  assert.equal(walker.locate([0, 0, -1]), true);
+  const state = walker.step(1 / 60, { x: 0, y: 0 }, false);
+  assert.ok(state.position.length() > 18.4 && state.position.length() < 18.6);
+  assert.ok(Math.abs(state.normal.z + Math.cos(0.25)) < 0.001);
+  assert.ok(state.forward.z < 0);
 });
 test("steering does not increase walking speed and released controls stop movement", () => {
   const a = createWalker(),
@@ -246,7 +272,7 @@ test("the planet is a separate lazy module; ownership is not stored as a browser
     );
   const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
   assert.doesNotMatch(precache, /planet\.bundle/);
-  assert.match(html, /planet\.bundle\.js\?v=7/);
+  assert.match(html, /planet\.bundle\.js\?v=8/);
   assert.doesNotMatch(app, /fetch\(|localStorage|adquirir|comprar/);
   const raw = fs.readFileSync(
     path.join(__dirname, "../public/planet.bundle.js"),

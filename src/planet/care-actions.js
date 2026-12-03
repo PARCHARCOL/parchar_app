@@ -5,6 +5,8 @@ export const CARE_TASKS = {
   plant: { label: "Sembrar", water: 1, seeds: 1 },
   cultivate: { label: "Cultivar", water: 0, seeds: 1 },
   clean: { label: "Limpiar", water: 0, seeds: 0 },
+  build: { label: "Construir", water: 0, seeds: 0 },
+  restore: { label: "Recuperar suelo", water: 2, seeds: 0 },
 };
 
 export function createCareActions(avatar, scene) {
@@ -65,6 +67,23 @@ export function createCareActions(avatar, scene) {
         0.08,
         0.04,
       );
+    } else if (kind === "build") {
+      mesh(
+        tool,
+        new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6),
+        mats.wood,
+        0,
+        -0.15,
+        0,
+      );
+      mesh(
+        tool,
+        new THREE.BoxGeometry(0.28, 0.12, 0.12),
+        mats.metal,
+        0,
+        -0.38,
+        0,
+      );
     } else {
       mesh(
         tool,
@@ -97,6 +116,19 @@ export function createCareActions(avatar, scene) {
     -1.0,
   );
   soil.rotation.x = -Math.PI / 2;
+  const structure = new THREE.Group();
+  structure.position.set(0, 0.02, -1.6);
+  root.add(structure);
+  for (const x of [-0.45, 0.45])
+    mesh(structure, new THREE.BoxGeometry(0.1, 0.6, 0.5), mats.wood, x, 0.3, 0);
+  mesh(
+    structure,
+    new THREE.BoxGeometry(1.2, 0.12, 0.55),
+    mats.wood,
+    0,
+    0.65,
+    0,
+  );
   const sprout = new THREE.Group();
   sprout.position.set(0.1, 0.03, -1);
   root.add(sprout);
@@ -232,13 +264,16 @@ export function createCareActions(avatar, scene) {
         tool.visible = working && id === kind;
       });
       soil.visible = working && kind !== "clean";
+      structure.visible = working && kind === "build";
+      structure.scale.setScalar(Math.max(0.01, (p - 0.2) / 0.8));
       soil.scale.setScalar(kind === "water" ? 0.6 + 0.4 * p : 1);
-      sprout.visible = working && kind !== "clean";
+      sprout.visible = working && !["clean", "build"].includes(kind);
       sprout.scale.setScalar(
         kind === "water" ? 1 : Math.max(0.01, (p - 0.45) / 0.55),
       );
       particles.visible =
-        working && ["water", "plant", "cultivate"].includes(kind);
+        working &&
+        ["water", "plant", "cultivate", "restore", "build"].includes(kind);
       particles.material = kind === "water" ? mats.blue : mats.gold;
       particles.count = reduced ? 8 : 24;
       for (let i = 0; i < particles.count; i++) {

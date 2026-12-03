@@ -51,15 +51,17 @@ export function createComets(scene, halo) {
   const palette = ["#89e9ff", "#ffd795", "#b9aaff", "#9cf1c4"],
     tint = new THREE.Color();
   const local = (journey, p, sx, sz, out) => {
-    pointOnJourney(journey.from, journey.to, p, scratch);
+    pointOnJourney(journey.from, journey.to, p, scratch, orbitTime);
     return out.set(
       scratch.x - sx * SECTOR_SIZE,
       scratch.y,
       scratch.z - sz * SECTOR_SIZE,
     );
   };
+  let orbitTime = null;
   return {
-    update(items, now, sx, sz, camera, ownId) {
+    update(items, now, sx, sz, camera, ownId, sharedTime = null) {
+      orbitTime = sharedTime;
       let count = 0,
         tails = 0;
       for (const journey of items) {
