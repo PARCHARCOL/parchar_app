@@ -1,4 +1,29 @@
 // Reference names and stellar classes; Parchar coordinates and planets are fictional.
+import catalog from "../../lib/planet-name-catalog.json";
+import identity from "../../lib/planet-identity";
+const EXTRA_CENTERS = [
+  [20, 20],
+  [-20, 20],
+  [-20, -20],
+  [20, -20],
+  [40, 0],
+  [0, 40],
+  [-40, 0],
+  [0, -40],
+  [40, 20],
+  [20, 40],
+  [-20, 40],
+  [-40, 20],
+  [-40, -20],
+  [-20, -40],
+  [20, -40],
+  [40, -20],
+  [40, 40],
+  [-40, 40],
+  [-40, -40],
+  [40, -40],
+];
+const REGION_NAMES = [...catalog.constellationNames, ...catalog.regionNames];
 export const GALAXIES = [
   { id: "milky-way", name: "V\u00eda L\u00e1ctea", sx: 0, sz: 0 },
   { id: "andromeda", name: "Andr\u00f3meda", sx: 20, sz: 0 },
@@ -10,6 +35,12 @@ export const GALAXIES = [
     sx: 0,
     sz: -20,
   },
+  ...catalog.galaxyNames.slice(5).map((name, index) => ({
+    id: `catalog-${index + 5}`,
+    name,
+    sx: EXTRA_CENTERS[index][0],
+    sz: EXTRA_CENTERS[index][1],
+  })),
 ];
 export const REFERENCE_STARS = {
   "0:0": { name: "Sol", type: "solar" },
@@ -22,7 +53,10 @@ export function galaxyForSector(sx, sz) {
   return (
     GALAXIES.find(
       (g) => Math.abs(g.sx - sx) <= 6 && Math.abs(g.sz - sz) <= 6,
-    ) || { id: "procedural", name: "Regi\u00f3n procedimental" }
+    ) || {
+      id: "procedural",
+      name: `Sector ${REGION_NAMES[identity.worldHash(sx, sz, 15) % REGION_NAMES.length]}`,
+    }
   );
 }
 export function stellarExposure(star, distance) {

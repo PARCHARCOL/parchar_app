@@ -245,6 +245,32 @@ export default function UniverseView({
           >
             Fuente y creditos
           </a>
+          <p>
+            Los nombres son referencias astronomicas y de ficcion. Los mini
+            planetas, sus posiciones y sus sistemas son una recreacion de
+            Parchar, no una representacion cientifica ni mundos oficiales de
+            Marvel. Parchar no esta afiliado con Marvel ni con la IAU. La lista
+            aportada tambien incluye referencias no oficiales, como Regulus b;
+            no se presentan como denominaciones aprobadas por la IAU.
+          </p>
+          <p>
+            <a
+              href="https://nameexoworlds.iau.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Referencias astronomicas: IAU NameExoWorlds
+            </a>
+          </p>
+          <p>
+            <a
+              href="https://www.marvel.com/articles/comics/a-complete-guide-to-marvel-s-galactic-empires"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Referencias de ficcion: Marvel
+            </a>
+          </p>
         </Modal>
       )}
       {ready && !error && !journey && (
@@ -270,7 +296,7 @@ export default function UniverseView({
                 }}
               >
                 <Icon size={21} />
-                  <span>{mode === "move" ? "Mover" : "Girar"}</span>
+                <span>{mode === "move" ? "Mover" : "Girar"}</span>
               </button>
             ))}
           </div>

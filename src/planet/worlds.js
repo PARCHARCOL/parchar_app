@@ -1,6 +1,6 @@
 import { REFERENCE_STARS, galaxyForSector } from "./astronomy";
 import identity from "../../lib/planet-identity";
-const { NAMES, worldHash: hash, planetName } = identity;
+const { worldHash: hash, planetName, planetReference, systemName } = identity;
 export const SECTOR_SIZE = 2000;
 export const MAX_SECTOR_RADIUS = 1;
 export const WORLDS_PER_SECTOR = 12;
@@ -120,9 +120,7 @@ export function systemAt(x, z) {
     galaxy: galaxyForSector(x, z),
     reference: !!reference,
     rotation: home ? Math.PI * 1.25 : (seed % 6283) / 1000,
-    name: reference
-      ? reference.name
-      : `Sistema ${NAMES[(seed >>> 3) % NAMES.length]} ${1 + ((seed >>> 8) % 997)}`,
+    name: reference ? reference.name : systemName(x, z),
   };
 }
 export function systemForWorld(world) {
@@ -166,6 +164,7 @@ export function worldAt(sx, sz, slot) {
     member,
     orbit: member,
     name: planetName(`${sx}:${sz}:${slot}`),
+    nameOrigin: planetReference(`${sx}:${sz}:${slot}`).origin,
     radius: home ? 18 : 16 + (seed % 7),
     x: system.x + Math.cos(angle) * r,
     z: system.z + Math.sin(angle) * r,

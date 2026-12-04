@@ -2,7 +2,12 @@ const test = require("node:test"),
   assert = require("node:assert/strict"),
   { DatabaseSync } = require("node:sqlite");
 const { createPlanetDirectory } = require("../lib/planet-directory"),
-  { planetName, canonicalPlanetId } = require("../lib/planet-identity");
+  {
+    planetName,
+    canonicalPlanetId,
+    legacyPlanetName,
+    NAME_CATALOG_VERSION,
+  } = require("../lib/planet-identity");
 
 async function setup(t, owners = []) {
   const db = new DatabaseSync(":memory:"),
@@ -33,9 +38,11 @@ async function setup(t, owners = []) {
   return { db, pool, queries, directory, advance: (ms) => (time += ms) };
 }
 
-test("existing names and canonical addresses remain stable", () => {
-  assert.equal(planetName("0:0:0"), "Jard\u00edn origen");
-  assert.equal(planetName("0:0:1"), "\u00c1mbar 389");
+test("new display names keep canonical addresses and legacy names as aliases", () => {
+  assert.equal(planetName("0:0:0"), "Dimidium");
+  assert.equal(planetName("0:0:1"), "Galileo");
+  assert.equal(legacyPlanetName("0:0:0"), "Jard\u00edn origen");
+  assert.equal(legacyPlanetName("0:0:1"), "\u00c1mbar 389");
   assert.equal(canonicalPlanetId("002:00:3"), "2:0:3");
   for (const id of [
     "../0",
@@ -80,7 +87,62 @@ test("backfill is idempotent, skips malformed legacy rows and finds distant owne
     assert.equal(result.more, false);
   }
   assert.equal((await directory.search("ambar")).items[0].planetId, "0:0:1");
+  assert.equal((await directory.search("galileo")).items[0].planetId, "0:0:1");
   assert.deepEqual((await directory.search("sin coincidencias")).items, []);
+});
+
+test("catalog upgrades reindex existing owners once without changing ownership or old lookups", async (t) => {
+  const { db, directory } = await setup(t, [
+    ["0:0:0", "Paola"],
+    ["1:0:0", "Ana"],
+  ]);
+  db.exec(
+    "DELETE FROM planet_search_terms; DELETE FROM planet_search_versions;",
+  );
+  db.prepare("INSERT INTO planet_search_terms(term,planet_id) VALUES(?,?)").run(
+    "jardin origen",
+    "0:0:0",
+  );
+  const before = db
+    .prepare("SELECT * FROM planet_owners ORDER BY planet_id")
+    .all();
+  await directory.init();
+  assert.deepEqual(
+    db.prepare("SELECT * FROM planet_owners ORDER BY planet_id").all(),
+    before,
+  );
+  assert.equal(
+    (await directory.search("jardin origen")).items[0].name,
+    "Dimidium",
+  );
+  assert.equal((await directory.search("dimidium")).items[0].planetId, "0:0:0");
+  assert.equal((await directory.search("asgard")).items[0].planetId, "1:0:0");
+  assert.equal(
+    db
+      .prepare(
+        "SELECT catalog_version FROM planet_search_versions WHERE planet_id='0:0:0'",
+      )
+      .get().catalog_version,
+    NAME_CATALOG_VERSION,
+  );
+  const count = db
+    .prepare("SELECT COUNT(*) AS n FROM planet_search_terms")
+    .get().n;
+  await directory.init();
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM planet_search_terms").get().n,
+    count,
+  );
+});
+
+test("ligatures in astronomical names are searchable from an ordinary keyboard", async (t) => {
+  const { planetReference } = require("../lib/planet-identity");
+  const id = Array.from({ length: 4000 }, (_, i) => `${i + 3}:1:0`).find(
+    (id) => planetReference(id).referenceName === "\u00c6gir",
+  );
+  assert.ok(id);
+  const { directory } = await setup(t, [[id, "Visitante"]]);
+  assert.equal((await directory.search("aegir")).items[0].planetId, id);
 });
 
 test("exact codes resolve occupied and free planets without exposing private account ids", async (t) => {

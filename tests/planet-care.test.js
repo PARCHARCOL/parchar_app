@@ -65,7 +65,7 @@ test("planted work sites stay bounded and use instancing", () => {
   assert.equal(permanent.children[0].count, 24);
   assert.equal(permanent.children[1].count, 48);
 });
-test("astronomy references do not rename fictional planets or repeat real stars across sectors", () => {
+test("astronomy keeps physical addresses, stellar classes and explicit real-star references", () => {
   assert.equal(systemAt(0, 0).name, "Sol");
   assert.equal(systemAt(-1, 0).starType, "redDwarf");
   assert.equal(systemAt(1, 0).starType, "whiteDwarf");
