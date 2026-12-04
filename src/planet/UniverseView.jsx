@@ -10,6 +10,7 @@ import {
   UserRound,
   SkipForward,
   Info,
+  Search,
 } from "lucide-react";
 import { BIOMES, systemForWorld, worldFromId } from "./worlds";
 import { GALAXIES } from "./astronomy";
@@ -17,6 +18,7 @@ import SocialPanel from "./SocialPanel";
 import { planetApi, session } from "./community-api";
 import { useTravelFeed } from "./travel-api";
 import Modal from "../spatial-wall/Modal";
+import PlanetSearch from "./PlanetSearch";
 
 export default function UniverseView({
   memory,
@@ -37,6 +39,7 @@ export default function UniverseView({
     [manage, setManage] = useState(false),
     [revision, setRevision] = useState(0),
     [skyInfo, setSkyInfo] = useState(false),
+    [searching, setSearching] = useState(false),
     progress = useRef(null),
     journeyRef = useRef(journey);
   journeyRef.current = journey;
@@ -75,8 +78,8 @@ export default function UniverseView({
     });
   }, [ready, journey?.id]);
   useEffect(
-    () => engine.current?.setPaused(manage || skyInfo),
-    [manage, skyInfo],
+    () => engine.current?.setPaused(manage || skyInfo || searching),
+    [manage, skyInfo, searching],
   );
   useEffect(() => {
     if (ready && availability)
@@ -189,6 +192,17 @@ export default function UniverseView({
             )}
           </div>
         </div>
+        {!journey && !error && (
+          <button
+            className="pl-icon"
+            title="Buscar planeta"
+            aria-label="Buscar planeta"
+            disabled={!ready}
+            onClick={() => setSearching(true)}
+          >
+            <Search size={22} />
+          </button>
+        )}
         {mine?.planetId && !journey && (
           <button
             className="pl-icon"
@@ -200,6 +214,18 @@ export default function UniverseView({
           </button>
         )}
       </header>
+      {searching && (
+        <PlanetSearch
+          onClose={() => setSearching(false)}
+          onChoose={(id) => {
+            const next = worldFromId(id);
+            if (next) {
+              setSearching(false);
+              onVisit(next);
+            }
+          }}
+        />
+      )}
       {skyInfo && (
         <Modal title="Cielo del universo" onClose={() => setSkyInfo(false)}>
           <p>

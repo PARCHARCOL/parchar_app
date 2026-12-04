@@ -82,6 +82,21 @@
 .pl-avatar-conversation .pl-consent input { width: 18px; min-width: 18px; height: 18px; flex: none; margin: 1px 0 0; }
 .pl-avatar-conversation textarea { resize: none; }
 .pl-scene canvas { animation: pl-scene-arrive 900ms ease-out both; }
+.pl-planet-search label { display: block; margin-bottom: 6px; }
+.pl-planet-search > div { display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 1px solid #c6afd0; border-radius: 6px; background: #241831; }
+.pl-planet-search input { width: 100%; min-width: 0; min-height: 48px; padding: 8px 0; border: 0; background: transparent; color: #fff; font: inherit; }
+.pl-planet-search input::placeholder { color: #c6b7d4; }
+.pl-planet-search svg { flex: none; }
+.pl-search-status { min-height: 24px; margin: 12px 0; font-size: 14px; }
+.pl-search-results { padding: 0; margin: 0; list-style: none; }
+.pl-search-results li + li { border-top: 1px solid #c6afd044; }
+.pl-search-results button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 64px; padding: 12px 4px; border: 0; border-radius: 4px; background: transparent; color: #fff; text-align: left; }
+.pl-search-results button:hover, .pl-search-results button:focus-visible { background: #ffffff12; }
+.pl-search-results button > span { min-width: 0; overflow-wrap: anywhere; }
+.pl-search-results strong, .pl-search-results small, .pl-search-results code { display: block; }
+.pl-search-results small, .pl-search-results code { font-size: 14px; }
+.pl-search-results code { color: #ffda78; }
+.pl-search-results svg { flex: none; }
 @keyframes pl-scene-arrive { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pl-scene canvas { animation: none; } }
 .pl-care-tray { position: absolute; top: 132px; left: 12px; width: min(390px, calc(100% - 24px)); max-height: calc(100% - 145px); overflow: auto; overscroll-behavior: contain; padding: 12px; border: 1px solid #d7bfdf88; border-radius: 6px; background: var(--pl-panel); z-index: 5; }

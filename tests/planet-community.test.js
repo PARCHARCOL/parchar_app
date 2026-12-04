@@ -132,6 +132,42 @@ async function setup(t) {
     advance: (ms) => (time += ms),
   };
 }
+test("public search indexes claims atomically and never exposes account ids", async (t) => {
+  const { call, claim, db } = await setup(t);
+  assert.equal(
+    (await call("/search?q=parcero", { actor: 0 })).data.items.length,
+    0,
+  );
+  await claim("70000:-400:3", 1);
+  const found = await call("/search?q=parcero", { actor: 0 });
+  assert.equal(found.status, 200);
+  assert.equal(found.data.items[0].planetId, "70000:-400:3");
+  assert.equal(found.data.items[0].ownerAlias, "Parcero 1");
+  assert.equal(JSON.stringify(found.data).includes("client_id"), false);
+  assert.equal((await call("/search?q=p", { actor: 0 })).status, 400);
+  assert.equal(
+    (await call("/search", { actor: 0, method: "POST" })).status,
+    401,
+  );
+  db.exec(
+    "CREATE TRIGGER search_failure BEFORE INSERT ON planet_search_terms BEGIN SELECT RAISE(ABORT,'simulated_index_failure'); END",
+  );
+  const failed = await call("/0:0:0/claim", {
+    actor: 2,
+    method: "POST",
+    body: { alias: "Luna" },
+  });
+  assert.equal(failed.status, 500);
+  assert.equal(
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM planet_owners WHERE planet_id='0:0:0'",
+      )
+      .get().n,
+    0,
+  );
+});
+
 test("work sites persist only after confirmation and invalid positions never spend supplies", async (t) => {
   const { call, claim, grant } = await setup(t);
   await claim("0:0:0", 1);

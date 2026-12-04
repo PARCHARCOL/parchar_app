@@ -1,4 +1,6 @@
 import { REFERENCE_STARS, galaxyForSector } from "./astronomy";
+import identity from "../../lib/planet-identity";
+const { NAMES, worldHash: hash, planetName } = identity;
 export const SECTOR_SIZE = 2000;
 export const MAX_SECTOR_RADIUS = 1;
 export const WORLDS_PER_SECTOR = 12;
@@ -94,29 +96,6 @@ export const BIOMES = {
   },
 };
 const TYPES = Object.keys(BIOMES);
-const NAMES = [
-  "Brisa",
-  "Aurora",
-  "Alba",
-  "Prisma",
-  "N\u00e1car",
-  "Armon\u00eda",
-  "Lumbre",
-  "Celeste",
-  "\u00c1mbar",
-  "Violeta",
-  "Serena",
-  "Estela",
-];
-function hash(x, z, slot) {
-  let n =
-    (Math.imul(x, 73856093) ^
-      Math.imul(z, 19349663) ^
-      Math.imul(slot + 1, 83492791)) >>>
-    0;
-  n = Math.imul(n ^ (n >>> 16), 2246822507);
-  return (Math.imul(n ^ (n >>> 13), 3266489909) ^ (n >>> 16)) >>> 0;
-}
 export function systemAt(x, z) {
   if (
     ![x, z].every((n) => Number.isSafeInteger(n) && Math.abs(n) <= 1000000000)
@@ -186,9 +165,7 @@ export function worldAt(sx, sz, slot) {
     systemZ: sz,
     member,
     orbit: member,
-    name: home
-      ? "Jard\u00edn origen"
-      : `${NAMES[(seed >>> 3) % NAMES.length]} ${1 + ((seed >>> 8) % 997)}`,
+    name: planetName(`${sx}:${sz}:${slot}`),
     radius: home ? 18 : 16 + (seed % 7),
     x: system.x + Math.cos(angle) * r,
     z: system.z + Math.sin(angle) * r,

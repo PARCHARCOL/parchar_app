@@ -38,6 +38,16 @@ const {
   systemForWorld,
   STAR_TYPES,
 } = load("worlds.js");
+test("directory labels and client world names share the same address and seed rules", () => {
+  const { planetName, canonicalPlanetId } = require("../lib/planet-identity");
+  for (let x = -20; x <= 20; x++)
+    for (const z of [-1000000, -1, 0, 1, 1000000])
+      for (let slot = 0; slot < 4; slot++) {
+        const id = `${x}:${z}:${slot}`;
+        assert.equal(worldFromId(id).name, planetName(id));
+        assert.equal(worldFromId(id).id, canonicalPlanetId(id));
+      }
+});
 test("planet messages use bounded landscape markers and cannot be selected through the far hemisphere", async () => {
   const THREE = await import("three");
   const context2d = new Proxy(
@@ -272,7 +282,7 @@ test("the planet is a separate lazy module; ownership is not stored as a browser
     );
   const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
   assert.doesNotMatch(precache, /planet\.bundle/);
-  assert.match(html, /planet\.bundle\.js\?v=10/);
+  assert.match(html, /planet\.bundle\.js\?v=11/);
   assert.doesNotMatch(app, /fetch\(|localStorage|adquirir|comprar/);
   const raw = fs.readFileSync(
     path.join(__dirname, "../public/planet.bundle.js"),
