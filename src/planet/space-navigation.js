@@ -1,5 +1,26 @@
 import * as THREE from "three";
 import { TrackballControls } from "three/addons/controls/TrackballControls.js";
+import { MapControls } from "three/addons/controls/MapControls.js";
+
+export const SPACE_NEAR_REACH = 70,
+  SPACE_FAR_REACH = 6500;
+
+export function advanceZoomAnchor(
+  camera,
+  target,
+  near = SPACE_NEAR_REACH,
+  far = SPACE_FAR_REACH,
+  offset = new THREE.Vector3(),
+) {
+  offset.subVectors(camera.position, target);
+  const distance = offset.length();
+  const reach = THREE.MathUtils.clamp(distance, near, far);
+  if (Math.abs(reach - distance) < 1e-7) return false;
+  if (distance < 1e-7) camera.getWorldDirection(offset).negate();
+  target.copy(camera.position).addScaledVector(offset.normalize(), -reach);
+  camera.lookAt(target);
+  return true;
+}
 
 export const SPACE_KEYS = new Set([
   "arrowleft",
@@ -17,18 +38,98 @@ export const SPACE_KEYS = new Set([
 ]);
 
 export function createSpaceControls(camera, canvas) {
-  const controls = new TrackballControls(camera, canvas);
-  controls.keys = [];
-  controls.rotateSpeed = 1.35;
-  controls.panSpeed = 0.65;
-  controls.zoomSpeed = 0.9;
-  controls.rollSpeed = 0.8;
-  controls.multiTouchRoll = true;
-  // Direct manipulation stops on release instead of leaving a drifting horizon.
-  controls.staticMoving = true;
-  controls.minDistance = 70;
-  controls.maxDistance = 6500;
-  return controls;
+  const events = new THREE.EventDispatcher(),
+    target = new THREE.Vector3(),
+    anchorOffset = new THREE.Vector3(),
+    zoomOffset = new THREE.Vector3();
+  let inner,
+    mode = "",
+    enabled = true;
+  const changed = () => events.dispatchEvent({ type: "change" });
+  function setMode(next, force = false) {
+    if (!["move", "rotate"].includes(next) || (next === mode && !force)) return;
+    if (canvas) inner?.dispose();
+    mode = next;
+    // Both proven controls share one target and retain the current 3D orientation.
+    inner =
+      mode === "rotate"
+        ? new TrackballControls(camera, canvas)
+        : new MapControls(camera, canvas);
+    inner.target = target;
+    inner.enabled = enabled;
+    inner.minDistance = 0.1;
+    inner.maxDistance = SPACE_FAR_REACH * 4;
+    inner.zoomSpeed = 0.9;
+    if (mode === "rotate") {
+      inner.keys = [];
+      inner.rotateSpeed = 1.35;
+      inner.panSpeed = 0.65;
+      inner.rollSpeed = 0.8;
+      inner.multiTouchRoll = true;
+      inner.staticMoving = true;
+    } else {
+      inner.screenSpacePanning = true;
+      inner.enableRotate = false;
+      inner.enableDamping = false;
+      inner.panSpeed = 1;
+      inner.mouseButtons.RIGHT = THREE.MOUSE.PAN;
+      inner.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+    }
+    inner.addEventListener("change", changed);
+    inner.update();
+    changed();
+  }
+  setMode("move");
+  return {
+    target,
+    minDistance: SPACE_NEAR_REACH,
+    maxDistance: SPACE_FAR_REACH,
+    get mode() {
+      return mode;
+    },
+    get enabled() {
+      return enabled;
+    },
+    set enabled(value) {
+      enabled = value;
+      inner.enabled = value;
+    },
+    setMode,
+    addEventListener: (...args) => events.addEventListener(...args),
+    update() {
+      inner.update();
+      // Past either zoom reach, advance the focal point instead of hitting a wall.
+      if (
+        advanceZoomAnchor(
+          camera,
+          target,
+          SPACE_NEAR_REACH,
+          SPACE_FAR_REACH,
+          anchorOffset,
+        )
+      )
+        changed();
+    },
+    zoom(factor) {
+      zoomOffset.subVectors(camera.position, target);
+      camera.position
+        .copy(target)
+        .addScaledVector(zoomOffset, THREE.MathUtils.clamp(factor, 0.1, 4));
+      advanceZoomAnchor(
+        camera,
+        target,
+        SPACE_NEAR_REACH,
+        SPACE_FAR_REACH,
+        anchorOffset,
+      );
+      inner.update();
+      changed();
+    },
+    handleResize: () => inner.handleResize?.(),
+    dispose: () => {
+      if (canvas) inner.dispose();
+    },
+  };
 }
 
 export function createSpaceMovement(camera, target) {

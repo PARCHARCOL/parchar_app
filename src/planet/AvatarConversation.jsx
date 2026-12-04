@@ -25,7 +25,7 @@ export default function AvatarConversation({
       <header>
         <strong>
           <LockKeyhole size={14} />
-          Conversacion privada
+          Privado
         </strong>
         <button
           className="pl-small-icon"

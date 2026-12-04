@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   LockKeyhole,
   MessageSquare,
+  CornerUpLeft,
 } from "lucide-react";
 import { planetApi, planetPath, session } from "./community-api";
 
@@ -30,6 +31,7 @@ export default function PrivateChat({
     [before, setBefore] = useState(""),
     [contactsBefore, setContactsBefore] = useState(""),
     [sessionChanged, setSessionChanged] = useState(false);
+  const [composing, setComposing] = useState(!compact || !!initialDraft);
   const recognition = useRef(null),
     alive = useRef(true),
     drafts = useRef(
@@ -176,7 +178,10 @@ export default function PrivateChat({
           "?thread=" +
           encodeURIComponent(result.threadId || data?.threadId || thread),
       );
-      if (alive.current && validSession()) setData(next);
+      if (alive.current && validSession()) {
+        setData(next);
+        if (compact) setComposing(false);
+      }
     } catch (e) {
       if (alive.current) setError(e.message);
     } finally {
@@ -310,7 +315,11 @@ export default function PrivateChat({
                 Conversaciones
               </button>
             )}
-            <ol className="pl-chat-history" aria-label="Mensajes privados">
+            <ol
+              className="pl-chat-history"
+              aria-label="Mensajes privados"
+              aria-live={compact ? "polite" : undefined}
+            >
               {(compact ? data.items.slice(-1) : data.items).map((m) => (
                 <li key={m.id} className={m.mine ? "is-mine" : ""}>
                   {compact && (
@@ -345,73 +354,87 @@ export default function PrivateChat({
                 Volver a mensajes recientes
               </button>
             )}
-            <form onSubmit={send}>
-              <label>
-                Mensaje privado
-                <textarea
-                  aria-label="Mensaje privado"
-                  value={draft}
-                  onChange={(e) => change(e.target.value)}
-                  maxLength={800}
-                  rows={compact ? 1 : 3}
-                  disabled={sending || listening}
-                />
-              </label>
-              <div className="pl-chat-tools">
-                {supported && (
-                  <button
-                    type="button"
-                    className="pl-icon"
-                    aria-label={
-                      listening ? "Detener dictado" : "Dictar mensaje"
-                    }
-                    title={
-                      listening ? "Detener dictado" : "Dictar con el navegador"
-                    }
-                    aria-pressed={listening}
-                    disabled={sending}
-                    onClick={dictate}
-                  >
-                    {listening ? <MicOff size={21} /> : <Mic size={21} />}
-                  </button>
-                )}
-                <span role="status">
-                  {listening
-                    ? "Escuchando; revisa antes de enviar"
-                    : `${draft.length}/800`}
-                </span>
-                <button
-                  type="submit"
-                  className="pl-social-primary"
-                  disabled={sending || listening || !draft.trim() || !consent}
-                >
-                  <Send size={18} />
-                  {sending ? "Enviando" : "Enviar"}
-                </button>
-              </div>
-              {!supported && !compact && (
-                <small>
-                  Puedes dictar con el microfono del teclado de tu telefono.
-                </small>
-              )}
-              {supported && !compact && (
-                <small>
-                  El navegador gestiona el dictado y puede procesar tu voz con
-                  su proveedor. Parchar recibe solo el texto que envies.
-                </small>
-              )}
-              {(!compact || !consent) && (
-                <label className="pl-consent">
-                  <input
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
+            {compact && !composing ? (
+              <button
+                type="button"
+                className="pl-chat-reply"
+                onClick={() => setComposing(true)}
+              >
+                <CornerUpLeft size={17} />
+                {data.items.length ? "Responder" : "Escribir mensaje"}
+              </button>
+            ) : (
+              <form onSubmit={send}>
+                <label>
+                  {!compact && "Mensaje privado"}
+                  <textarea
+                    aria-label="Mensaje privado"
+                    placeholder={compact ? "Mensaje privado" : undefined}
+                    value={draft}
+                    onChange={(e) => change(e.target.value)}
+                    maxLength={800}
+                    rows={compact ? 1 : 3}
+                    disabled={sending || listening}
                   />
-                  Autorizo revisar este texto con OpenAI antes de entregarlo. No
-                  se envia audio a Parchar.
                 </label>
-              )}
-            </form>
+                <div className="pl-chat-tools">
+                  {supported && (
+                    <button
+                      type="button"
+                      className="pl-icon"
+                      aria-label={
+                        listening ? "Detener dictado" : "Dictar mensaje"
+                      }
+                      title={
+                        listening
+                          ? "Detener dictado"
+                          : "Dictar con el navegador"
+                      }
+                      aria-pressed={listening}
+                      disabled={sending}
+                      onClick={dictate}
+                    >
+                      {listening ? <MicOff size={21} /> : <Mic size={21} />}
+                    </button>
+                  )}
+                  <span role="status">
+                    {listening
+                      ? "Escuchando; revisa antes de enviar"
+                      : `${draft.length}/800`}
+                  </span>
+                  <button
+                    type="submit"
+                    className="pl-social-primary"
+                    disabled={sending || listening || !draft.trim() || !consent}
+                  >
+                    <Send size={18} />
+                    {sending ? "Enviando" : "Enviar"}
+                  </button>
+                </div>
+                {!supported && !compact && (
+                  <small>
+                    Puedes dictar con el microfono del teclado de tu telefono.
+                  </small>
+                )}
+                {supported && !compact && (
+                  <small>
+                    El navegador gestiona el dictado y puede procesar tu voz con
+                    su proveedor. Parchar recibe solo el texto que envies.
+                  </small>
+                )}
+                {(!compact || !consent) && (
+                  <label className="pl-consent">
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                    />
+                    Autorizo revisar este texto con OpenAI antes de entregarlo.
+                    No se envia audio a Parchar.
+                  </label>
+                )}
+              </form>
+            )}
           </>
         )
       )}

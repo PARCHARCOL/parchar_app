@@ -11,6 +11,8 @@ import {
   SkipForward,
   Info,
   Search,
+  Move3D,
+  Rotate3D,
 } from "lucide-react";
 import { BIOMES, systemForWorld, worldFromId } from "./worlds";
 import { GALAXIES } from "./astronomy";
@@ -40,6 +42,9 @@ export default function UniverseView({
     [revision, setRevision] = useState(0),
     [skyInfo, setSkyInfo] = useState(false),
     [searching, setSearching] = useState(false),
+    [navigation, setNavigation] = useState(
+      memory.current?.navigation || "move",
+    ),
     progress = useRef(null),
     journeyRef = useRef(journey);
   journeyRef.current = journey;
@@ -244,6 +249,31 @@ export default function UniverseView({
       )}
       {ready && !error && !journey && (
         <>
+          <div
+            className="pl-modes pl-navigation-modes"
+            role="group"
+            aria-label="Navegacion del universo"
+          >
+            {[
+              ["move", "Desplazarse", Move3D],
+              ["rotate", "Girar vista", Rotate3D],
+            ].map(([mode, label, Icon]) => (
+              <button
+                key={mode}
+                type="button"
+                title={label}
+                aria-label={label}
+                aria-pressed={navigation === mode}
+                onClick={() => {
+                  engine.current.setNavigation(mode);
+                  setNavigation(mode);
+                }}
+              >
+                <Icon size={21} />
+                  <span>{mode === "move" ? "Mover" : "Girar"}</span>
+              </button>
+            ))}
+          </div>
           <div className="pl-tools">
             <button
               className="pl-icon"

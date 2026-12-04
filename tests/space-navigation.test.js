@@ -16,8 +16,12 @@ vm.runInNewContext(
   }).outputFiles[0].text,
   context,
 );
-const { createSpaceControls, createSpaceMovement, SPACE_KEYS } =
-  context.module.exports;
+const {
+  createSpaceControls,
+  createSpaceMovement,
+  advanceZoomAnchor,
+  SPACE_KEYS,
+} = context.module.exports;
 function setup() {
   const camera = new THREE.PerspectiveCamera(),
     target = new THREE.Vector3();
@@ -25,17 +29,63 @@ function setup() {
   camera.lookAt(target);
   return { camera, target, move: createSpaceMovement(camera, target) };
 }
-test("space controls permit complete rotation and touch roll with no fixed polar axis", () => {
+test("exploration starts in move mode; switching modes preserves target and rolled camera pose", () => {
   const { camera } = setup(),
     controls = createSpaceControls(camera, null);
-  assert.equal(controls.noRotate, false);
-  assert.equal(controls.noPan, false);
-  assert.equal(controls.multiTouchRoll, true);
-  assert.equal(controls.staticMoving, true);
-  assert.equal(controls.keys.length, 0);
-  assert.equal(controls.minPolarAngle, undefined);
+  assert.equal(controls.mode, "move");
+  const target = controls.target;
+  target.set(100, 200, 30);
+  camera.up.set(1, 0, 0);
+  camera.lookAt(target);
+  const before = camera.position.clone(),
+    up = camera.up.clone();
+  for (const mode of ["rotate", "move", "rotate", "move"]) {
+    controls.setMode(mode);
+    controls.update();
+    assert.equal(controls.target, target);
+    assert.equal(controls.mode, mode);
+    assert.ok(camera.position.distanceTo(before) < 1e-6);
+    assert.ok(camera.up.dot(up) > 0.99999);
+  }
+  controls.enabled = false;
+  controls.setMode("rotate");
+  assert.equal(controls.enabled, false);
+  controls.setMode("invalid");
+  assert.equal(controls.mode, "rotate");
   assert.equal(controls.minDistance, 70);
   assert.equal(controls.maxDistance, 6500);
+});
+
+test("repeated zoom crosses the old near and far stops instead of clamping the camera", () => {
+  for (const [factor, forward] of [
+    [0.78, true],
+    [1.28, false],
+  ]) {
+    const { camera } = setup(),
+      controls = createSpaceControls(camera, null);
+    for (let i = 0; i < 35; i++) controls.zoom(factor);
+    const before = camera.position.clone(),
+      anchor = controls.target.clone();
+    for (let i = 0; i < 5; i++) controls.zoom(factor);
+    assert.ok(camera.position.distanceTo(before) > 50);
+    assert.ok(controls.target.distanceTo(anchor) > 50);
+    assert.ok(camera.position.z * (forward ? -1 : 1) > 0);
+    const reach = camera.position.distanceTo(controls.target);
+    assert.ok(reach >= 70 - 1e-6 && reach <= 6500 + 1e-6);
+  }
+});
+
+test("native pinch or wheel overshoot advances focus while retaining direction and finite coordinates", () => {
+  for (const distance of [0, 20, 8000, 26000]) {
+    const { camera, target } = setup();
+    camera.position.set(0, 0, distance);
+    assert.equal(advanceZoomAnchor(camera, target), true);
+    assert.ok(camera.position.distanceTo(target) >= 70 - 1e-6);
+    assert.ok(camera.position.distanceTo(target) <= 6500 + 1e-6);
+    assert.ok(target.toArray().every(Number.isFinite));
+  }
+  const { camera, target } = setup();
+  assert.equal(advanceZoomAnchor(camera, target), false);
 });
 test("all six movement directions follow the camera and move the target equally", () => {
   for (const [key, expected] of [

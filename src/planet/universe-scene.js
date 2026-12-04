@@ -213,6 +213,7 @@ export function createUniverse(
   const initialOffset = new THREE.Vector3(...memory.offset);
   if (!state && small) initialOffset.multiplyScalar(1.35);
   camera.position.copy(controls.target).add(initialOffset);
+  controls.setMode(memory.navigation || "move", true);
   controls.update();
   const moveInSpace = createSpaceMovement(camera, controls.target);
   const relative = (w) => {
@@ -263,6 +264,7 @@ export function createUniverse(
       target: controls.target.toArray(),
       offset: camera.position.clone().sub(controls.target).toArray(),
       up: camera.up.toArray(),
+      navigation: controls.mode,
       selected,
     };
   }
@@ -710,6 +712,7 @@ export function createUniverse(
         camera.quaternion.toArray(),
       );
       host.dataset.target3d = JSON.stringify(controls.target.toArray());
+      host.dataset.navigation = controls.mode;
     }
   }
   const down = (e) => {
@@ -902,6 +905,13 @@ export function createUniverse(
       refresh(true);
     },
     snapshot,
+    setNavigation(mode) {
+      if (flight || paused) return;
+      keys.clear();
+      cancel();
+      controls.setMode(mode);
+      dirty = true;
+    },
     visit() {
       if (flight) return;
       const w = worlds.find((w) => w.id === selected);
@@ -911,17 +921,7 @@ export function createUniverse(
       }
     },
     zoom(amount) {
-      const offset = camera.position.clone().sub(controls.target);
-      offset.multiplyScalar(amount < 0 ? 0.78 : 1.28);
-      offset.setLength(
-        THREE.MathUtils.clamp(
-          offset.length(),
-          controls.minDistance,
-          controls.maxDistance,
-        ),
-      );
-      camera.position.copy(controls.target).add(offset);
-      controls.update();
+      controls.zoom(amount < 0 ? 0.78 : 1.28);
       dirty = true;
     },
     reset() {
