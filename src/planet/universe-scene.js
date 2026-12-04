@@ -1,5 +1,9 @@
 import * as THREE from "three";
-import { MapControls } from "three/addons/controls/MapControls.js";
+import {
+  createSpaceControls,
+  createSpaceMovement,
+  SPACE_KEYS,
+} from "./space-navigation";
 import {
   BIOMES,
   SECTOR_SIZE,
@@ -55,13 +59,7 @@ export function createUniverse(
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#03050a");
   const camera = new THREE.PerspectiveCamera(55, 1, 1, 20000),
-    controls = new MapControls(camera, canvas);
-  controls.enableRotate = false;
-  controls.enableDamping = !reduced;
-  controls.dampingFactor = 0.12;
-  controls.minDistance = 70;
-  controls.zoomSpeed = 0.8;
-  controls.panSpeed = 0.9;
+    controls = createSpaceControls(camera, canvas);
   const sky = new THREE.HemisphereLight("#e9dcff", "#727f9c", 2.6),
     sun = new THREE.DirectionalLight("#fff1d1", 3);
   sun.position.set(-180, 400, 220);
@@ -207,11 +205,16 @@ export function createUniverse(
   const lastCenter = new THREE.Vector3(Infinity, 0, Infinity);
   let lastDistance = 0;
   let firstResize = true;
+  controls.addEventListener("change", () => {
+    dirty = true;
+  });
   controls.target.fromArray(memory.target);
+  camera.up.fromArray(memory.up || [0, 1, 0]).normalize();
   const initialOffset = new THREE.Vector3(...memory.offset);
   if (!state && small) initialOffset.multiplyScalar(1.35);
   camera.position.copy(controls.target).add(initialOffset);
   controls.update();
+  const moveInSpace = createSpaceMovement(camera, controls.target);
   const relative = (w) => {
     const p = orbitalPosition(w, orbitTime, orbitPoint);
     return new THREE.Vector3(
@@ -259,6 +262,7 @@ export function createUniverse(
       sz,
       target: controls.target.toArray(),
       offset: camera.position.clone().sub(controls.target).toArray(),
+      up: camera.up.toArray(),
       selected,
     };
   }
@@ -468,7 +472,6 @@ export function createUniverse(
     onSelect(w);
     if (focus) {
       const dest = relative(w);
-      dest.y = 0;
       camera.position.add(dest.clone().sub(controls.target));
       controls.target.copy(dest);
       controls.update();
@@ -479,7 +482,6 @@ export function createUniverse(
     const system = systems.find((s) => s.id === id);
     if (!system) return;
     const target = relative(system);
-    target.y = 0;
     camera.position.add(target.clone().sub(controls.target));
     controls.target.copy(target);
     const offset = camera.position
@@ -503,6 +505,7 @@ export function createUniverse(
     );
   }
   function overviewCamera() {
+    camera.up.set(0, 1, 0);
     camera.position
       .copy(controls.target)
       .add(
@@ -517,6 +520,7 @@ export function createUniverse(
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    controls.handleResize();
     controls.maxDistance = 6500;
     if (firstResize && memory.overview) overviewCamera();
     firstResize = false;
@@ -540,21 +544,7 @@ export function createUniverse(
       lastOrbitFrame = now;
       animateOrbits();
     }
-    const speed = camera.position.distanceTo(controls.target) * 0.65 * dt,
-      dx =
-        (keys.has("arrowright") || keys.has("d") ? 1 : 0) -
-        (keys.has("arrowleft") || keys.has("a") ? 1 : 0),
-      dz =
-        (keys.has("arrowdown") || keys.has("s") ? 1 : 0) -
-        (keys.has("arrowup") || keys.has("w") ? 1 : 0);
-    if (!flight && (dx || dz)) {
-      const move = new THREE.Vector3(dx, 0, dz)
-        .normalize()
-        .multiplyScalar(speed);
-      controls.target.add(move);
-      camera.position.add(move);
-      dirty = true;
-    }
+    if (!flight && moveInSpace(keys, dt)) dirty = true;
     if (flight) {
       const progress = Math.max(
         0,
@@ -604,14 +594,14 @@ export function createUniverse(
         flight.onFinish();
         return;
       }
-    } else if (controls.update()) dirty = true;
+    } else controls.update();
     const next = rebaseMap(
       sx,
       sz,
       controls.target.toArray(),
       camera.position.toArray(),
     );
-    // MapControls keeps a world-space drag anchor. Rebase only after release.
+    // Rebase only after release so active touch/pan anchors stay continuous.
     if (next.changed && pointers.size === 0) {
       sx = next.sx;
       sz = next.sz;
@@ -714,6 +704,12 @@ export function createUniverse(
         .distanceTo(controls.target)
         .toFixed(2);
       host.dataset.selected = selected;
+      host.dataset.camera = JSON.stringify(camera.position.toArray());
+      host.dataset.cameraUp = JSON.stringify(camera.up.toArray());
+      host.dataset.cameraQuaternion = JSON.stringify(
+        camera.quaternion.toArray(),
+      );
+      host.dataset.target3d = JSON.stringify(controls.target.toArray());
     }
   }
   const down = (e) => {
@@ -785,22 +781,14 @@ export function createUniverse(
       if (
         flight ||
         paused ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
         e.target.closest("input,select,textarea,dialog,button,a")
       )
         return;
       const key = e.key.toLowerCase();
-      if (
-        [
-          "arrowleft",
-          "arrowright",
-          "arrowup",
-          "arrowdown",
-          "w",
-          "a",
-          "s",
-          "d",
-        ].includes(key)
-      ) {
+      if (SPACE_KEYS.has(key)) {
         e.preventDefault();
         keys.add(key);
       }
@@ -875,6 +863,7 @@ export function createUniverse(
         flightPoint.y,
         flightPoint.z - sz * SECTOR_SIZE,
       );
+      camera.up.set(0, 1, 0);
       camera.position.copy(controls.target).add(flightOffset);
       camera.lookAt(controls.target);
       lastLoad = "";
@@ -892,6 +881,7 @@ export function createUniverse(
       sz = saved.sz;
       selected = saved.selected;
       controls.target.fromArray(saved.target);
+      camera.up.fromArray(saved.up || [0, 1, 0]);
       camera.position
         .copy(controls.target)
         .add(new THREE.Vector3(...saved.offset));
