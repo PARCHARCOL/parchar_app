@@ -1,4 +1,4 @@
-const CACHE_NAME = "parchar-shell-v225";
+const CACHE_NAME = "parchar-shell-v226";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [

@@ -11,7 +11,7 @@ import {
   ORBIT_RADII,
 } from "./worlds";
 import { createLayout } from "./layout";
-import { createSpaceSky } from "./space-sky";
+import { createCosmicSky } from "./cosmic-sky";
 import { GALAXIES, stellarExposure } from "./astronomy";
 import { getEnvironment } from "./environment";
 import {
@@ -53,7 +53,7 @@ export function createUniverse(
   canvas.tabIndex = 0;
   host.append(canvas);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#19152f");
+  scene.background = new THREE.Color("#03050a");
   const camera = new THREE.PerspectiveCamera(55, 1, 1, 20000),
     controls = new MapControls(camera, canvas);
   controls.enableRotate = false;
@@ -158,14 +158,14 @@ export function createUniverse(
     new THREE.MeshBasicMaterial({ color: "#ffda78" }),
   );
   scene.add(marker);
-  const spaceSky = createSpaceSky(scene, {
+  const spaceSky = createCosmicSky(scene, {
     small,
     reduced,
-    onReady: () => {
-      dirty = true;
-      host.dataset.skyReady = "true";
-    },
+    pixelRatio: renderer.getPixelRatio(),
   });
+  host.dataset.skyReady = "true";
+  host.dataset.skyStyle = "sharp-stars";
+  host.dataset.skyStars = String(spaceSky.starCount);
   const temp = new THREE.Object3D(),
     root = new THREE.Object3D(),
     matrix = new THREE.Matrix4(),

@@ -203,9 +203,9 @@ export default function UniverseView({
       {skyInfo && (
         <Modal title="Cielo del universo" onClose={() => setSkyInfo(false)}>
           <p>
-            Fondo basado en Deep Star Maps 2020 de NASA/Goddard Space Flight
-            Center Scientific Visualization Studio. Datos estelares:
-            ESA/Gaia/DPAC. Visualizacion: Ernie Wright.
+            Representacion artistica del espacio, no una carta astronomica. El
+            cielo nocturno de los planetas conserva su mapa de NASA/Goddard SVS
+            con datos ESA/Gaia/DPAC.
           </p>
           <a
             href="https://svs.gsfc.nasa.gov/4851/"
