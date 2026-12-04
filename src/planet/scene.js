@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RADIUS, PLAYER_RADIUS, PALETTES } from "./spec";
-import { createLayout, obstaclesFor, random } from "./layout";
+import { createLayout, obstaclesFor } from "./layout";
+import { createSpaceSky } from "./space-sky";
 import { createWalker } from "./physics";
 import { createTextures } from "./textures";
 import { makeStage, makeExplorer, makeCompanion } from "./models";
@@ -11,6 +12,7 @@ import { createStellarTextures } from "./celestial";
 import { createPostMarkers } from "./post-markers";
 import { createCareActions } from "./care-actions";
 import { stellarExposure } from "./astronomy";
+import { bubblePlacement } from "./avatar-bubble";
 import { createWorldObjects } from "./world-objects";
 
 export function createPlanet(
@@ -93,7 +95,7 @@ export function createPlanet(
     ),
     starHalo = new THREE.Sprite(
       new THREE.SpriteMaterial({
-        map: stellarTextures.halo,
+        map: stellarTextures.corona,
         color: system.star.color,
         transparent: true,
         opacity: 0.5,
@@ -137,29 +139,16 @@ export function createPlanet(
       }),
     );
   scene.add(contactShadow);
-  const rnd = random(34),
-    stars = new Float32Array(450 * 3);
-  for (let i = 0; i < 450; i++) {
-    const n = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5)
-      .normalize()
-      .multiplyScalar(250 + rnd() * 100);
-    stars.set(n.toArray(), i * 3);
-  }
-  const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute("position", new THREE.BufferAttribute(stars, 3));
-  const starfield = new THREE.Points(
-    starGeo,
-    new THREE.PointsMaterial({
-      color: "#fff4dc",
-      size: 0.28,
-      sizeAttenuation: true,
-      transparent: true,
-      opacity: 0.6,
-      depthWrite: false,
-    }),
-  );
-  scene.add(starfield);
-  let environmentAt = -Infinity;
+  const spaceSky = createSpaceSky(scene, {
+    radius: 420,
+    small,
+    reduced,
+    onReady: () => {
+      host.dataset.skyReady = "true";
+    },
+  });
+  let environmentAt = -Infinity,
+    night = 0;
   function updateEnvironment(now) {
     if (now - environmentAt < 15000) return;
     environmentAt = now;
@@ -179,8 +168,7 @@ export function createPlanet(
     fill.color.copy(light.fillColor);
     fill.intensity = light.fill;
     renderer.toneMappingExposure = light.exposure;
-    starfield.material.opacity = light.night * 0.85;
-    starfield.visible = light.night > 0.02;
+    night = light.night;
     stage.windowMaterial.emissiveIntensity = light.night * 0.9;
     starHalo.material.opacity = 0.3 + light.night * 0.15;
     host.dataset.timeOfDay = light.phase;
@@ -194,6 +182,8 @@ export function createPlanet(
     basis = new THREE.Matrix4(),
     zero = new THREE.Vector3();
   let mode = "orbit",
+    chatElement = null,
+    lastChatAnchor = 0,
     focusedSite = null,
     state = walker.step(1 / 60, input, false),
     distance = 5.4,
@@ -239,6 +229,7 @@ export function createPlanet(
   }
   function renderOnce() {
     postMarkers.update(camera);
+    spaceSky.update(camera, performance.now(), night);
     if (!disposed) {
       camera.updateMatrixWorld();
       renderer.render(scene, camera);
@@ -274,8 +265,8 @@ export function createPlanet(
     const side = new THREE.Vector3().crossVectors(state.forward, state.normal),
       petNormal = state.normal
         .clone()
-        .addScaledVector(state.forward, -0.12)
-        .addScaledVector(side, -0.1)
+        .addScaledVector(state.forward, -0.06)
+        .addScaledVector(side, -0.035)
         .normalize(),
       petTarget = petNormal.multiplyScalar(RADIUS + 0.01);
     pet.group.position.lerp(petTarget, 1 - Math.exp(-dt * 4));
@@ -409,7 +400,33 @@ export function createPlanet(
       r.material.opacity = 0.2 + Math.sin(elapsed * 1.2 - i) * 0.1;
     });
     stage.cull(camera.position, mode === "walk" ? currentLook : null);
+    spaceSky.update(camera, now, night);
     postMarkers.update(camera);
+    if (chatElement?.isConnected && now - lastChatAnchor > 80) {
+      lastChatAnchor = now;
+      camera.updateMatrixWorld();
+      const p = avatar.group.position
+        .clone()
+        .addScaledVector(state.normal, 1.95)
+        .project(camera);
+      const visible = mode === "walk" && !transition && p.z >= -1 && p.z <= 1;
+      chatElement.style.visibility = visible ? "visible" : "hidden";
+      if (visible) {
+        const position = bubblePlacement(
+          {
+            x: ((p.x + 1) * host.clientWidth) / 2,
+            y: ((1 - p.y) * host.clientHeight) / 2,
+          },
+          host.clientWidth,
+          host.clientHeight,
+          chatElement.offsetWidth,
+          chatElement.offsetHeight,
+        );
+        chatElement.style.left = position.left + "px";
+        chatElement.style.top = position.top + "px";
+        chatElement.style.setProperty("--tail-x", position.tail + "px");
+      }
+    }
     renderer.render(scene, camera);
     statsFrames++;
     if (now - statsTime > 800) {
@@ -636,6 +653,14 @@ export function createPlanet(
       host.dataset.focusObject = JSON.stringify(normal);
     },
     setMode: switchMode,
+    setChatAnchor: (element) => {
+      chatElement = element;
+      lastChatAnchor = 0;
+    },
+    setPet: (kind) => {
+      pet.setKind(kind);
+      host.dataset.pet = kind;
+    },
     setInput: (x, y) => {
       if (x || y) focusedSite = null;
       input.x = x;
@@ -690,6 +715,7 @@ export function createPlanet(
       blur();
     },
     dispose: () => {
+      spaceSky.dispose();
       postMarkers.dispose();
       care.cancel();
       disposed = true;

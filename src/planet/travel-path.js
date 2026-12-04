@@ -1,9 +1,37 @@
 import { worldFromId } from "./worlds";
 import { orbitalPosition } from "./orbits";
-export function pointOnJourney(from, to, progress, out = {}, orbitTime = null) {
-  if (orbitTime != null) {
-    from = orbitalPosition(from, orbitTime, {});
-    to = orbitalPosition(to, orbitTime, {});
+import rules from "../../lib/planet-travel-rules";
+export function pointOnJourney(
+  from,
+  to,
+  progress,
+  out = {},
+  orbitTime = null,
+  scenic = false,
+) {
+  const fromRadius = from.radius || 18,
+    toRadius = to.radius || 18;
+  if (orbitTime != null || scenic) {
+    from = orbitalPosition(from, orbitTime ?? Date.now(), {});
+    to = orbitalPosition(to, orbitTime ?? Date.now(), {});
+  }
+  if (scenic) {
+    const dx = to.x - from.x,
+      dz = to.z - from.z,
+      length = Math.hypot(dx, dz) || 1;
+    from = {
+      ...from,
+      x: from.x + (dx / length) * (fromRadius + 12),
+      z: from.z + (dz / length) * (fromRadius + 12),
+      y: from.y + 12,
+    };
+    to = {
+      ...to,
+      x: to.x - (dx / length) * (toRadius + 16),
+      z: to.z - (dz / length) * (toRadius + 16),
+      y: to.y + 12,
+    };
+    progress = rules.travelEase(progress);
   }
   const p = Math.max(0, Math.min(1, progress));
   if (p === 0 || p === 1) {
@@ -40,7 +68,7 @@ export function remoteJourney(row, serverNow, receivedAt, latency = 0) {
     !Number.isFinite(row.startedAt) ||
     !Number.isFinite(row.endsAt) ||
     row.endsAt <= row.startedAt ||
-    row.endsAt - row.startedAt > 7500
+    row.endsAt - row.startedAt > rules.MAX_TRAVEL_MS
   )
     return null;
   return {

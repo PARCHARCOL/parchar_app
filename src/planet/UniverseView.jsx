@@ -9,12 +9,14 @@ import {
   RotateCcw,
   UserRound,
   SkipForward,
+  Info,
 } from "lucide-react";
 import { BIOMES, systemForWorld, worldFromId } from "./worlds";
 import { GALAXIES } from "./astronomy";
 import SocialPanel from "./SocialPanel";
 import { planetApi, session } from "./community-api";
 import { useTravelFeed } from "./travel-api";
+import Modal from "../spatial-wall/Modal";
 
 export default function UniverseView({
   memory,
@@ -34,6 +36,7 @@ export default function UniverseView({
     [mine, setMine] = useState(null),
     [manage, setManage] = useState(false),
     [revision, setRevision] = useState(0),
+    [skyInfo, setSkyInfo] = useState(false),
     progress = useRef(null),
     journeyRef = useRef(journey);
   journeyRef.current = journey;
@@ -71,7 +74,10 @@ export default function UniverseView({
       },
     });
   }, [ready, journey?.id]);
-  useEffect(() => engine.current?.setPaused(manage), [manage]);
+  useEffect(
+    () => engine.current?.setPaused(manage || skyInfo),
+    [manage, skyInfo],
+  );
   useEffect(() => {
     if (ready && availability)
       engine.current?.setConditions(Object.values(availability));
@@ -194,6 +200,22 @@ export default function UniverseView({
           </button>
         )}
       </header>
+      {skyInfo && (
+        <Modal title="Cielo del universo" onClose={() => setSkyInfo(false)}>
+          <p>
+            Fondo basado en Deep Star Maps 2020 de NASA/Goddard Space Flight
+            Center Scientific Visualization Studio. Datos estelares:
+            ESA/Gaia/DPAC. Visualizacion: Ernie Wright.
+          </p>
+          <a
+            href="https://svs.gsfc.nasa.gov/4851/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Fuente y creditos
+          </a>
+        </Modal>
+      )}
       {ready && !error && !journey && (
         <>
           <div className="pl-tools">
@@ -220,6 +242,14 @@ export default function UniverseView({
               onClick={() => engine.current.reset()}
             >
               <LocateFixed size={22} />
+            </button>
+            <button
+              className="pl-icon"
+              title="Sobre el cielo"
+              aria-label="Sobre el cielo"
+              onClick={() => setSkyInfo(true)}
+            >
+              <Info size={20} />
             </button>
           </div>
           <section

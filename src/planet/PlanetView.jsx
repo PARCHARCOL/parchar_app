@@ -15,15 +15,18 @@ import {
   ChevronRight,
   MessageCircle,
   Backpack,
+  Cat,
+  Dog,
   X,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
 import { BIOMES } from "./worlds";
 import SocialPanel from "./SocialPanel";
-import { planetApi, planetPath } from "./community-api";
+import { planetApi, planetPath, session } from "./community-api";
 import { CARE_TASKS } from "./care-actions";
 import BackpackPanel from "./BackpackPanel";
 import catalog from "../../lib/planet-works";
+import AvatarConversation from "./AvatarConversation";
 const PLACES = {
   casa: "Una casa junto al sendero del jardín.",
   fuente: "Agua y piedra en un rincón del planeta.",
@@ -50,6 +53,50 @@ export default function PlanetView({ world, onExit, onNavigate }) {
     [task, setTask] = useState(null),
     [taskMessage, setTaskMessage] = useState(""),
     [locatedPost, setLocatedPost] = useState(null);
+  const [pet, setPet] = useState("dog"),
+    [petSaving, setPetSaving] = useState(false),
+    [petError, setPetError] = useState("");
+  const [avatarChat, setAvatarChat] = useState(null),
+    [dialogueContext, setDialogueContext] = useState(null),
+    bubbleRef = useRef(null);
+  useEffect(() => {
+    if (ready) engine.current?.setChatAnchor(bubbleRef.current);
+    return () => engine.current?.setChatAnchor(null);
+  }, [avatarChat, ready]);
+  useEffect(() => {
+    if (!session().token) return;
+    let active = true;
+    planetApi("/me")
+      .then((data) => {
+        if (active) {
+          setInventory(data);
+          setPet(data.profile?.pet || "dog");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (ready) engine.current?.setPet(pet);
+  }, [ready, pet]);
+  async function choosePet(kind) {
+    if (petSaving) return;
+    setPetSaving(true);
+    setPetError("");
+    try {
+      const data = await planetApi("/me/profile", {
+        method: "POST",
+        body: JSON.stringify({ pet: kind }),
+      });
+      setPet(data.profile.pet);
+    } catch (e) {
+      setPetError(e.message);
+    } finally {
+      setPetSaving(false);
+    }
+  }
   const taskLock = useRef(false),
     alive = useRef(true);
   useEffect(
@@ -59,6 +106,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
     [],
   );
   async function openBag() {
+    setAvatarChat(null);
     setBag((value) => !value);
     try {
       const [supplies, current] = await Promise.all([
@@ -85,6 +133,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
     taskLock.current = true;
     setBag(false);
     setSocial(false);
+    setAvatarChat(null);
     setTaskMessage("");
     setTask({ kind, type, progress: 0 });
     release();
@@ -162,6 +211,8 @@ export default function PlanetView({ world, onExit, onNavigate }) {
             onNear: setNear,
             onQuality: () => {},
             onPostSelect: (id) => {
+              setAvatarChat(null);
+              setDialogueContext(null);
               setSocialPost(id);
               setSocial(true);
             },
@@ -205,7 +256,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
     engine.current?.setInput(x, -y);
   };
   return (
-    <div className="pl-app">
+    <div className={"pl-app" + (avatarChat ? " has-avatar-chat" : "")}>
       <main
         ref={host}
         id="planet-scene"
@@ -243,6 +294,8 @@ export default function PlanetView({ world, onExit, onNavigate }) {
           aria-label="Muro del planeta"
           disabled={!ready || !!error || !!task}
           onClick={() => {
+            setAvatarChat(null);
+            setDialogueContext(null);
             setSocialPost(null);
             setSocial(true);
           }}
@@ -253,7 +306,10 @@ export default function PlanetView({ world, onExit, onNavigate }) {
           className="pl-icon"
           title="Ajustes del planeta"
           aria-label="Ajustes del planeta"
-          onClick={() => setSettings(true)}
+          onClick={() => {
+            setAvatarChat(null);
+            setSettings(true);
+          }}
           disabled={!ready || !!error || !!task}
         >
           <Settings2 size={22} />
@@ -468,6 +524,29 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       )}
       {settings && (
         <Modal title="Ajustes del planeta" onClose={() => setSettings(false)}>
+          <fieldset className="pl-pet-choice">
+            <legend>Mi mascota</legend>
+            <div role="group" aria-label="Elegir mascota">
+              {[
+                ["dog", "Perro", Dog],
+                ["cat", "Gato", Cat],
+              ].map(([kind, label, Icon]) => (
+                <button
+                  key={kind}
+                  aria-pressed={pet === kind}
+                  disabled={petSaving || !session().token}
+                  onClick={() => choosePet(kind)}
+                >
+                  <Icon size={28} />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {!session().token && (
+              <small>Inicia sesion para guardar tu mascota.</small>
+            )}
+            {petError && <p role="alert">{petError}</p>}
+          </fieldset>
           <fieldset className="pl-palette" role="radiogroup">
             <legend>Paisaje</legend>
             {[
@@ -522,6 +601,17 @@ export default function PlanetView({ world, onExit, onNavigate }) {
             <LocateFixed size={18} />
             Volver al inicio
           </button>
+          <small className="pl-sky-credit">
+            Mapa estelar:{" "}
+            <a
+              href="https://svs.gsfc.nasa.gov/4851/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              NASA/Goddard SVS
+            </a>
+            ; datos ESA/Gaia/DPAC.
+          </small>
         </Modal>
       )}
       {place && (
@@ -531,6 +621,13 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       )}
       {social && (
         <SocialPanel
+          initialDialogue={dialogueContext}
+          onAvatarChat={(context) => {
+            setSocial(false);
+            setBag(false);
+            setAvatarChat(context);
+            engine.current?.setMode("walk");
+          }}
           world={world}
           snapshot={community}
           initialPostId={socialPost}
@@ -550,6 +647,24 @@ export default function PlanetView({ world, onExit, onNavigate }) {
           onNavigate={(id) => {
             setSocial(false);
             onNavigate(id);
+          }}
+        />
+      )}
+      {avatarChat && (
+        <AvatarConversation
+          bubbleRef={bubbleRef}
+          world={world}
+          context={avatarChat}
+          canTalk={
+            !!community?.capabilities.owner ||
+            community?.capabilities.request === "approved"
+          }
+          onClose={() => setAvatarChat(null)}
+          onExpand={(context) => {
+            setAvatarChat(null);
+            setDialogueContext(context);
+            setSocialPost(null);
+            setSocial(true);
           }}
         />
       )}

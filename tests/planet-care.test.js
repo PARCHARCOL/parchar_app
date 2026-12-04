@@ -150,3 +150,91 @@ test("orbits move all twelve stable worlds around their star at different speeds
     "comets arrive at the moving destination",
   );
 });
+
+test("orbital members never catch one another over hours, years or negative sectors", () => {
+  const { orbitalPosition } = load("orbits.js"),
+    { sectorWindow, systemForWorld } = load("worlds.js");
+  const epoch = Date.UTC(2026, 11, 1),
+    offsets = [
+      0,
+      1000,
+      60000,
+      180000,
+      3600000,
+      86400000,
+      365 * 86400000,
+      100 * 365 * 86400000,
+    ];
+  for (const [x, z] of [
+    [0, 0],
+    [-31, 12],
+    [20, 0],
+    [927, -600],
+  ]) {
+    const worlds = sectorWindow(x, z).filter(
+        (w) => w.systemX === x && w.systemZ === z,
+      ),
+      star = systemForWorld(worlds[0]);
+    for (const offset of offsets) {
+      const positions = worlds.map((w) => orbitalPosition(w, epoch + offset));
+      for (let i = 0; i < worlds.length; i++) {
+        const a = positions[i];
+        assert.ok(
+          Math.hypot(a.x - star.x, a.y - star.y, a.z - star.z) >
+            worlds[i].radius + star.star.radius + 20,
+        );
+        for (let j = i + 1; j < worlds.length; j++) {
+          const b = positions[j],
+            gap = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+          assert.ok(
+            gap > worlds[i].radius + worlds[j].radius + 12,
+            `collision ${worlds[i].id}/${worlds[j].id} at ${offset}: ${gap}`,
+          );
+        }
+      }
+    }
+  }
+});
+
+test("cat and dog are distinct bounded 3D companions, not downloaded pictures", () => {
+  const { makeCompanion } = load("models.js"),
+    pet = makeCompanion();
+  pet.setKind("cat");
+  assert.equal(pet.group.userData.pet, "cat");
+  const cat = pet.group.children.find((c) => c.visible);
+  assert.ok(cat.children.length > 10);
+  pet.animate(1);
+  pet.setKind("dog");
+  assert.equal(pet.group.userData.pet, "dog");
+  assert.equal(cat.visible, false);
+  assert.ok(pet.group.children.filter((c) => c.visible).length > 8);
+  let triangles = 0;
+  pet.group.traverse((o) => {
+    if (o.geometry)
+      triangles +=
+        (o.geometry.index?.count || o.geometry.attributes.position.count) / 3;
+  });
+  assert.ok(triangles < 18000);
+});
+
+test("comic bubbles stay inside phone, desktop and landscape viewports", () => {
+  const { bubblePlacement } = load("avatar-bubble.js");
+  for (const [w, h] of [
+    [320, 675],
+    [390, 781],
+    [1365, 825],
+    [740, 350],
+  ])
+    for (const anchor of [
+      { x: 10, y: 20 },
+      { x: w / 2, y: h / 2 },
+      { x: w + 100, y: h + 100 },
+    ]) {
+      const width = Math.min(300, w - 24),
+        height = Math.min(280, h - 110),
+        p = bubblePlacement(anchor, w, h, width, height);
+      assert.ok(p.left >= 12 && p.left + width <= w - 12);
+      assert.ok(p.top >= 76 && p.top + height <= h - 12);
+      assert.ok(p.tail >= 22 && p.tail <= width - 22);
+    }
+});

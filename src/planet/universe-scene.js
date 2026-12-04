@@ -10,7 +10,8 @@ import {
   systemForWorld,
   ORBIT_RADII,
 } from "./worlds";
-import { createLayout, random } from "./layout";
+import { createLayout } from "./layout";
+import { createSpaceSky } from "./space-sky";
 import { GALAXIES, stellarExposure } from "./astronomy";
 import { getEnvironment } from "./environment";
 import {
@@ -53,7 +54,7 @@ export function createUniverse(
   host.append(canvas);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#19152f");
-  const camera = new THREE.PerspectiveCamera(55, 1, 1, 10000),
+  const camera = new THREE.PerspectiveCamera(55, 1, 1, 20000),
     controls = new MapControls(camera, canvas);
   controls.enableRotate = false;
   controls.enableDamping = !reduced;
@@ -133,7 +134,7 @@ export function createUniverse(
     stellarHalos = makePool(
       new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({
-        map: stellarTextures.halo,
+        map: stellarTextures.corona,
         transparent: true,
         opacity: 0.6,
         depthWrite: false,
@@ -157,17 +158,14 @@ export function createUniverse(
     new THREE.MeshBasicMaterial({ color: "#ffda78" }),
   );
   scene.add(marker);
-  const starGeo = new THREE.BufferGeometry(),
-    starMaterial = new THREE.PointsMaterial({
-      color: "#e1e7ff",
-      size: 1.3,
-      sizeAttenuation: true,
-      transparent: true,
-      opacity: 0.8,
-      depthWrite: false,
-    }),
-    stars = new THREE.Points(starGeo, starMaterial);
-  scene.add(stars);
+  const spaceSky = createSpaceSky(scene, {
+    small,
+    reduced,
+    onReady: () => {
+      dirty = true;
+      host.dataset.skyReady = "true";
+    },
+  });
   const temp = new THREE.Object3D(),
     root = new THREE.Object3D(),
     matrix = new THREE.Matrix4(),
@@ -208,6 +206,7 @@ export function createUniverse(
     flightOffset = new THREE.Vector3(0, 235, 390);
   const lastCenter = new THREE.Vector3(Infinity, 0, Infinity);
   let lastDistance = 0;
+  let firstResize = true;
   controls.target.fromArray(memory.target);
   const initialOffset = new THREE.Vector3(...memory.offset);
   if (!state && small) initialOffset.multiplyScalar(1.35);
@@ -294,21 +293,6 @@ export function createUniverse(
       orbitId = "";
       lastLoad = tag;
       onCatalog(worlds);
-      const randomStar = random(
-          (Math.imul(centerX, 739) + Math.imul(centerZ, 971)) >>> 0,
-        ),
-        positions = [];
-      for (let i = 0; i < 950; i++)
-        positions.push(
-          (randomStar() - 0.5) * 2000,
-          -150 + randomStar() * 650,
-          (randomStar() - 0.5) * 2000,
-        );
-      starGeo.setAttribute(
-        "position",
-        new THREE.Float32BufferAttribute(positions, 3),
-      );
-      stars.position.copy(controls.target);
       if (selected && !worlds.some((w) => w.id === selected)) {
         selected = "";
         onSelect(null);
@@ -501,7 +485,7 @@ export function createUniverse(
     const offset = camera.position
       .clone()
       .sub(controls.target)
-      .setLength(Math.min(controls.maxDistance, small ? 1050 : 780));
+      .setLength(systemDistance());
     camera.position.copy(controls.target).add(offset);
     controls.update();
     const w =
@@ -510,16 +494,32 @@ export function createUniverse(
     if (w) selectWorld(w.id);
     dirty = true;
   }
+  function systemDistance() {
+    return Math.min(
+      controls.maxDistance,
+      (ORBIT_RADII.at(-1) + 100) /
+        (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) *
+          Math.min(1, camera.aspect)),
+    );
+  }
+  function overviewCamera() {
+    camera.position
+      .copy(controls.target)
+      .add(
+        new THREE.Vector3(0, 1, 0.64)
+          .normalize()
+          .multiplyScalar(systemDistance()),
+      );
+  }
   function resize() {
     const w = host.clientWidth,
       h = Math.max(1, host.clientHeight);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    controls.maxDistance = Math.min(
-      2200,
-      2700 / (1.04 * Math.max(1, camera.aspect)),
-    );
+    controls.maxDistance = 6500;
+    if (firstResize && memory.overview) overviewCamera();
+    firstResize = false;
     controls.update();
     refresh(true);
     dirty = true;
@@ -560,17 +560,44 @@ export function createUniverse(
         0,
         Math.min(1, (now - flight.started) / (flight.ends - flight.started)),
       );
-      pointOnJourney(flight.from, flight.to, progress, flightPoint, orbitTime);
+      pointOnJourney(
+        flight.from,
+        flight.to,
+        progress,
+        flightPoint,
+        orbitTime,
+        true,
+      );
       const target = new THREE.Vector3(
         flightPoint.x - sx * SECTOR_SIZE,
         flightPoint.y,
         flightPoint.z - sz * SECTOR_SIZE,
       );
       controls.target.copy(target);
-      camera.position.copy(target).add(flightOffset);
+      const arrival = Math.max(0, (progress - 0.82) / 0.18);
+      const departure = Math.min(1, progress / 0.08);
+      const closeOffset = new THREE.Vector3(35, 62, 95);
+      camera.position
+        .copy(target)
+        .add(
+          closeOffset.lerp(
+            flightOffset,
+            Math.min(departure, 1 - arrival * arrival * (3 - 2 * arrival)),
+          ),
+        );
       camera.lookAt(target);
       flight.onProgress?.(progress);
       host.dataset.travelProgress = progress.toFixed(3);
+      const destination = orbitalPosition(flight.to, orbitTime, orbitPoint);
+      host.dataset.travelClearance = (
+        Math.hypot(
+          flightPoint.x - destination.x,
+          flightPoint.y - destination.y,
+          flightPoint.z - destination.z,
+        ) - flight.to.radius
+      ).toFixed(2);
+      host.dataset.travelPhase =
+        progress < 0.12 ? "departure" : progress > 0.82 ? "arrival" : "cruise";
       dirty = true;
       if (progress >= 1 && !flight.completed) {
         flight.completed = true;
@@ -586,8 +613,6 @@ export function createUniverse(
     );
     // MapControls keeps a world-space drag anchor. Rebase only after release.
     if (next.changed && pointers.size === 0) {
-      stars.position.x -= (next.sx - sx) * SECTOR_SIZE;
-      stars.position.z -= (next.sz - sz) * SECTOR_SIZE;
       sx = next.sx;
       sz = next.sz;
       controls.target.fromArray(next.target);
@@ -675,6 +700,7 @@ export function createUniverse(
       stellarHalos.instanceMatrix.needsUpdate = true;
       if (stellarHalos.instanceColor)
         stellarHalos.instanceColor.needsUpdate = true;
+      spaceSky.update(camera, now);
       renderer.render(scene, camera);
       dirty = false;
       host.dataset.drawCalls = String(renderer.info.render.calls);
@@ -817,7 +843,7 @@ export function createUniverse(
       sx = galaxy.sx;
       sz = galaxy.sz;
       controls.target.set(0, 0, 0);
-      camera.position.set(0, 650, 420);
+      overviewCamera();
       controls.update();
       refresh(true);
       selectWorld(`${sx * 3}:${sz}:0`);
@@ -843,7 +869,7 @@ export function createUniverse(
       cancel();
       sx = journey.from.systemX;
       sz = journey.from.systemZ;
-      pointOnJourney(journey.from, journey.to, 0, flightPoint, orbitTime);
+      pointOnJourney(journey.from, journey.to, 0, flightPoint, orbitTime, true);
       controls.target.set(
         flightPoint.x - sx * SECTOR_SIZE,
         flightPoint.y,
@@ -913,11 +939,7 @@ export function createUniverse(
       sx = 0;
       sz = 0;
       controls.target.fromArray(home.target);
-      camera.position
-        .copy(controls.target)
-        .add(
-          new THREE.Vector3(...home.offset).multiplyScalar(small ? 1.35 : 1),
-        );
+      overviewCamera();
       controls.update();
       refresh(true);
       selectWorld(HOME_WORLD.id);
@@ -928,6 +950,7 @@ export function createUniverse(
       blur();
     },
     dispose() {
+      spaceSky.dispose();
       disposed = true;
       if (!flight) onSave(snapshot());
       cancelAnimationFrame(frame);

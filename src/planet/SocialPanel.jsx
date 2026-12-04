@@ -20,6 +20,7 @@ import {
 import Modal from "../spatial-wall/Modal";
 import { planetApi, planetPath, session, loginUrl } from "./community-api";
 import catalog from "../../lib/planet-works";
+import PrivateChat from "./PrivateChat";
 const REACTIONS = [
   ["like", "Me gusta", ThumbsUp],
   ["love", "Me encanta", Heart],
@@ -49,10 +50,12 @@ export default function SocialPanel({
   initialPostId,
   onCare,
   onFocusPost,
+  onAvatarChat,
+  initialDialogue,
 }) {
   const [data, setData] = useState(snapshot),
     [dashboard, setDashboard] = useState(null),
-    [tab, setTab] = useState("posts"),
+    [tab, setTab] = useState(initialDialogue ? "dialogue" : "posts"),
     [postId, setPostId] = useState(initialPostId || null),
     [comments, setComments] = useState([]),
     [commentNext, setCommentNext] = useState(null),
@@ -364,6 +367,7 @@ export default function SocialPanel({
             ["care", "Cuidado"],
             ["access", "Permisos"],
             ["favors", "Favores"],
+            ["dialogue", "Conversar"],
           ].map(([id, label]) => (
             <button
               key={id}
@@ -629,6 +633,20 @@ export default function SocialPanel({
                   </p>
                 )}
               </div>
+            )}
+            {tab === "dialogue" && !needLogin && (
+              <PrivateChat
+                initialThread={initialDialogue?.threadId}
+                initialDraft={initialDialogue?.draft}
+                initialConsent={initialDialogue?.consent}
+                initialRetry={initialDialogue?.retry}
+                onAvatarChat={onAvatarChat}
+                world={world}
+                canTalk={
+                  !!data.capabilities.owner ||
+                  data.capabilities.request === "approved"
+                }
+              />
             )}
             {tab === "access" && (
               <div role="tabpanel" aria-label="Permisos del planeta">

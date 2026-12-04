@@ -28,12 +28,27 @@ export function createStellarTextures() {
   gc.fillRect(0, 0, 128, 128);
   const halo = new THREE.CanvasTexture(glow);
   halo.colorSpace = THREE.SRGBColorSpace;
+  const coronaCanvas = document.createElement("canvas");
+  coronaCanvas.width = coronaCanvas.height = 128;
+  const cc = coronaCanvas.getContext("2d"),
+    coronaGradient = cc.createRadialGradient(64, 64, 0, 64, 64, 64);
+  coronaGradient.addColorStop(0, "#ffffff00");
+  coronaGradient.addColorStop(0.3, "#ffffff00");
+  coronaGradient.addColorStop(0.4, "#ffffff33");
+  coronaGradient.addColorStop(0.65, "#ffffff12");
+  coronaGradient.addColorStop(1, "#ffffff00");
+  cc.fillStyle = coronaGradient;
+  cc.fillRect(0, 0, 128, 128);
+  const corona = new THREE.CanvasTexture(coronaCanvas);
+  corona.colorSpace = THREE.SRGBColorSpace;
   return {
     grain,
     halo,
+    corona,
     dispose() {
       grain.dispose();
       halo.dispose();
+      corona.dispose();
     },
   };
 }

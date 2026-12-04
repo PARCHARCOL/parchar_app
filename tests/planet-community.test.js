@@ -849,3 +849,181 @@ test("old work sites beyond twenty four remain visible and capacity never silent
   assert.equal(r.status, 409);
   assert.equal((await call("/0:0:0")).data.workSites.length, 96);
 });
+
+test("the pet belongs to the signed-in account and survives reloading without changing another account", async (t) => {
+  const { call, claim } = await setup(t);
+  await claim("0:0:0", 1);
+  await claim("1:0:0", 2);
+  assert.equal((await call("/me")).data.profile.pet, "dog");
+  assert.equal(
+    (await call("/me/profile", { method: "POST", body: { pet: "cat" } }))
+      .status,
+    200,
+  );
+  assert.equal((await call("/me")).data.profile.pet, "cat");
+  assert.equal((await call("/me", { actor: 2 })).data.profile.pet, "dog");
+  assert.equal(
+    (
+      await call("/me/profile", {
+        actor: 0,
+        method: "POST",
+        body: { pet: "dog" },
+      })
+    ).status,
+    401,
+  );
+  assert.equal(
+    (await call("/me/profile", { method: "POST", body: { pet: "wolf" } }))
+      .status,
+    400,
+  );
+});
+
+test("private conversations are scoped to the owner and approved visitor, never public posts, and retries deliver once", async (t) => {
+  const { call, claim, grant, moderation, db, advance } = await setup(t),
+    { randomUUID } = require("node:crypto");
+  const checked = [];
+  moderation.checkText = async (text, consent) => {
+    assert.equal(consent, true);
+    checked.push(text);
+  };
+  await claim("0:0:0", 1);
+  await claim("1:0:0", 2);
+  const body = {
+    text: "Hola, me gustaria ayudar con el jardin.",
+    requestId: randomUUID(),
+    processingConsent: true,
+  };
+  assert.equal((await call("/0:0:0/dialogue", { actor: 0 })).status, 401);
+  assert.equal(
+    (await call("/0:0:0/dialogue", { actor: 2, method: "POST", body })).status,
+    403,
+  );
+  const permission = await grant("0:0:0", 2, 1);
+  const r = await call("/0:0:0/dialogue", { actor: 2, method: "POST", body });
+  assert.equal(r.status, 200, JSON.stringify(r));
+  assert.equal(
+    (await call("/0:0:0/dialogue", { actor: 2, method: "POST", body })).data
+      .replayed,
+    true,
+  );
+  assert.equal(checked.length, 1);
+  const own = (await call("/0:0:0/dialogue")).data;
+  assert.equal(own.threads.length, 1);
+  const threadId = own.threads[0].id;
+  const messages = (await call("/0:0:0/dialogue?thread=" + threadId)).data
+    .items;
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].mine, false);
+  assert.doesNotMatch(JSON.stringify(messages), /sender_id|visitor_id|email/);
+  assert.equal((await call("/0:0:0", { actor: 0 })).data.items.length, 0);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM creative_posts").get().n,
+    0,
+  );
+  await call("/0:0:0/dialogue", {
+    method: "POST",
+    body: {
+      text: "Gracias, puedes regar las flores.",
+      threadId,
+      requestId: randomUUID(),
+      processingConsent: true,
+    },
+  });
+  assert.equal(
+    (await call("/0:0:0/dialogue", { actor: 2 })).data.items.length,
+    2,
+  );
+  await claim("2:0:0", 3);
+  await grant("0:0:0", 3, 1);
+  assert.equal(
+    (await call("/0:0:0/dialogue?thread=" + threadId, { actor: 3 })).status,
+    404,
+  );
+  assert.equal(
+    (await call("/0:0:0/dialogue", { actor: 3 })).data.items.length,
+    0,
+  );
+  await call("/0:0:0/access/" + permission, {
+    method: "POST",
+    body: { action: "revoke" },
+  });
+  advance(3000);
+  assert.equal(
+    (
+      await call("/0:0:0/dialogue", {
+        actor: 2,
+        method: "POST",
+        body: { ...body, requestId: randomUUID() },
+      })
+    ).status,
+    403,
+  );
+});
+
+test("private chat fails closed on filter errors, requires consent, rechecks revoked access and pages bounded histories", async (t) => {
+  const { call, claim, grant, moderation, db, advance } = await setup(t),
+    { randomUUID } = require("node:crypto");
+  await claim("0:0:0", 1);
+  await claim("1:0:0", 2);
+  const permission = await grant("0:0:0", 2, 1);
+  let checks = 0;
+  moderation.checkText = async () => {
+    checks++;
+    throw Object.assign(new Error("Filtro temporalmente no disponible"), {
+      status: 503,
+    });
+  };
+  const body = {
+    text: "Una propuesta para el jardin",
+    requestId: randomUUID(),
+    processingConsent: false,
+  };
+  assert.equal(
+    (await call("/0:0:0/dialogue", { actor: 2, method: "POST", body })).status,
+    400,
+  );
+  assert.equal(checks, 0);
+  body.processingConsent = true;
+  assert.equal(
+    (await call("/0:0:0/dialogue", { actor: 2, method: "POST", body })).status,
+    503,
+  );
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM planet_dialogue_messages").get().n,
+    0,
+  );
+  advance(3000);
+  moderation.checkText = async () => {
+    await call("/0:0:0/access/" + permission, {
+      method: "POST",
+      body: { action: "revoke" },
+    });
+  };
+  assert.equal(
+    (await call("/0:0:0/dialogue", { actor: 2, method: "POST", body })).status,
+    403,
+  );
+  const thread = randomUUID(),
+    date = "2026-12-03T12:00:00.000Z";
+  db.prepare(
+    "INSERT INTO planet_dialogues(id,planet_id,visitor_id,created_at,last_at) VALUES(?,'0:0:0',2,?,?)",
+  ).run(thread, date, date);
+  for (let i = 0; i < 65; i++)
+    db.prepare(
+      "INSERT INTO planet_dialogue_messages(id,thread_id,sender_id,text,created_at) VALUES(?,?,2,?,?)",
+    ).run(randomUUID(), thread, "Mensaje privado " + i, date);
+  const page = (await call("/0:0:0/dialogue?thread=" + thread)).data;
+  assert.equal(page.items.length, 30);
+  assert.ok(page.nextBefore);
+  const older = (
+    await call(
+      "/0:0:0/dialogue?thread=" +
+        thread +
+        "&before=" +
+        encodeURIComponent(page.nextBefore),
+    )
+  ).data;
+  assert.equal(older.items.length, 30);
+  assert.ok(!older.items.some((m) => page.items.some((n) => m.id === n.id)));
+});

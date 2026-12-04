@@ -272,7 +272,7 @@ test("the planet is a separate lazy module; ownership is not stored as a browser
     );
   const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
   assert.doesNotMatch(precache, /planet\.bundle/);
-  assert.match(html, /planet\.bundle\.js\?v=8/);
+  assert.match(html, /planet\.bundle\.js\?v=9/);
   assert.doesNotMatch(app, /fetch\(|localStorage|adquirir|comprar/);
   const raw = fs.readFileSync(
     path.join(__dirname, "../public/planet.bundle.js"),
@@ -343,6 +343,14 @@ test("each stellar system has exactly twelve planets, six star families and safe
   for (const list of groups.values()) {
     assert.equal(list.length, 12);
     assert.equal(new Set(list.map((w) => w.member)).size, 12);
+    assert.equal(new Set(list.map((w) => w.orbit)).size, 12);
+    const star = systemForWorld(list[0]);
+    assert.equal(
+      new Set(
+        list.map((w) => Math.round(Math.hypot(w.x - star.x, w.z - star.z))),
+      ).size,
+      12,
+    );
   }
   assert.equal(
     new Set(

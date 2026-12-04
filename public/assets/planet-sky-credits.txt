@@ -1,0 +1,6 @@
+Milky Way background: NASA/Goddard Space Flight Center Scientific Visualization Studio.
+Gaia DR2 data credit: ESA/Gaia/DPAC. Visualization: Ernie Wright.
+Source: Deep Star Maps 2020, https://svs.gsfc.nasa.gov/4851/
+Asset: https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/milkyway_2020_4k_print.jpg
+The original 1024 x 512 JPEG is served locally without modifications.
+Parchar uses this as a visual sky background, not as an astronomical navigation chart.

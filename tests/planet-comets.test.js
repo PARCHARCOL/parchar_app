@@ -92,3 +92,40 @@ test("the old fixed galaxy overlays are absent from both world views", () => {
       /createGalaxyHorizon|galaxyHorizon|horizon\.group/,
     );
 });
+
+test("scenic trips take longer with distance, brake gently and stop outside the destination", () => {
+  const {
+    travelDuration,
+    travelEase,
+    MAX_TRAVEL_MS,
+  } = require("../lib/planet-travel-rules");
+  assert.ok(travelDuration(200) >= 20000);
+  assert.ok(travelDuration(20000) > travelDuration(500));
+  assert.equal(travelDuration(1e15), MAX_TRAVEL_MS);
+  assert.equal(travelDuration(1000, true), 800);
+  assert.equal(travelEase(0), 0);
+  assert.equal(travelEase(1), 1);
+  assert.ok(travelEase(0.99) - travelEase(0.98) < 0.01);
+  const from = worldFromId("0:0:0"),
+    to = worldFromId("1:0:0"),
+    time = Date.UTC(2026, 11, 3);
+  const { orbitalPosition } = load("orbits.js"),
+    destination = orbitalPosition(to, time),
+    end = pointOnJourney(from, to, 1, {}, time, true);
+  assert.ok(
+    Math.hypot(
+      end.x - destination.x,
+      end.y - destination.y,
+      end.z - destination.z,
+    ) >
+      to.radius + 10,
+  );
+  const row = {
+    id: "long",
+    fromId: from.id,
+    toId: to.id,
+    startedAt: 100000,
+    endsAt: 160000,
+  };
+  assert.ok(remoteJourney(row, 110000, 100));
+});

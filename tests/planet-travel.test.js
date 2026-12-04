@@ -111,7 +111,7 @@ test("invalid coordinates, equal endpoints, oversized trips and invalid duration
     { toId: "0:0:0" },
     { fromId: "-3000000001:0:0" },
     { duration: 0 },
-    { duration: 7501 },
+    { duration: 90001 },
     { duration: "5000" },
     { id: "fake" },
   ])
@@ -141,4 +141,21 @@ test("the shared feed is bounded, batches 1000 reads and follows a crossing jour
   assert.equal(full.data.more, true);
   advance(8000);
   assert.equal((await call("?sx=0&sz=0")).data.items.length, 0);
+});
+
+test("long scenic journeys remain visible and cannot be replaced halfway through", async (t) => {
+  const { start, call, advance } = await setup(t);
+  const first = await start(1, { duration: 60000 });
+  assert.equal(first.status, 201);
+  advance(30000);
+  assert.equal((await call("?sx=0&sz=0")).data.items.length, 1);
+  assert.equal((await start(1, { duration: 60000 })).status, 429);
+  await call("/" + first.data.id + "/end", { actor: 1, method: "POST" });
+  assert.equal((await start(1, { duration: 60000 })).status, 201);
+});
+
+test("the public feed follows eased departure rather than the obsolete linear position",async t=>{
+  const {start,call,advance}=await setup(t);await start(1,{fromId:"-30:0:0",toId:"30:0:0",duration:60000});advance(15000);
+  assert.equal((await call("?sx=-8&sz=0")).data.items.length,1);
+  assert.equal((await call("?sx=-4&sz=0")).data.items.length,0);
 });

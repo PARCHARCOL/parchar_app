@@ -3,6 +3,7 @@ import PlanetView from "./PlanetView";
 import UniverseView from "./UniverseView";
 import { defaultMapState, worldFromId } from "./worlds";
 import { announceJourney } from "./travel-api";
+import rules from "../../lib/planet-travel-rules";
 
 const fromHash = () =>
   worldFromId(new URLSearchParams(location.hash.slice(1)).get("world"));
@@ -55,9 +56,10 @@ export default function App() {
       from,
       to: next,
       route,
-      duration: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? 600
-        : 6000,
+      duration: rules.travelDuration(
+        Math.hypot(next.x - from.x, next.z - from.z),
+        matchMedia("(prefers-reduced-motion: reduce)").matches,
+      ),
     };
     activeJourney.current = trip;
     setSharingFailed(false);

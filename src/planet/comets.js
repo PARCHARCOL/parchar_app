@@ -51,7 +51,7 @@ export function createComets(scene, halo) {
   const palette = ["#89e9ff", "#ffd795", "#b9aaff", "#9cf1c4"],
     tint = new THREE.Color();
   const local = (journey, p, sx, sz, out) => {
-    pointOnJourney(journey.from, journey.to, p, scratch, orbitTime);
+    pointOnJourney(journey.from, journey.to, p, scratch, orbitTime, true);
     return out.set(
       scratch.x - sx * SECTOR_SIZE,
       scratch.y,
@@ -75,6 +75,8 @@ export function createComets(scene, halo) {
           continue;
         const hash = [...journey.id].reduce((h, c) => h + c.charCodeAt(0), 0);
         tint.set(own ? "#fff3bb" : palette[hash % palette.length]);
+        const fade = Math.min(1, progress / 0.025, (1 - progress) / 0.07);
+        tint.multiplyScalar(Math.max(0, fade));
         const radius = own ? 4.2 : 3.2;
         temp.position.copy(pos);
         temp.quaternion.identity();

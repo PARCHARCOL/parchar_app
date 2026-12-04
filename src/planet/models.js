@@ -608,9 +608,95 @@ export function makeCompanion() {
     0.24,
     0,
   );
+  const cat = new THREE.Group();
+  cat.visible = false;
+  group.add(cat);
+  const catFur = material("#a7a6b4"),
+    catPink = material("#e2acb7");
+  const torso = add(
+    cat,
+    new THREE.SphereGeometry(0.25, 12, 10),
+    catFur,
+    0,
+    0.36,
+    0,
+  );
+  torso.scale.set(0.8, 0.9, 1.35);
+  add(cat, new THREE.SphereGeometry(0.2, 12, 10), catFur, 0, 0.61, -0.24);
+  for (const side of [-1, 1]) {
+    add(
+      cat,
+      new THREE.ConeGeometry(0.09, 0.22, 8),
+      catFur,
+      side * 0.13,
+      0.83,
+      -0.24,
+    );
+    add(
+      cat,
+      new THREE.ConeGeometry(0.045, 0.13, 8),
+      catPink,
+      side * 0.13,
+      0.84,
+      -0.3,
+    );
+    add(
+      cat,
+      new THREE.SphereGeometry(0.035, 8, 6),
+      material("#bed76b"),
+      side * 0.08,
+      0.64,
+      -0.415,
+    );
+    for (const z of [-0.16, 0.19])
+      add(
+        cat,
+        new THREE.CapsuleGeometry(0.05, 0.14, 4, 8),
+        catFur,
+        side * 0.13,
+        0.15,
+        z,
+      );
+    for (const y of [0.55, 0.59]) {
+      const whisker = add(
+        cat,
+        new THREE.CylinderGeometry(0.006, 0.006, 0.22, 4),
+        cream,
+        side * 0.2,
+        y,
+        -0.41,
+      );
+      whisker.rotation.z = side * 1.4;
+    }
+  }
+  add(cat, new THREE.SphereGeometry(0.025, 8, 6), catPink, 0, 0.57, -0.44);
+  const catTail = add(
+    cat,
+    new THREE.TorusGeometry(0.2, 0.045, 6, 16, Math.PI * 1.4),
+    catFur,
+    0,
+    0.56,
+    0.36,
+  );
+  catTail.rotation.y = Math.PI / 2;
+  const dogParts = group.children.filter((part) => part !== cat);
+  let kind = "dog";
   return {
     group,
+    setKind(value) {
+      if (!["dog", "cat"].includes(value)) return;
+      kind = value;
+      cat.visible = value === "cat";
+      dogParts.forEach((part) => {
+        part.visible = value === "dog";
+      });
+      group.userData.pet = value;
+    },
     animate: (t) => {
+      if (kind === "cat") {
+        catTail.rotation.z = Math.sin(t * 1.5) * 0.12;
+        return;
+      }
       tail.rotation.z = Math.sin(t * 2) * 0.25;
       tip.scale.setScalar(1 + Math.sin(t * 1.3) * 0.03);
     },

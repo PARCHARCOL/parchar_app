@@ -107,6 +107,36 @@ test("local filters route contacts, links, threats, spam and child-safety concer
     fingerprint({ ...creation(), alias: "Otro nombre" }),
   );
 });
+
+test("private text checks require consent, transmit text only and never create public moderation records", async (t) => {
+  const bodies = [];
+  const { moderation, db } = await setup(
+    t,
+    async (_, options) => {
+      bodies.push(JSON.parse(options.body));
+      return { ok: true, json: async () => response() };
+    },
+    { env: { OPENAI_API_KEY: "test-only" } },
+  );
+  bodies.length = 0;
+  await assert.rejects(moderation.checkText("Un saludo amistoso", false), {
+    status: 400,
+  });
+  await assert.rejects(moderation.checkText("llama al 3001234567", true), {
+    status: 400,
+  });
+  assert.equal(bodies.length, 0);
+  assert.equal(await moderation.checkText("Un saludo amistoso", true), true);
+  assert.deepEqual(bodies[0].input, ["Un saludo amistoso"]);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM creative_posts").get().n,
+    0,
+  );
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM creative_moderation").get().n,
+    0,
+  );
+});
 test("server rasterizes validated strokes without accepting a client-supplied image", async () => {
   const image = await rasterize(creation());
   const metadata = await sharp(image).metadata();

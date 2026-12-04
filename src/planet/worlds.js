@@ -1,8 +1,8 @@
 import { REFERENCE_STARS, galaxyForSector } from "./astronomy";
-export const SECTOR_SIZE = 900;
+export const SECTOR_SIZE = 2000;
 export const MAX_SECTOR_RADIUS = 1;
 export const WORLDS_PER_SECTOR = 12;
-export const ORBIT_RADII = [110, 180, 250, 320];
+export const ORBIT_RADII = Array.from({ length: 12 }, (_, i) => 110 + i * 70);
 export const STAR_TYPES = {
   solar: {
     label: "Tipo solar",
@@ -173,7 +173,7 @@ export function worldAt(sx, sz, slot) {
       ((member % 3) * Math.PI * 2) / 3 +
       band * 0.44 +
       (((seed >>> 9) % 101) - 50) / 500,
-    r = ORBIT_RADII[band] + (seed % 7);
+    r = ORBIT_RADII[member];
   return {
     id: `${sx}:${sz}:${slot}`,
     sx,
@@ -185,7 +185,7 @@ export function worldAt(sx, sz, slot) {
     systemX,
     systemZ: sz,
     member,
-    orbit: band,
+    orbit: member,
     name: home
       ? "Jard\u00edn origen"
       : `${NAMES[(seed >>> 3) % NAMES.length]} ${1 + ((seed >>> 8) % 997)}`,
@@ -223,7 +223,8 @@ export function defaultMapState(world = HOME_WORLD) {
     sx: system.sx,
     sz: system.sz,
     target: [0, 0, 0],
-    offset: [0, 650, 420],
+    offset: [0, 1750, 1100],
+    overview: true,
     selected: world.id,
   };
 }
