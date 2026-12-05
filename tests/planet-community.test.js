@@ -168,6 +168,308 @@ test("public search indexes claims atomically and never exposes account ids", as
   );
 });
 
+test("owner relocation preserves posts, progress, permissions and private history atomically", async (t) => {
+  const { call, claim, grant, db, moderation, approve } = await setup(t);
+  const from = "3:1:0",
+    to = "1:0:1";
+  await claim(from, 1);
+  const access = await grant(from, 2, 1, {
+    publish: true,
+    care: true,
+    build: true,
+  });
+  const date = "2026-12-01T12:00:00.000Z";
+  db.prepare(
+    "UPDATE planet_owners SET health=72,tree_count=4 WHERE planet_id=?",
+  ).run(from);
+  db.prepare(
+    "UPDATE planet_inventory SET water=5,seeds=3,materials=7 WHERE client_id=1",
+  ).run();
+  db.prepare(
+    "INSERT INTO planet_profiles(client_id,pet) VALUES(1,'cat')",
+  ).run();
+  const post = await call(`/${from}/posts`, {
+    method: "POST",
+    body: {
+      alias: "Jhon",
+      title: "Mi planeta",
+      text: "Un mensaje que debe conservarse.",
+      normal: [0, 1, 0],
+      moderationConsent: true,
+    },
+  });
+  assert.equal(post.status, 201);
+  await approve(post.data.id);
+  const comment = await call(`/${from}/posts/${post.data.id}/comments`, {
+    actor: 2,
+    method: "POST",
+    body: {
+      alias: "Visitante",
+      text: "Una conversacion que sigue aqui.",
+      moderationConsent: true,
+    },
+  });
+  assert.equal(comment.status, 201);
+  await approve(comment.data.id);
+  await call(`/${from}/posts/${post.data.id}/reaction`, {
+    actor: 2,
+    method: "POST",
+    body: { reaction: "love" },
+  });
+  db.prepare(
+    "INSERT INTO planet_favors VALUES('favor',?,2,'plant','2026-12-01','done',?,?)",
+  ).run(from, date, date);
+  db.prepare(
+    "INSERT INTO planet_objects VALUES('favor',?,'oak','[0,1,0]',?)",
+  ).run(from, date);
+  db.prepare(
+    "INSERT INTO planet_work_sites VALUES('favor',?,'plant','[0,1,0]')",
+  ).run(from);
+  db.prepare(
+    "INSERT INTO planet_chains VALUES('chain',1,2,'favor','active',?,NULL)",
+  ).run(date);
+  moderation.checkText = async () => {};
+  const message = await call(`/${from}/dialogue`, {
+    actor: 2,
+    method: "POST",
+    body: {
+      text: "Hola propietario",
+      requestId: "00000000-0000-4000-8000-000000000001",
+      processingConsent: true,
+    },
+  });
+  assert.equal(message.status, 200);
+  const thread = message.data.threadId;
+  const ownerBefore = db
+    .prepare("SELECT * FROM planet_owners WHERE client_id=1")
+    .get();
+  const inventoryBefore = (await call("/me")).data.inventory;
+  await call("/search?q=parcero"); // Prime directory cache before relocating.
+  const move = () =>
+    call(`/${to}/relocate`, {
+      method: "POST",
+      body: { fromPlanetId: from, confirmed: true },
+    });
+  const result = await move();
+  assert.equal(result.status, 200, JSON.stringify(result));
+  assert.equal(result.data.planetId, to);
+  assert.deepEqual(
+    { ...db.prepare("SELECT * FROM planet_owners WHERE client_id=1").get() },
+    { ...ownerBefore, planet_id: to },
+  );
+  for (const table of [
+    "planet_access",
+    "planet_posts",
+    "planet_objects",
+    "planet_work_sites",
+    "planet_favors",
+    "planet_dialogues",
+  ])
+    assert.equal(
+      db
+        .prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE planet_id=?`)
+        .get(from).n,
+      0,
+      table,
+    );
+  for (const id of [post.data.id, comment.data.id]) {
+    const record = db
+      .prepare("SELECT * FROM creative_posts WHERE id=?")
+      .get(id);
+    assert.equal(JSON.parse(record.payload).planetId, to);
+    assert.equal(record.status, "activo");
+    assert.equal(
+      db.prepare("SELECT planet_id FROM planet_posts WHERE post_id=?").get(id)
+        .planet_id,
+      to,
+    );
+  }
+  assert.equal(
+    (await call(`/${to}/posts/${post.data.id}`)).data.reactions.love,
+    1,
+  );
+  assert.equal(
+    (await call(`/${to}/posts/${post.data.id}/comments`)).data.items[0].id,
+    comment.data.id,
+  );
+  assert.equal((await call(`/${from}/posts/${post.data.id}`)).status, 404);
+  const state = (await call(`/${to}`)).data;
+  assert.equal(state.capabilities.owner, true);
+  assert.equal(state.objects[0].id, "favor");
+  assert.equal(
+    (await call(`/${to}`, { actor: 2 })).data.capabilities.build,
+    true,
+  );
+  assert.equal(
+    db
+      .prepare("SELECT allowed FROM planet_build_access WHERE access_id=?")
+      .get(access).allowed,
+    1,
+  );
+  assert.equal((await call("/me")).data.planetId, to);
+  assert.deepEqual((await call("/me")).data.inventory, inventoryBefore);
+  assert.equal(
+    db.prepare("SELECT pet FROM planet_profiles WHERE client_id=1").get().pet,
+    "cat",
+  );
+  assert.equal(
+    db.prepare("SELECT source_favor FROM planet_chains WHERE id='chain'").get()
+      .source_favor,
+    "favor",
+  );
+  assert.equal(
+    (await call(`/${to}/dialogue?thread=${thread}`)).data.items[0].text,
+    "Hola propietario",
+  );
+  assert.equal(
+    (await call(`/${to}/dialogue`, { actor: 2 })).data.threadId,
+    thread,
+  );
+  const found = (await call("/search?q=parcero")).data.items;
+  assert.ok(found.some((p) => p.planetId === to));
+  assert.ok(!found.some((p) => p.planetId === from));
+  assert.equal((await move()).data.replayed, true);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM planet_moves").get().n, 1);
+  await claim(from, 3);
+  assert.equal(
+    (await call(`/${from}/dialogue?thread=${thread}`, { actor: 3 })).status,
+    404,
+  );
+  assert.equal((await call(`/${from}`, { actor: 3 })).data.items.length, 0);
+  assert.equal(
+    (await call(`/${to}/dialogue?thread=${thread}`, { actor: 3 })).status,
+    403,
+  );
+});
+
+test("relocation requires authentication, explicit confirmation and current ownership", async (t) => {
+  const { call, claim, db } = await setup(t);
+  await claim("3:1:0", 1);
+  await claim("0:0:0", 2);
+  const body = { fromPlanetId: "3:1:0", confirmed: true };
+  assert.equal(
+    (await call("/1:0:1/relocate", { method: "POST", actor: 0, body })).status,
+    401,
+  );
+  assert.equal(
+    (await call("/1:0:1/relocate", { method: "POST", actor: 2, body })).status,
+    409,
+  );
+  assert.equal(
+    (await call("/1:0:1/relocate", { method: "POST", actor: 3, body })).status,
+    409,
+  );
+  assert.equal(
+    (
+      await call("/1:0:1/relocate", {
+        method: "POST",
+        body: { fromPlanetId: "3:1:0" },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await call("/3:1:0/relocate", { method: "POST", body })).status,
+    400,
+  );
+  assert.equal(
+    (await call("/1:0:4/relocate", { method: "POST", body })).status,
+    400,
+  );
+  assert.equal(
+    (await call("/0:0:0/relocate", { method: "POST", body })).status,
+    409,
+  );
+  assert.equal(
+    (
+      await call("/1:0:1/relocate", {
+        method: "POST",
+        body: { ...body, fromPlanetId: "2:0:0" },
+      })
+    ).status,
+    409,
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM planet_moves").get().n, 0);
+  assert.equal((await call("/me")).data.planetId, "3:1:0");
+});
+
+test("relocation refuses residual destination data and rolls back every change on failure", async (t) => {
+  const { call, claim, db } = await setup(t);
+  await claim("3:1:0", 1);
+  const body = { fromPlanetId: "3:1:0", confirmed: true };
+  db.prepare(
+    "INSERT INTO planet_dialogues VALUES('private','1:0:1',2,'date','date')",
+  ).run();
+  assert.equal(
+    (await call("/1:0:1/relocate", { method: "POST", body })).status,
+    409,
+  );
+  db.prepare("DELETE FROM planet_dialogues WHERE id='private'").run();
+  const post = await call("/3:1:0/posts", {
+    method: "POST",
+    body: {
+      title: "Conservar",
+      text: "Mi contenido debe quedarse intacto.",
+      alias: "Autor",
+      moderationConsent: true,
+    },
+  });
+  assert.equal(post.status, 201);
+  const original = db
+    .prepare("SELECT payload FROM creative_posts WHERE id=?")
+    .get(post.data.id).payload;
+  db.exec(
+    "CREATE TRIGGER move_failure BEFORE INSERT ON planet_moves BEGIN SELECT RAISE(ABORT,'simulated_move_failure'); END",
+  );
+  assert.equal(
+    (await call("/1:0:1/relocate", { method: "POST", body })).status,
+    500,
+  );
+  assert.equal((await call("/me")).data.planetId, "3:1:0");
+  assert.equal((await call("/1:0:1")).data.claimed, false);
+  assert.equal(
+    db
+      .prepare("SELECT payload FROM creative_posts WHERE id=?")
+      .get(post.data.id).payload,
+    original,
+  );
+  assert.equal(
+    db
+      .prepare("SELECT planet_id FROM planet_posts WHERE post_id=?")
+      .get(post.data.id).planet_id,
+    "3:1:0",
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM planet_moves").get().n, 0);
+  assert.equal(
+    (await call("/search?q=parcero")).data.items[0].planetId,
+    "3:1:0",
+  );
+});
+
+test("concurrent relocation attempts keep exactly one planet per account and destination", async (t) => {
+  const { call, claim, db } = await setup(t);
+  await claim("3:1:0", 1);
+  await claim("3:1:1", 2);
+  const result = await Promise.all(
+    [1, 2].map((actor) =>
+      call("/1:0:1/relocate", {
+        actor,
+        method: "POST",
+        body: {
+          fromPlanetId: actor === 1 ? "3:1:0" : "3:1:1",
+          confirmed: true,
+        },
+      }),
+    ),
+  );
+  assert.deepEqual(result.map((r) => r.status).sort(), [200, 409]);
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM planet_owners").get().n,
+    2,
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM planet_moves").get().n, 1);
+});
+
 test("work sites persist only after confirmation and invalid positions never spend supplies", async (t) => {
   const { call, claim, grant } = await setup(t);
   await claim("0:0:0", 1);

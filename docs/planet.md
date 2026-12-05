@@ -25,6 +25,16 @@ no se borran ni se asignan automaticamente a planetas de otra persona.
 
 ## Comunidad y persistencia
 
+- Cambiar de planeta: en el muro de un planeta disponible, una cuenta con planeta
+  puede confirmar el traslado. Se conservan publicaciones y comentarios (con sus
+  identificadores, reacciones y moderacion), siembras, construcciones, vitalidad,
+  permisos y conversaciones privadas. Inventario, mascota y cadenas de favores
+  siguen vinculados a la misma cuenta. El terreno corresponde al destino y el
+  planeta anterior queda libre, sin conversaciones ni permisos heredados. El cambio
+  y su registro de auditoria son una sola transaccion: un destino ocupado o con
+  datos residuales se rechaza sin cambios. La autorizacion exige la cuenta
+  propietaria y la direccion actual esperada; no hay asignaciones por alias.
+
 - Un planeta gratis por cuenta autenticada, elegido por la persona. La base de
   datos impide dos propietarios por planeta o dos planetas por cuenta. La
   disponibilidad se consulta en lotes, sin descargar perfiles privados. Las

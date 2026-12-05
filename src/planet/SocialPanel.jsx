@@ -16,6 +16,7 @@ import {
   Globe2,
   RefreshCw,
   MapPin,
+  ArrowRightLeft,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
 import { planetApi, planetPath, session, loginUrl } from "./community-api";
@@ -63,6 +64,7 @@ export default function SocialPanel({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
+    [confirmMove, setConfirmMove] = useState(false),
     [alias, setAlias] = useState(
       session().client?.fullName?.split(" ")[0]?.slice(0, 24) || "",
     ),
@@ -459,13 +461,63 @@ export default function SocialPanel({
                     </button>
                     <small>1 planeta por cuenta</small>
                   </form>
-                ) : data.myPlanetId ? (
-                  <button
-                    className="pl-social-primary"
-                    onClick={() => onNavigate(data.myPlanetId)}
-                  >
-                    Ir a mi planeta
-                  </button>
+                ) : data.myPlanetId && !needLogin ? (
+                  <>
+                    <button
+                      className="pl-social-primary"
+                      disabled={busy}
+                      onClick={() => onNavigate(data.myPlanetId)}
+                    >
+                      Ir a mi planeta
+                    </button>
+                    {confirmMove ? (
+                      <section aria-label="Confirmar cambio de planeta">
+                        <h3>Trasladarte a {world.name}</h3>
+                        <p>
+                          Conservaras tus publicaciones, reacciones,
+                          conversaciones, permisos, construcciones, siembras e
+                          inventario. El terreno sera el de este planeta y tu
+                          planeta anterior quedara libre. Seguiras teniendo un
+                          solo planeta.
+                        </p>
+                        <button
+                          className="pl-social-primary"
+                          disabled={busy}
+                          onClick={() =>
+                            run(
+                              () =>
+                                send(path + "/relocate", {
+                                  fromPlanetId: data.myPlanetId,
+                                  confirmed: true,
+                                }),
+                              `Tu planeta ahora es ${world.name}. Tus publicaciones y avances se conservaron.`,
+                            ).then((result) => {
+                              if (result?.ok) setConfirmMove(false);
+                            })
+                          }
+                        >
+                          <ArrowRightLeft size={18} />
+                          Confirmar traslado a {world.name}
+                        </button>
+                        <button
+                          className="pl-text-command"
+                          disabled={busy}
+                          onClick={() => setConfirmMove(false)}
+                        >
+                          Cancelar
+                        </button>
+                      </section>
+                    ) : (
+                      <button
+                        className="pl-text-command"
+                        disabled={busy}
+                        onClick={() => setConfirmMove(true)}
+                      >
+                        <ArrowRightLeft size={18} />
+                        Cambiar mi planeta por este
+                      </button>
+                    )}
+                  </>
                 ) : null}
               </section>
             )}
