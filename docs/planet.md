@@ -25,6 +25,14 @@ no se borran ni se asignan automaticamente a planetas de otra persona.
 
 ## Comunidad y persistencia
 
+- Admin dispone de `admin-planetas.html` para comprobar origen, destino y propietario
+  antes de confirmar un traslado. La API requiere sesion de personal y rol `admin`;
+  un asesor o cliente no puede ejecutarla. Se vuelve a comprobar la identidad
+  numerica y alias esperados bajo bloqueo. La operacion reutiliza el traslado
+  completo y registra al administrador dentro de la misma transaccion; un fallo
+  de auditoria revierte tambien la propiedad y el contenido. No cambia claves,
+  no inicia sesion como el propietario ni fusiona cuentas de clientes y personal.
+
 - Cambiar de planeta: en el muro de un planeta disponible, una cuenta con planeta
   puede confirmar el traslado. Se conservan publicaciones y comentarios (con sus
   identificadores, reacciones y moderacion), siembras, construcciones, vitalidad,

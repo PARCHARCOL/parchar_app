@@ -86,6 +86,19 @@ async function setup(t) {
     });
     assert.equal(r.status, 200, JSON.stringify(r));
   };
+  const adminCall = async (
+    path,
+    { role = "admin", method = "GET", body = {} } = {},
+  ) => {
+    const res = {};
+    await community.handleAdmin(
+      { method, body },
+      res,
+      new URL("http://test/api/admin/planets/" + path),
+      role ? { staff: { id: 99, username: "administrator", role } } : null,
+    );
+    return res;
+  };
   const grant = async (
     id,
     visitor,
@@ -123,6 +136,7 @@ async function setup(t) {
     pool,
     wall,
     call,
+    adminCall,
     claim,
     grant,
     approve,
@@ -165,6 +179,171 @@ test("public search indexes claims atomically and never exposes account ids", as
       )
       .get().n,
     0,
+  );
+});
+
+test("administrative relocation rejects missing authentication and advisor roles", async (t) => {
+  const { claim, adminCall, db } = await setup(t);
+  await claim("3:1:0", 1);
+  for (const [role, status] of [
+    [null, 401],
+    ["asesor", 403],
+    ["client", 403],
+  ]) {
+    assert.equal(
+      (await adminCall("3:1:0?destination=1:0:1", { role })).status,
+      status,
+    );
+    assert.equal(
+      (
+        await adminCall("3:1:0/relocate", {
+          role,
+          method: "POST",
+          body: {
+            confirmed: true,
+            expectedOwnerId: 1,
+            expectedAlias: "Parcero 1",
+            toPlanetId: "1:0:1",
+          },
+        })
+      ).status,
+      status,
+    );
+  }
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM planet_moves").get().n, 0);
+});
+
+test("administrator relocation preserves the same owner and records an idempotent audited move", async (t) => {
+  const { claim, call, adminCall, db } = await setup(t);
+  await claim("3:1:0", 1);
+  const post = await call("/3:1:0/posts", {
+    method: "POST",
+    body: {
+      alias: "Jhon",
+      title: "Mi mensaje",
+      text: "Contenido que no debe borrarse.",
+      moderationConsent: true,
+    },
+  });
+  assert.equal(post.status, 201);
+  const preview = await adminCall("3:1:0?destination=1:0:1");
+  assert.equal(preview.status, 200);
+  assert.equal(preview.data.from.ownerId, 1);
+  assert.equal(preview.data.from.posts, 1);
+  assert.equal(preview.data.to.name, "Vormir");
+  assert.equal(preview.data.to.claimed, false);
+  const body = {
+    confirmed: true,
+    expectedOwnerId: preview.data.from.ownerId,
+    expectedAlias: preview.data.from.ownerAlias,
+    toPlanetId: preview.data.to.planetId,
+  };
+  const moved = await adminCall("3:1:0/relocate", { method: "POST", body });
+  assert.equal(moved.status, 200, JSON.stringify(moved));
+  assert.equal((await call("/me")).data.planetId, "1:0:1");
+  assert.equal((await call("/3:1:0")).data.claimed, false);
+  assert.equal(
+    db
+      .prepare("SELECT planet_id FROM planet_posts WHERE post_id=?")
+      .get(post.data.id).planet_id,
+    "1:0:1",
+  );
+  const audit = db
+    .prepare(
+      "SELECT m.*,o.staff_id,o.staff_username FROM planet_moves m JOIN planet_move_operators o ON o.move_id=m.id",
+    )
+    .get();
+  assert.equal(audit.client_id, 1);
+  assert.equal(audit.staff_id, "99");
+  assert.equal(audit.staff_username, "administrator");
+  assert.equal(
+    (await adminCall("3:1:0/relocate", { method: "POST", body })).data.replayed,
+    true,
+  );
+  assert.equal(
+    db.prepare("SELECT COUNT(*) AS n FROM planet_move_operators").get().n,
+    1,
+  );
+  assert.equal((await adminCall("1:0:1?destination=3:1:0")).data.from.posts, 1);
+});
+
+test("administrative moves recheck the exact owner, alias, confirmation and destination", async (t) => {
+  const { claim, call, adminCall, db } = await setup(t);
+  await claim("3:1:0", 1);
+  await claim("0:0:0", 2);
+  const valid = {
+    confirmed: true,
+    expectedOwnerId: 1,
+    expectedAlias: "Parcero 1",
+    toPlanetId: "1:0:1",
+  };
+  for (const [change, status] of [
+    [{ expectedOwnerId: 2 }, 409],
+    [{ expectedAlias: "Otra persona" }, 409],
+    [{ confirmed: false }, 400],
+    [{ expectedOwnerId: "1" }, 400],
+    [{ toPlanetId: "0:0:0" }, 409],
+    [{ toPlanetId: "3:1:0" }, 400],
+    [{ toPlanetId: "invalid" }, 400],
+  ])
+    assert.equal(
+      (
+        await adminCall("3:1:0/relocate", {
+          method: "POST",
+          body: { ...valid, ...change },
+        })
+      ).status,
+      status,
+    );
+  assert.equal((await adminCall("9:9:0?destination=1:0:1")).status, 404);
+  assert.equal(
+    (await adminCall("3:1:0/unknown", { method: "POST", body: valid })).status,
+    404,
+  );
+  assert.equal((await call("/me")).data.planetId, "3:1:0");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM planet_moves").get().n, 0);
+});
+
+test("administrative moves roll back ownership, content and directory when audit recording fails", async (t) => {
+  const { claim, call, adminCall, db } = await setup(t);
+  await claim("3:1:0", 1);
+  const post = await call("/3:1:0/posts", {
+    method: "POST",
+    body: {
+      alias: "Autor",
+      title: "Conservar",
+      text: "Este contenido no cambia si falla el traslado.",
+      moderationConsent: true,
+    },
+  });
+  const payload = db
+    .prepare("SELECT payload FROM creative_posts WHERE id=?")
+    .get(post.data.id).payload;
+  db.exec(
+    "CREATE TRIGGER operator_failure BEFORE INSERT ON planet_move_operators BEGIN SELECT RAISE(ABORT,'simulated_operator_failure'); END",
+  );
+  const moved = await adminCall("3:1:0/relocate", {
+    method: "POST",
+    body: {
+      confirmed: true,
+      expectedOwnerId: 1,
+      expectedAlias: "Parcero 1",
+      toPlanetId: "1:0:1",
+    },
+  });
+  assert.equal(moved.status, 500);
+  assert.equal((await call("/me")).data.planetId, "3:1:0");
+  assert.equal((await call("/1:0:1")).data.claimed, false);
+  assert.equal(
+    db
+      .prepare("SELECT payload FROM creative_posts WHERE id=?")
+      .get(post.data.id).payload,
+    payload,
+  );
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM planet_moves").get().n, 0);
+  assert.equal(
+    (await call("/search?q=parcero")).data.items[0].planetId,
+    "3:1:0",
   );
 });
 

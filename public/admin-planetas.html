@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trasladar planeta | Parchar</title>
+    <link rel="stylesheet" href="/creative-admin.css?v=1" />
+    <link rel="stylesheet" href="/admin-planetas.css?v=1" />
+  </head>
+  <body class="wall-moderation">
+    <header>
+      <a
+        class="wall-icon"
+        href="/creative-admin.html"
+        aria-label="Volver al muro administrativo"
+        title="Volver al muro administrativo"
+        ><img src="/assets/ui/arrow-left.svg" alt=""
+      /></a>
+      <h1>Trasladar planeta</h1>
+      <a href="/admin.html">Admin</a>
+    </header>
+    <main class="planet-admin">
+      <p id="planet-admin-status" role="status" aria-live="polite"></p>
+      <a id="planet-admin-login" href="/admin.html" hidden
+        >Iniciar sesion en Admin</a
+      >
+      <form id="planet-admin-form" hidden>
+        <fieldset id="planet-admin-fields">
+          <legend>Origen y destino</legend>
+          <div class="planet-admin-fields">
+            <label
+              >Codigo del planeta actual<input
+                id="planet-admin-from"
+                name="from"
+                required
+                maxlength="28"
+                autocomplete="off"
+                placeholder="3:1:0"
+            /></label>
+            <label
+              >Codigo del planeta de destino<input
+                id="planet-admin-to"
+                name="to"
+                required
+                maxlength="28"
+                autocomplete="off"
+                placeholder="1:0:1"
+            /></label>
+          </div>
+          <button type="submit">Comprobar traslado</button>
+        </fieldset>
+      </form>
+      <section
+        id="planet-admin-preview"
+        aria-labelledby="planet-admin-title"
+        hidden
+      >
+        <h2 id="planet-admin-title"></h2>
+        <dl id="planet-admin-summary"></dl>
+        <p>
+          Se conservan publicaciones, reacciones, conversaciones, permisos,
+          construcciones, siembras e inventario. El terreno sera el del destino
+          y el planeta anterior quedara libre.
+        </p>
+        <button id="planet-admin-confirm" type="button"></button>
+      </section>
+      <a id="planet-admin-result" hidden>Ver el planeta trasladado</a>
+    </main>
+    <script src="/admin-planetas.js?v=1"></script>
+  </body>
+</html>

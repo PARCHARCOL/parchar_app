@@ -6189,6 +6189,10 @@ const server =
           await planetCommunity.handle(req,res,requestUrl);
           return;
         }
+        if (pathname.startsWith("/api/admin/planets/")) {
+          await planetCommunity.handleAdmin(req, res, requestUrl, staffAuth);
+          return;
+        }
         if (pathname === "/api/creative" || pathname.startsWith("/api/creative/") || pathname === "/api/admin/creative" || pathname.startsWith("/api/admin/creative/")) {
           await creativeWall.handle(req, res, requestUrl, staffAuth);
           return;
