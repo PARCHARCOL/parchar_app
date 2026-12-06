@@ -25,6 +25,19 @@ no se borran ni se asignan automaticamente a planetas de otra persona.
 
 ## Comunidad y persistencia
 
+- Guia contextual: los primeros pasos aparecen sobre los controles del universo,
+  planeta y muro. Se pueden avanzar, retroceder u omitir con X/Escape, sin ejecutar
+  acciones de negocio. Los avances se guardan en el dispositivo por cuenta (o como
+  invitado), no en el servidor. Para repetir: informacion del cielo en el universo,
+  ajustes en el planeta y el boton de ayuda en el muro. El catalogo
+  `src/planet/guide-data.js` registra `id`, `scope`, `revision`, destino y condiciones;
+  una funcion nueva agrega un id y una modificada aumenta solo su revision. Asi
+  reaparecen unicamente mensajes pendientes o nuevos, sin reiniciar el recorrido.
+  El mapa permanece navegable y la guia se oculta en viajes, formularios y conversaciones.
+  Un paso especifico indica volver al universo, elegir otro planeta y pulsar
+  Visitar para viajar como cometa. Visitar no requiere autorizacion; modificar
+  contenido o realizar labores conserva los permisos existentes.
+
 - Admin dispone de `admin-planetas.html` para comprobar origen, destino y propietario
   antes de confirmar un traslado. La API requiere sesion de personal y rol `admin`;
   un asesor o cliente no puede ejecutarla. Se vuelve a comprobar la identidad

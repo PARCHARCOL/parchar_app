@@ -22,6 +22,7 @@ import Modal from "../spatial-wall/Modal";
 import { planetApi, planetPath, session, loginUrl } from "./community-api";
 import catalog from "../../lib/planet-works";
 import PrivateChat from "./PrivateChat";
+import { useGuide, GuideTour, GuideReplay } from "./Guide";
 const REACTIONS = [
   ["like", "Me gusta", ThumbsUp],
   ["love", "Me encanta", Heart],
@@ -54,6 +55,7 @@ export default function SocialPanel({
   onAvatarChat,
   initialDialogue,
 }) {
+  const guide = useGuide();
   const [data, setData] = useState(snapshot),
     [dashboard, setDashboard] = useState(null),
     [tab, setTab] = useState(initialDialogue ? "dialogue" : "posts"),
@@ -374,8 +376,12 @@ export default function SocialPanel({
             <button
               key={id}
               role="tab"
+              data-guide={`social-${id === "access" ? "permissions" : id}`}
               aria-selected={tab === id}
               onClick={() => {
+                guide?.complete(
+                  `social.${id === "access" ? "permissions" : id}`,
+                );
                 setTab(id);
                 setPostId(null);
                 setWriting(false);
@@ -408,6 +414,7 @@ export default function SocialPanel({
                 ? `De ${data.ownerAlias}`
                 : "Sin propietario"}
           </span>
+          <GuideReplay scope="social" compact />
           <button
             className="pl-small-icon"
             aria-label="Actualizar planeta"
@@ -418,6 +425,18 @@ export default function SocialPanel({
             <RefreshCw size={18} />
           </button>
         </div>
+        <GuideTour
+          scope="social"
+          inline
+          ready={!!data}
+          blocked={busy || writing || !!postId || tab === "dialogue"}
+          context={{
+            needsAccount: needLogin,
+            canClaim: !!data && !data.claimed && !data.myPlanetId,
+            claimed: !!data?.claimed,
+            owner,
+          }}
+        />
         {error && (
           <p role="alert" className="pl-social-error">
             {error}
@@ -429,7 +448,11 @@ export default function SocialPanel({
           </p>
         )}
         {needLogin && (
-          <a className="pl-social-primary" href={loginUrl(world.id)}>
+          <a
+            className="pl-social-primary"
+            data-guide="social-account"
+            href={loginUrl(world.id)}
+          >
             Iniciar sesion o crear cuenta
           </a>
         )}
@@ -438,7 +461,10 @@ export default function SocialPanel({
         ) : (
           <>
             {!data.claimed && (
-              <section className="pl-claim">
+              <section
+                className="pl-claim"
+                data-guide={needLogin ? undefined : "social-account"}
+              >
                 <h3>Este planeta esta disponible</h3>
                 {!needLogin && !data.myPlanetId ? (
                   <form

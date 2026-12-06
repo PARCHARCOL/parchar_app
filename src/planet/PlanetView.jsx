@@ -27,6 +27,7 @@ import { CARE_TASKS } from "./care-actions";
 import BackpackPanel from "./BackpackPanel";
 import catalog from "../../lib/planet-works";
 import AvatarConversation from "./AvatarConversation";
+import { useGuide, GuideTour, GuideReplay } from "./Guide";
 const PLACES = {
   casa: "Una casa junto al sendero del jardín.",
   fuente: "Agua y piedra en un rincón del planeta.",
@@ -34,6 +35,7 @@ const PLACES = {
   mirador: "Un mirador al otro lado del pequeño mundo.",
 };
 export default function PlanetView({ world, onExit, onNavigate }) {
+  const guide = useGuide();
   const host = useRef(null),
     engine = useRef(null),
     stick = useRef(null),
@@ -106,6 +108,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
     [],
   );
   async function openBag() {
+    if (!bag) guide?.complete("planet.bag");
     setAvatarChat(null);
     setBag((value) => !value);
     try {
@@ -211,6 +214,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
             onNear: setNear,
             onQuality: () => {},
             onPostSelect: (id) => {
+              guide?.complete("planet.wall");
               setAvatarChat(null);
               setDialogueContext(null);
               setSocialPost(id);
@@ -274,7 +278,11 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       <header className="pl-header">
         <button
           type="button"
-          onClick={onExit}
+          data-guide="planet-universe"
+          onClick={() => {
+            guide?.complete("planet.visit");
+            onExit();
+          }}
           className="pl-icon"
           title="Volver al universo"
           aria-label="Volver al universo"
@@ -290,10 +298,12 @@ export default function PlanetView({ world, onExit, onNavigate }) {
         </div>
         <button
           className="pl-icon"
+          data-guide="planet-wall"
           title="Muro del planeta"
           aria-label="Muro del planeta"
           disabled={!ready || !!error || !!task}
           onClick={() => {
+            guide?.complete("planet.wall");
             setAvatarChat(null);
             setDialogueContext(null);
             setSocialPost(null);
@@ -317,7 +327,12 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       </header>
       {ready && !error && (
         <>
-          <div className="pl-modes" role="group" aria-label="Vista del planeta">
+          <div
+            className="pl-modes"
+            data-guide="planet-walk"
+            role="group"
+            aria-label="Vista del planeta"
+          >
             <button
               aria-pressed={mode === "orbit"}
               disabled={!!task}
@@ -332,7 +347,10 @@ export default function PlanetView({ world, onExit, onNavigate }) {
             <button
               aria-pressed={mode === "walk"}
               disabled={!!task}
-              onClick={() => engine.current.setMode("walk")}
+              onClick={() => {
+                engine.current.setMode("walk");
+                guide?.complete("planet.walk");
+              }}
             >
               <Footprints size={19} />
               Recorrer
@@ -341,6 +359,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
           <div className="pl-tools">
             <button
               className="pl-icon"
+              data-guide="planet-bag"
               aria-label="Mochila"
               title="Mochila y labores"
               aria-expanded={bag}
@@ -524,6 +543,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       )}
       {settings && (
         <Modal title="Ajustes del planeta" onClose={() => setSettings(false)}>
+          <GuideReplay scope="planet" onOpen={() => setSettings(false)} />
           <fieldset className="pl-pet-choice">
             <legend>Mi mascota</legend>
             <div role="group" aria-label="Elegir mascota">
@@ -650,6 +670,12 @@ export default function PlanetView({ world, onExit, onNavigate }) {
           }}
         />
       )}
+      <GuideTour
+        scope="planet"
+        rootRef={host}
+        ready={ready && !error}
+        blocked={settings || social || !!place || bag || !!task || !!avatarChat}
+      />
       {avatarChat && (
         <AvatarConversation
           bubbleRef={bubbleRef}

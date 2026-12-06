@@ -21,6 +21,7 @@ import { planetApi, session } from "./community-api";
 import { useTravelFeed } from "./travel-api";
 import Modal from "../spatial-wall/Modal";
 import PlanetSearch from "./PlanetSearch";
+import { useGuide, GuideTour, GuideReplay } from "./Guide";
 
 export default function UniverseView({
   memory,
@@ -30,6 +31,11 @@ export default function UniverseView({
   onArrival,
   sharingFailed,
 }) {
+  const guide = useGuide();
+  const visit = (next) => {
+    guide?.completeScope("universe");
+    onVisit(next);
+  };
   const host = useRef(null),
     engine = useRef(null),
     [ready, setReady] = useState(false),
@@ -113,7 +119,7 @@ export default function UniverseView({
             onSave: (s) => {
               memory.current = s;
             },
-            onVisit,
+            onVisit: visit,
           });
         } catch (e) {
           console.error(e);
@@ -213,7 +219,7 @@ export default function UniverseView({
             className="pl-icon"
             title="Mi planeta"
             aria-label="Mi planeta"
-            onClick={() => onVisit(worldFromId(mine.planetId))}
+            onClick={() => visit(worldFromId(mine.planetId))}
           >
             <UserRound size={22} />
           </button>
@@ -226,13 +232,14 @@ export default function UniverseView({
             const next = worldFromId(id);
             if (next) {
               setSearching(false);
-              onVisit(next);
+              visit(next);
             }
           }}
         />
       )}
       {skyInfo && (
         <Modal title="Cielo del universo" onClose={() => setSkyInfo(false)}>
+          <GuideReplay scope="universe" onOpen={() => setSkyInfo(false)} />
           <p>
             Representacion artistica del espacio, no una carta astronomica. El
             cielo nocturno de los planetas conserva su mapa de NASA/Goddard SVS
@@ -277,6 +284,7 @@ export default function UniverseView({
         <>
           <div
             className="pl-modes pl-navigation-modes"
+            data-guide="universe-move"
             role="group"
             aria-label="Navegacion del universo"
           >
@@ -293,6 +301,7 @@ export default function UniverseView({
                 onClick={() => {
                   engine.current.setNavigation(mode);
                   setNavigation(mode);
+                  guide?.complete("universe.move");
                 }}
               >
                 <Icon size={21} />
@@ -336,6 +345,7 @@ export default function UniverseView({
           </div>
           <section
             className="pl-world-choice"
+            data-guide="universe-choose"
             aria-label="Planeta seleccionado"
           >
             <button
@@ -359,9 +369,10 @@ export default function UniverseView({
               <select
                 aria-label="Planetas cercanos"
                 value={selected?.id || ""}
-                onChange={(e) =>
-                  engine.current.selectWorld(e.target.value, true)
-                }
+                onChange={(e) => {
+                  engine.current.selectWorld(e.target.value, true);
+                  guide?.complete("universe.choose");
+                }}
               >
                 {!selected && <option value="">Elegir planeta</option>}
                 {worlds
@@ -386,11 +397,14 @@ export default function UniverseView({
               </small>
             </div>
             <button
+              data-guide="universe-enter"
+              aria-label="Visitar planeta"
+              title="Visitar planeta"
               onClick={() => engine.current.visit()}
               disabled={!selected}
               className="pl-enter"
             >
-              Entrar
+              Visitar
               <ArrowRight size={18} />
             </button>
           </section>
@@ -443,14 +457,20 @@ export default function UniverseView({
           getPosition={() => [0, 1, 0]}
           onLocate={() => {
             setManage(false);
-            onVisit(selected);
+            visit(selected);
           }}
           onNavigate={(id) => {
             setManage(false);
-            onVisit(worldFromId(id));
+            visit(worldFromId(id));
           }}
         />
       )}
+      <GuideTour
+        scope="universe"
+        rootRef={host}
+        ready={ready && !!selected && !error}
+        blocked={manage || skyInfo || searching || !!journey}
+      />
     </div>
   );
 }
