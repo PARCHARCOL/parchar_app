@@ -135,7 +135,7 @@ test("Muro opens the universe directly and legacy artifacts remain intact but ar
     html = fs.readFileSync(path.join(publicPath, "creative.html"), "utf8"),
     sw = fs.readFileSync(path.join(publicPath, "service-worker.js"), "utf8");
   assert.match(html, /id="planet-root"/);
-  assert.match(html, /planet\.bundle\.js\?v=15/);
+  assert.match(html, /planet\.bundle\.js\?v=16/);
   assert.doesNotMatch(html, /spatial-wall\.bundle|creative-3d|creative-world/);
   const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
   assert.doesNotMatch(precache, /spatial-wall\.bundle|planet\.bundle/);

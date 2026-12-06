@@ -4,6 +4,7 @@ import UniverseView from "./UniverseView";
 import { defaultMapState, worldFromId } from "./worlds";
 import { announceJourney } from "./travel-api";
 import rules from "../../lib/planet-travel-rules";
+import { bindPlanetViewport } from "./viewport";
 
 const fromHash = () =>
   worldFromId(new URLSearchParams(location.hash.slice(1)).get("world"));
@@ -15,6 +16,7 @@ export default function App() {
     activeJourney = useRef(null),
     report = useRef(null),
     memory = useRef(world ? defaultMapState(world) : null);
+  useEffect(() => bindPlanetViewport(document.body, window), []);
   useEffect(() => {
     const back = () => {
       report.current?.();

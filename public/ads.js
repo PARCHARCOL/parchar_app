@@ -213,9 +213,16 @@ function configureAdVideo(
   loop = false
 ) {
   video.muted = true;
+  video.defaultMuted = true;
   video.autoplay = true;
   video.loop = loop;
   video.playsInline = true;
+  video.setAttribute("playsinline", "");
+  video.setAttribute("webkit-playsinline", "");
+  video.setAttribute("controlslist", "nofullscreen noremoteplayback");
+  video.controls = false;
+  video.disablePictureInPicture = true;
+  video.disableRemotePlayback = true;
   video.preload = "metadata";
 }
 

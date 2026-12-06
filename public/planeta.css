@@ -1,10 +1,14 @@
 .planet-body {
   --ad-height: 62.5px;
+  --pl-viewport-fallback: 100vh;
   --pl-ink: #fff7ff;
   --pl-panel: #39224ef0;
   margin: 0;
-  padding: 0 0 calc(var(--ad-height) + env(safe-area-inset-bottom, 0px));
-  height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  height: var(--pl-viewport-height, var(--pl-viewport-fallback));
+  min-height: 0;
   overflow: hidden;
   background: #be90c9;
   color: var(--pl-ink);
@@ -12,6 +16,9 @@
     16px/1.5 "Trebuchet MS",
     "Segoe UI",
     sans-serif;
+}
+@supports (height: 100dvh) {
+  .planet-body { --pl-viewport-fallback: 100dvh; }
 }
 .planet-body * {
   box-sizing: border-box;
@@ -70,7 +77,7 @@
 .pl-avatar-conversation > header strong { flex: 1; display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 400; color: #65596d; }
 .pl-avatar-conversation .pl-small-icon { min-width: 36px; min-height: 36px; padding: 6px; color: #65596d; background: transparent; border: 0; border-radius: 50%; }
 .pl-avatar-conversation .pl-small-icon:hover { background: #f2edf6; }
-.pl-avatar-chat-body { max-height: min(280px,calc(100dvh - var(--ad-height) - 158px)); overflow: auto; overscroll-behavior: contain; padding: 6px 18px 16px; border-radius: 0 0 28px 26px; scrollbar-width: thin; }
+.pl-avatar-chat-body { max-height: min(280px,calc(var(--pl-viewport-height, var(--pl-viewport-fallback)) - var(--ad-height) - 158px)); overflow: auto; overscroll-behavior: contain; padding: 6px 18px 16px; border-radius: 0 0 28px 26px; scrollbar-width: thin; }
 .pl-avatar-conversation .pl-chat-privacy { display: none; }
 .pl-avatar-conversation .pl-chat-history { margin: 0 0 8px; }
 .pl-avatar-conversation .pl-chat-history li { padding: 0; max-width: 100%; background: transparent; align-self: stretch; border-radius: 0; font-size: 17px; line-height: 1.45; }
@@ -131,6 +138,10 @@
 .pl-app {
   height: 100%;
   min-height: 0;
+}
+#planet-root {
+  position: relative;
+  grid-row: 1;
 }
 .pl-app {
   position: relative;
@@ -414,7 +425,7 @@
   margin: 0 auto;
   width: min(680px, calc(100% - 24px));
   max-height: calc(
-    100dvh - var(--ad-height) - env(safe-area-inset-bottom, 0px) - 24px
+    var(--pl-viewport-height, var(--pl-viewport-fallback)) - var(--ad-height) - env(safe-area-inset-bottom, 0px) - 24px
   );
 }
 .pl-social-tabs {
@@ -763,7 +774,7 @@
   padding: 20px;
   width: min(430px, calc(100% - 24px));
   max-height: calc(
-    100dvh - var(--ad-height) - env(safe-area-inset-bottom, 0px) - 24px
+    var(--pl-viewport-height, var(--pl-viewport-fallback)) - var(--ad-height) - env(safe-area-inset-bottom, 0px) - 24px
   );
   overflow: auto;
   background: #39224f;
@@ -873,18 +884,23 @@
   line-height: 1.7;
 }
 .planet-body > .ad-banner {
-  position: fixed;
-  bottom: env(safe-area-inset-bottom, 0px);
-  left: 0;
-  right: 0;
+  position: relative !important;
+  inset: auto;
+  grid-row: 2;
   width: 100%;
+  max-width: none;
   height: var(--ad-height);
   min-height: var(--ad-height);
+  max-height: var(--ad-height);
+  contain: layout paint;
+  isolation: isolate;
+  overflow: hidden;
   margin: 0;
   border: 0;
   border-radius: 0;
 }
 .planet-body.ad-disabled {
+  --ad-height: 0px;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 @media (min-width: 1000px) {
