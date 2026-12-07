@@ -48,7 +48,7 @@ test("directory labels and client world names share the same address and seed ru
         assert.equal(worldFromId(id).id, canonicalPlanetId(id));
       }
 });
-test("planet messages use bounded landscape markers and cannot be selected through the far hemisphere", async () => {
+test("planet publications orbit as selectable moons while short thoughts stay on the surface", async () => {
   const THREE = await import("three");
   const context2d = new Proxy(
     { measureText: (text) => ({ width: text.length * 12 }) },
@@ -73,13 +73,27 @@ test("planet messages use bounded landscape markers and cannot be selected throu
     }),
   };
   markers.set([
-    { id: "front", status: "activo", normal: [0, 1, 0] },
-    { id: "back", status: "activo", normal: [0, -1, 0] },
+    { id: "front", status: "activo", kind: "post", normal: [0, 1, 0] },
+    { id: "back", status: "activo", kind: "post", normal: [0, -1, 0] },
     { id: "pending", status: "pendiente", normal: [0, 1, 0] },
   ]);
-  assert.equal(scene.children[0].count, 2);
-  assert.equal(markers.pick(500, 500, canvas, camera), "front");
+  assert.equal(markers.getMoonCount(), 2);
+  scene.updateMatrixWorld(true);
+  let moon;
+  scene.traverse((object) => {
+    if (object.userData.planetPostId === "front") moon = object;
+  });
+  const target = moon.getWorldPosition(new THREE.Vector3());
+  camera.position.copy(target.clone().normalize().multiplyScalar(100));
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  const visible = target.clone().project(camera);
+  assert.equal(
+    markers.pick((visible.x + 1) * 500, (1 - visible.y) * 500, canvas, camera),
+    "front",
+  );
   markers.set([{ id: "hidden", status: "activo", normal: [0, -1, 0] }]);
+  assert.equal(markers.getMoonCount(), 1);
   assert.equal(markers.pick(500, 500, canvas, camera), null);
   markers.set(
     Array.from({ length: 100 }, (_, i) => ({
@@ -91,17 +105,12 @@ test("planet messages use bounded landscape markers and cannot be selected throu
   assert.ok(
     scene.children
       .filter((o) => o.isInstancedMesh)
-      .every((o) => o.count === 30),
+      .every((o) => o.count === 0),
   );
-  assert.equal(scene.children.filter((o) => o.isMesh && !o.isInstancedMesh).length, 30);
+  assert.equal(markers.getMoonCount(), 12);
   markers.set([]);
   assert.equal(markers.pick(500, 500, canvas, camera), null);
-  scene.traverse((o) => {
-    o.geometry?.dispose();
-    if (Array.isArray(o.material)) o.material.forEach((material) => material.dispose());
-    else o.material?.dispose();
-    o.dispose?.();
-  });
+  markers.dispose();
 });
 test("radial gravity keeps a walking body on the surface through a complete revolution", () => {
   const walker = createWalker();

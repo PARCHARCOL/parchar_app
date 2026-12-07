@@ -116,16 +116,16 @@ test("legacy browsers use innerHeight when VisualViewport is missing", () => {
   assert.equal(f.properties.get("--pl-viewport-height"), "390px");
   dispose();
 });
-test("planet advertising occupies a bounded layout row and videos request inline playback", () => {
+test("planet advertising stays fixed above the canvas and videos request inline playback", () => {
   const css = fs.readFileSync(
       path.join(__dirname, "../public/planeta.css"),
       "utf8",
     ),
     ads = fs.readFileSync(path.join(__dirname, "../public/ads.js"), "utf8");
-  assert.match(css, /grid-template-rows: minmax\(0, 1fr\) auto/);
   const banner = css.match(/\.planet-body > \.ad-banner\s*\{([^}]+)\}/)[1];
-  assert.match(banner, /position: relative !important/);
-  assert.match(banner, /grid-row: 2/);
+  assert.match(banner, /position: fixed !important/);
+  assert.match(banner, /z-index: 1000/);
+  assert.match(banner, /inset: auto 0 0/);
   assert.match(banner, /max-height: var\(--ad-height\)/);
   assert.match(banner, /overflow: hidden/);
   assert.match(ads, /video\.defaultMuted = true/);

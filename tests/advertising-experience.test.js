@@ -22,7 +22,9 @@ test("an advertiser destination requires an in-app confirmation before opening e
 
 test("the planet banner keeps a compact cosmic treatment and identifies sponsored content", () => {
   assert.match(planetStyles, /planet-body > \.ad-banner\.ad-compact/);
-  assert.match(planetStyles, /#6ddfd6/);
+  assert.match(planetStyles, /position: fixed !important/);
+  assert.match(planetStyles, /z-index: 1000/);
+  assert.match(planetStyles, /#83ede0a8/);
   assert.match(ads, /pill\.textContent = "Anuncio"/);
   assert.match(styles, /\.parchar-ad-preview/);
 });

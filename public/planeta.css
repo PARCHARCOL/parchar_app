@@ -275,7 +275,7 @@
 .pl-tools {
   position: absolute;
   right: 14px;
-  bottom: 16px;
+  bottom: calc(var(--ad-height) + 16px);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -283,7 +283,7 @@
 .planet-body .pl-joystick {
   position: absolute;
   left: 16px;
-  bottom: 20px;
+  bottom: calc(var(--ad-height) + 20px);
   width: 106px;
   height: 106px;
   border: 1px solid #f4d9ffb0;
@@ -905,11 +905,13 @@
   line-height: 1.7;
 }
 .planet-body > .ad-banner {
-  position: relative !important;
-  inset: auto;
-  grid-row: 2;
-  width: 100%;
-  max-width: none;
+  position: fixed !important;
+  z-index: 1000;
+  inset: auto 0 0;
+  left: 0;
+  right: 0;
+  width: 100vw;
+  max-width: 100vw;
   height: var(--ad-height);
   min-height: var(--ad-height);
   max-height: var(--ad-height);
@@ -917,8 +919,10 @@
   isolation: isolate;
   overflow: hidden;
   margin: 0;
-  border: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border: 1px solid #83ede0a8;
   border-radius: 0;
+  box-shadow: 0 -5px 20px #09051d66;
 }
 .planet-body.ad-disabled {
   --ad-height: 0px;
@@ -933,11 +937,11 @@
   }
   .pl-tools {
     right: 20px;
-    bottom: 20px;
+    bottom: calc(var(--ad-height) + 20px);
   }
   .pl-joystick {
     left: 22px;
-    bottom: 24px;
+    bottom: calc(var(--ad-height) + 24px);
   }
 }
 @media (max-width: 350px) {
@@ -1062,8 +1066,8 @@
 
 body.planet-body > .ad-banner.ad-compact:not([hidden]) {
   isolation: isolate;
-  border: 1px solid #6ddfd6a6;
-  border-radius: 8px;
+  border: 1px solid #83ede0a8;
+  border-radius: 0;
   background:
     radial-gradient(ellipse at 0% 50%, #35c9df2c, transparent 38%),
     linear-gradient(110deg, #100d2d, #1b1740 52%, #101029);
