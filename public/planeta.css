@@ -339,7 +339,7 @@
 }
 .pl-world-choice {
   position: absolute;
-  bottom: 20px;
+  bottom: calc(var(--ad-height) + 10px);
   left: 50%;
   transform: translateX(-50%);
   width: min(390px, calc(100% - 110px));
@@ -355,7 +355,7 @@
 }
 .pl-travel-status {
   position: absolute;
-  bottom: 20px;
+  bottom: calc(var(--ad-height) + 10px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -927,6 +927,12 @@
 .planet-body.ad-disabled {
   --ad-height: 0px;
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+body.planet-body[data-spatial-ad="true"] {
+  --ad-height: 0px;
+}
+body.planet-body[data-spatial-ad="true"] > .ad-banner {
+  display: none !important;
 }
 @media (min-width: 1000px) {
   .planet-body {

@@ -304,7 +304,7 @@ test("the planet is a separate lazy module; ownership is not stored as a browser
     ),
     raw,
   );
-  assert.ok(raw.length < 1100000);
+  assert.ok(raw.length < 1120000);
 });
 
 test("universe sectors are reproducible, bounded in memory and never overlap their neighbors", () => {

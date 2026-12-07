@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -43,6 +43,8 @@ export default function UniverseView({
     [selected, setSelected] = useState(null),
     [worlds, setWorlds] = useState([]),
     [availability, setAvailability] = useState(null),
+    [spatialAd, setSpatialAd] = useState(null),
+    [spatialAdOpen, setSpatialAdOpen] = useState(false),
     [mine, setMine] = useState(null),
     [manage, setManage] = useState(false),
     [revision, setRevision] = useState(0),
@@ -55,6 +57,27 @@ export default function UniverseView({
     journeyRef = useRef(journey);
   journeyRef.current = journey;
   useTravelFeed(engine, ready, manage);
+  useLayoutEffect(() => {
+    document.body.dataset.spatialAd = "true";
+    document.querySelector(".planet-body > .ad-banner video")?.pause();
+    return () => {
+      delete document.body.dataset.spatialAd;
+      window.refreshParcharAds?.();
+    };
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/public/feature?slot=universe", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => setSpatialAd(data?.banner?.enabled ? data.banner : null))
+      .catch((error) => {
+        if (error.name !== "AbortError") setSpatialAd(null);
+      });
+    return () => controller.abort();
+  }, []);
   const ids = worlds.map((w) => w.id).join(",");
   useEffect(() => {
     if (!ids || journey) return;
@@ -97,6 +120,10 @@ export default function UniverseView({
       engine.current?.setConditions(Object.values(availability));
   }, [ready, availability]);
   useEffect(() => {
+    if (!ready) return;
+    engine.current?.setAdvertisement(spatialAd);
+  }, [ready, spatialAd]);
+  useEffect(() => {
     let alive = true;
     import("./universe-scene")
       .then(({ createUniverse }) => {
@@ -120,6 +147,9 @@ export default function UniverseView({
               memory.current = s;
             },
             onVisit: visit,
+            onAdvertisement: () => {
+              if (alive) setSpatialAdOpen(true);
+            },
           });
         } catch (e) {
           console.error(e);
@@ -236,6 +266,28 @@ export default function UniverseView({
             }
           }}
         />
+      )}
+      {spatialAdOpen && spatialAd && (
+        <Modal
+          title={`${spatialAd.advertiserName || spatialAd.title || "Pauta"} en el universo`}
+          onClose={() => setSpatialAdOpen(false)}
+        >
+          <p>{spatialAd.message || "Conoce esta pauta de Parchar."}</p>
+          <p>La pauta se abre primero en la vista segura de Parchar.</p>
+          {spatialAd.targetUrl && (
+            <button
+              type="button"
+              className="pl-enter"
+              onClick={() => {
+                setSpatialAdOpen(false);
+                window.openParcharAdPreview?.(spatialAd.targetUrl, spatialAd);
+              }}
+            >
+              Ver pauta
+              <ArrowRight size={18} />
+            </button>
+          )}
+        </Modal>
       )}
       {skyInfo && (
         <Modal title="Cielo del universo" onClose={() => setSkyInfo(false)}>
@@ -391,7 +443,7 @@ export default function UniverseView({
               <small className="pl-world-owner">
                 {selected && availability
                   ? availability[selected.id]
-                    ? `De ${availability[selected.id].alias}`
+                    ? `${availability[selected.id].alias}${availability[selected.id].publications ? ` · ${availability[selected.id].publications} publicaciones en lunas` : ""}`
                     : "Disponible"
                   : "Disponibilidad por consultar"}
               </small>

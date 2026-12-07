@@ -28,7 +28,7 @@ import { orbitalPosition } from "./orbits";
 
 export function createUniverse(
   host,
-  { state, onReady, onError, onSelect, onCatalog, onSave, onVisit },
+  { state, onReady, onError, onSelect, onCatalog, onSave, onVisit, onAdvertisement },
 ) {
   const small = host.clientWidth < 700,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -151,6 +151,54 @@ export function createUniverse(
     );
   scene.add(orbitLines);
   const comets = createComets(scene, stellarTextures.halo);
+  const activityMoons = makePool(
+    new THREE.SphereGeometry(1, 10, 8),
+    new THREE.MeshBasicMaterial({ color: "#b4fff5" }),
+    108,
+  );
+  const adCanvas = document.createElement("canvas");
+  adCanvas.width = 1200;
+  adCanvas.height = 600;
+  const adContext = adCanvas.getContext("2d");
+  const adTexture = new THREE.CanvasTexture(adCanvas);
+  adTexture.colorSpace = THREE.SRGBColorSpace;
+  const adMaterial = new THREE.MeshBasicMaterial({
+    map: adTexture,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const spatialAd = new THREE.Mesh(new THREE.PlaneGeometry(300, 150), adMaterial);
+  spatialAd.visible = false;
+  spatialAd.userData.isSpatialAdvertisement = true;
+  scene.add(spatialAd);
+  let adImage = null,
+    adBanner = null;
+  function drawSpatialAdvertisement() {
+    const ctx = adContext;
+    if (!ctx) return;
+    ctx.fillStyle = "#07121f";
+    ctx.fillRect(0, 0, 1200, 600);
+    if (adImage?.complete && adImage.naturalWidth) {
+      const scale = Math.max(1200 / adImage.width, 600 / adImage.height);
+      ctx.drawImage(adImage, (1200 - adImage.width * scale) / 2, (600 - adImage.height * scale) / 2, adImage.width * scale, adImage.height * scale);
+    }
+    ctx.fillStyle = "#03101d77";
+    ctx.fillRect(0, 0, 1200, 600);
+    ctx.strokeStyle = "#7cf3ef";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, 1184, 584);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 65px system-ui, sans-serif";
+    ctx.textBaseline = "top";
+    ctx.fillText(String(adBanner?.advertiserName || adBanner?.title || "Parchar").slice(0, 28), 48, 150, 1000);
+    ctx.font = "500 34px system-ui, sans-serif";
+    ctx.fillText(String(adBanner?.message || "Descubre esta marca").slice(0, 76), 50, 245, 1000);
+    ctx.fillStyle = "#ffda78";
+    ctx.font = "700 28px system-ui, sans-serif";
+    ctx.fillText("PUBLICIDAD · Toca para conocer la pauta", 50, 520);
+    adTexture.needsUpdate = true;
+  }
+  drawSpatialAdvertisement();
   const marker = new THREE.Mesh(
     new THREE.TorusGeometry(1, 0.027, 6, 64),
     new THREE.MeshBasicMaterial({ color: "#ffda78" }),
@@ -331,12 +379,14 @@ export function createUniverse(
     let ni = 0,
       fi = 0,
       ri = 0,
-      ti = 0;
+      ti = 0,
+      mi = 0;
     const identity = new THREE.Quaternion();
     for (const w of worlds) {
       const pos = relative(w),
         style = BIOMES[w.biome],
-        dryness = 1 - (conditions.get(w.id) ?? 100) / 100;
+        worldStatus = conditions.get(w.id) || {},
+        dryness = 1 - (worldStatus.health ?? 100) / 100;
       const pool = closeIds.has(w.id) ? near : far,
         index = closeIds.has(w.id) ? ni++ : fi++,
         system = systemForWorld(w),
@@ -355,6 +405,17 @@ export function createUniverse(
         .getAttribute("stellarPosition")
         .setXYZ(index, star.x, star.y, star.z);
       bindOrbit(pool, index, w);
+      if (worldStatus.publications > 0) {
+        place(
+          activityMoons,
+          mi,
+          pos.clone().add(new THREE.Vector3(w.radius * 1.65, w.radius * 0.45, 0)),
+          Math.max(1.8, w.radius * 0.14),
+          identity,
+          "#b4fff5",
+        );
+        bindOrbit(activityMoons, mi++, w);
+      }
       const tint = color
         .set(system.star.tint)
         .multiplyScalar(
@@ -379,7 +440,7 @@ export function createUniverse(
         pos = relative(w),
         layout = createLayout(w.seed, style),
         scale = w.radius / 18,
-        dryness = 1 - (conditions.get(w.id) ?? 100) / 100;
+        dryness = 1 - ((conditions.get(w.id) || {}).health ?? 100) / 100;
       const n = layout.landmarks[1].normal,
         q = new THREE.Quaternion().setFromUnitVectors(axis, n);
       place(water, i, pos, w.radius, q, style.water);
@@ -446,6 +507,7 @@ export function createUniverse(
       [trunks, ti],
       [crowns, ti],
       [rings, ri],
+      [activityMoons, mi],
     ]) {
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
@@ -646,6 +708,13 @@ export function createUniverse(
       marker.scale.setScalar(w.radius * 1.18);
       marker.quaternion.copy(camera.quaternion);
     }
+    spatialAd.visible = Boolean(adBanner?.enabled && w);
+    if (spatialAd.visible && w) {
+      spatialAd.position
+        .copy(relative(w))
+        .add(new THREE.Vector3(w.radius * 2.8 + 135, w.radius * 1.3 + 65, 0));
+      spatialAd.quaternion.copy(camera.quaternion);
+    }
     if (dirty) {
       const active =
         (w && systems.find((s) => s.id === w.systemId)) ||
@@ -742,6 +811,9 @@ export function createUniverse(
           raycaster.setFromCamera(pointer, camera);
           let chosen = null,
             distance = Infinity;
+          const adHit = spatialAd.visible
+            ? raycaster.intersectObject(spatialAd, false)[0]?.distance ?? Infinity
+            : Infinity;
           for (const w of worlds) {
             sphere.center.copy(relative(w));
             sphere.radius = w.radius;
@@ -765,7 +837,8 @@ export function createUniverse(
               }
             }
           }
-          if (star) focusSystem(star.id);
+          if (adHit < distance) onAdvertisement?.(adBanner);
+          else if (star) focusSystem(star.id);
           else if (chosen) selectWorld(chosen.id);
         }
         drag = null;
@@ -899,10 +972,43 @@ export function createUniverse(
     selectWorld,
     focusSystem,
     setConditions: (items) => {
-      conditions = new Map(
-        items.map((p) => [p.planetId, Math.max(0, Math.min(100, p.health))]),
-      );
+      conditions = new Map(items.map((p) => [p.planetId, p]));
       refresh(true);
+    },
+    setAdvertisement: (banner) => {
+      adBanner = banner?.enabled ? banner : null;
+      adImage = null;
+      let imagePath = String(adBanner?.mediaPath || adBanner?.logoPath || adBanner?.productPath || "");
+      if (/\.(mp4|mov|webm)(\?.*)?$/i.test(imagePath)) {
+        try {
+          const url = new URL(imagePath, location.href);
+          if (url.hostname === "res.cloudinary.com" && url.pathname.includes("/video/upload/")) {
+            url.pathname = url.pathname.replace(/\.(mp4|mov|webm)$/i, ".jpg");
+            imagePath = url.toString();
+          } else imagePath = "";
+        } catch {
+          imagePath = "";
+        }
+      }
+      if (imagePath) {
+        const image = new Image();
+        image.crossOrigin = "anonymous";
+        image.onload = () => {
+          if (adBanner) {
+            adImage = image;
+            drawSpatialAdvertisement();
+            dirty = true;
+          }
+        };
+        image.onerror = () => {
+          adImage = null;
+          drawSpatialAdvertisement();
+        };
+        image.src = imagePath;
+      }
+      drawSpatialAdvertisement();
+      spatialAd.visible = Boolean(adBanner);
+      dirty = true;
     },
     snapshot,
     setNavigation(mode) {
@@ -965,6 +1071,7 @@ export function createUniverse(
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       stellarTextures.dispose();
+      adTexture.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();

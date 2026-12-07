@@ -704,6 +704,11 @@ function openAdPreview(targetUrl, campaignId) {
   if (!dialog.open) dialog.showModal();
 }
 
+window.openParcharAdPreview = (targetUrl, campaign) => {
+  activeAdBanner = campaign || null;
+  openAdTarget(targetUrl, campaign?.id, true);
+};
+
 function bindAdBannerClick() {
   if (
     !adBanner ||
@@ -775,7 +780,7 @@ function bindAdRequestButtons() {
 }
 
 async function loadAdBanner() {
-  if (!adBanner) {
+  if (!adBanner || document.body.dataset.spatialAd) {
     return;
   }
 
@@ -800,6 +805,7 @@ async function loadAdBanner() {
       { cache: "no-store" }
     );
     const data = await response.json();
+    if (document.body.dataset.spatialAd) return;
     if (!response.ok) {
       throw new Error(data.error || "No se pudo cargar publicidad.");
     }
@@ -1197,8 +1203,18 @@ async function loadAdBanner() {
 function initializeAds() {
   bindAdRequestButtons();
   bindAdBannerClick();
-  loadAdBanner();
+  if (
+    location.pathname === "/planeta.html" &&
+    !new URLSearchParams(location.hash.slice(1)).has("world")
+  ) {
+    document.body.dataset.spatialAd = "true";
+  }
+  if (!document.body.dataset.spatialAd) loadAdBanner();
 }
+
+window.refreshParcharAds = () => {
+  if (!document.body.dataset.spatialAd) loadAdBanner();
+};
 
 if (document.readyState === "loading") {
   document.addEventListener(

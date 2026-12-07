@@ -707,6 +707,7 @@ test("one freely chosen planet per account, one owner per planet, no private ids
   assert.equal(state.inventory.water, 8);
   const publicRows = (await call("?ids=0:0:0,1:0:0", { actor: 0 })).data;
   assert.equal(publicRows.items.length, 1);
+  assert.equal(publicRows.items[0].publications, 0);
   assert.doesNotMatch(JSON.stringify(publicRows), /client_id|author_id/);
   assert.equal(
     (await call("/2:0:0/claim", { actor: 0, method: "POST" })).status,
@@ -795,6 +796,10 @@ test("publications use moderation, comments and one idempotent reaction per acco
   );
   assert.ok(queue.data.items.some((p) => p.id === id));
   await approve(id);
+  assert.equal(
+    (await call("?ids=0:0:0", { actor: 0 })).data.items[0].publications,
+    1,
+  );
   assert.equal((await call("/0:0:0/posts/" + id, { actor: 0 })).data.id, id);
   await call("/0:0:0/posts/" + id + "/reaction", {
     actor: 2,
