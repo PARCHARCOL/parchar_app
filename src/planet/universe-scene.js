@@ -25,6 +25,7 @@ import {
 import { createComets } from "./comets";
 import { pointOnJourney } from "./travel-path";
 import { orbitalPosition } from "./orbits";
+import { createIncompleteHoneycomb } from "./spatial-ad-mesh.cjs";
 
 export function createUniverse(
   host,
@@ -178,36 +179,23 @@ export function createUniverse(
   adGeometry.computeBoundingSphere();
   const spatialAd = new THREE.Mesh(adGeometry, adMaterial),
     spatialAdGroup = new THREE.Group();
-  const adGrid = [];
-  for (let column = 0; column <= 12; column++) {
-    const x = column / 12 - 0.5,
-      z = -0.12 * (1 - 4 * x * x);
-    adGrid.push(x, -0.29, z, x, 0.29, z);
-  }
-  for (let row = 0; row <= 4; row++) {
-    const y = (row / 4 - 0.5) * 0.58;
-    for (let column = 0; column < 24; column++) {
-      const x1 = column / 24 - 0.5,
-        x2 = (column + 1) / 24 - 0.5;
-      adGrid.push(
-        x1, y, -0.12 * (1 - 4 * x1 * x1),
-        x2, y, -0.12 * (1 - 4 * x2 * x2),
-      );
-    }
-  }
-  const adGridGeometry = new THREE.BufferGeometry();
-  adGridGeometry.setAttribute("position", new THREE.Float32BufferAttribute(adGrid, 3));
-  const adGridMesh = new THREE.LineSegments(
-    adGridGeometry,
+  const adHoneycomb = createIncompleteHoneycomb(1, 0.58),
+    adHoneycombGeometry = new THREE.BufferGeometry();
+  adHoneycombGeometry.setAttribute(
+    "position",
+    new THREE.BufferAttribute(adHoneycomb.positions, 3),
+  );
+  const adHoneycombMesh = new THREE.LineSegments(
+    adHoneycombGeometry,
     new THREE.LineBasicMaterial({
       color: "#9be9ed",
       transparent: true,
-      opacity: 0.3,
+      opacity: 0.34,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),
   );
-  spatialAdGroup.add(spatialAd, adGridMesh);
+  spatialAdGroup.add(spatialAd, adHoneycombMesh);
   spatialAdGroup.visible = false;
   spatialAd.visible = false;
   spatialAd.userData.isSpatialAdvertisement = true;
