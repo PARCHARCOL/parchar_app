@@ -17,6 +17,7 @@ import {
   RefreshCw,
   MapPin,
   ArrowRightLeft,
+  ImagePlus,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
 import { planetApi, planetPath, session, loginUrl } from "./community-api";
@@ -295,15 +296,29 @@ export default function SocialPanel({
     );
   }
   function postBody(p, detail = false) {
+    const postTypeLabel =
+      p.kind === "story"
+        ? "Estado · 24 h"
+        : p.kind === "thought"
+          ? "Pensamiento"
+          : "Publicacion";
     return (
-      <article key={p.id} className="pl-social-post">
+      <article key={p.id} className={`pl-social-post pl-social-post-${p.kind || "post"}`}>
         <header>
           <strong>{p.alias}</strong>
-          <time dateTime={p.createdAt}>
-            {new Date(p.createdAt).toLocaleDateString("es-CO")}
-          </time>
+          <span className="pl-post-heading-meta">
+            <span className="pl-post-kind">{postTypeLabel}</span>
+            <time dateTime={p.createdAt}>
+              {p.kind === "story" && p.timeRemainingMs > 0
+                ? ` ${Math.max(1, Math.ceil(p.timeRemainingMs / 3600000))} h`
+                : new Date(p.createdAt).toLocaleDateString("es-CO")}
+            </time>
+          </span>
         </header>
-        <h3>{p.title}</h3>
+        {p.kind !== "thought" && <h3>{p.title}</h3>}
+        {p.mediaUrl && (
+          <img className="pl-post-image" src={p.mediaUrl} alt={`Imagen compartida por ${p.alias}`} loading="lazy" />
+        )}
         <p>{p.text}</p>
         {p.status === "activo" && onFocusPost && (
           <button className="pl-text-command" onClick={() => onFocusPost(p)}>
@@ -633,17 +648,30 @@ export default function SocialPanel({
                         <MessageForm
                           publicName={publicName}
                           busy={busy}
+                          maxThoughtLength={180}
                           onSubmit={async (body) => {
                             const r = await run(
-                              () =>
-                                send(path + "/posts", {
-                                  ...body,
+                              async () => {
+                                let mediaId;
+                                if (body.file) {
+                                  const form = new FormData();
+                                  form.append("file", body.file);
+                                  mediaId = (await planetApi(path + "/media", {
+                                    method: "POST",
+                                    body: form,
+                                  })).id;
+                                }
+                                const { file, ...fields } = body;
+                                return send(path + "/posts", {
+                                  ...fields,
+                                  ...(mediaId ? { mediaId } : {}),
                                   alias,
                                   normal: getPosition(),
-                                }),
+                                });
+                              },
                               (value) =>
                                 value.moderation === "automatic"
-                                  ? "Mensaje recibido. Se publicara al superar los filtros automaticos."
+                                  ? "Recibido. Se mostrara cuando termine la comprobacion automatica."
                                   : "Este mensaje necesita una comprobacion adicional.",
                             );
                             if (r) {
@@ -978,12 +1006,15 @@ function AccessDecision({ request: r, busy, onDecision }) {
     </div>
   );
 }
-function MessageForm({ comment = false, publicName, busy, onSubmit }) {
+function MessageForm({ comment = false, publicName, busy, onSubmit, maxThoughtLength = 180 }) {
   const consentKey = session().client?.id
     ? `parchar_moderation_consent_v2_${session().client.id}`
     : null;
   const [title, setTitle] = useState(""),
     [text, setText] = useState(""),
+    [file, setFile] = useState(null),
+    [preview, setPreview] = useState(""),
+    [kind, setKind] = useState("post"),
     [consent, setConsent] = useState(() => {
       try {
         return !!consentKey && localStorage.getItem(consentKey) === "yes";
@@ -998,39 +1029,85 @@ function MessageForm({ comment = false, publicName, busy, onSubmit }) {
       setConsent(false);
     }
   }, [consentKey]);
+  useEffect(() => {
+    if (!file) {
+      setPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
   return (
     <form
       className="pl-message-form"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await onSubmit({ title, text, moderationConsent: consent })) {
+        if (await onSubmit({ title, text, kind, moderationConsent: consent, ...(!comment && file ? { file } : {}) })) {
           setText("");
           setTitle("");
+          setFile(null);
         }
       }}
     >
       {publicName}
       {!comment && (
+        <fieldset className="pl-post-kind-picker" aria-label="Tipo de publicacion">
+          {[
+            ["post", "Publicacion"],
+            ["story", "Estado · 24 h"],
+            ["thought", "Pensamiento"],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={kind === value}
+              onClick={() => setKind(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {!comment && kind !== "thought" && (
         <label>
-          Título
+          {kind === "story" ? "Titulo del estado (opcional)" : "Titulo"}
           <input
-            required
+            required={kind === "post"}
             maxLength={100}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
         </label>
       )}
+      {preview && <img className="pl-post-image pl-post-image-preview" src={preview} alt="Vista previa de la imagen" />}
       <label>
-        {comment ? "Comentario" : "Mensaje"}
+        {comment ? "Comentario" : kind === "thought" ? "Pensamiento breve" : kind === "story" ? "Estado" : "Texto"}
         <textarea
           required
-          maxLength={1200}
+          maxLength={!comment && kind === "thought" ? maxThoughtLength : 1200}
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={4}
         />
       </label>
+      {!comment && kind === "thought" && (
+        <small className="pl-thought-count">{text.length}/{maxThoughtLength}</small>
+      )}
+      {!comment && (
+        <label className="pl-image-upload">
+          <ImagePlus size={18} />
+          {file ? file.name : "Agregar una foto"}
+          <input
+            key={file?.name || "empty"}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => setFile(e.target.files?.[0] || null)}
+            aria-label="Agregar una foto JPG, PNG o WebP"
+          />
+          <small>JPG, PNG o WebP · maximo 6 MB</small>
+        </label>
+      )}
       <label className="pl-consent">
         <input
           type="checkbox"
@@ -1047,7 +1124,7 @@ function MessageForm({ comment = false, publicName, busy, onSubmit }) {
             } catch {}
           }}
         />
-        Autorizo enviar el texto y mi nombre publico a OpenAI para moderacion
+        Autorizo enviar el texto, mi nombre publico y la imagen adjunta (si la hay) a OpenAI para moderacion
         automatica. Se recuerda en este dispositivo y puedo desactivarlo aqui.
       </label>
       <button className="pl-social-primary" disabled={busy} type="submit">

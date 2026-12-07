@@ -191,6 +191,29 @@ export default function PlanetView({ world, onExit, onNavigate }) {
     };
   }, [world.id]);
   useEffect(() => {
+    const nextExpiry = (community?.items || [])
+      .filter((post) => post.kind === "story" && post.expiresAt)
+      .map((post) => Date.parse(post.expiresAt))
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b)[0];
+    if (!nextExpiry) return undefined;
+    let active = true;
+    const timer = window.setTimeout(
+      () => {
+        planetApi(planetPath(world.id))
+          .then((data) => {
+            if (active && data.planetId === world.id) setCommunity(data);
+          })
+          .catch(() => {});
+      },
+      Math.min(2147483000, Math.max(0, nextExpiry - Date.now() + 250)),
+    );
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [world.id, community?.items]);
+  useEffect(() => {
     if (ready && community) {
       engine.current?.setEcology(community.health, community.trees);
       engine.current?.setPosts(community.items);

@@ -575,6 +575,27 @@
   line-height: 1.65;
   white-space: pre-wrap;
 }
+.pl-post-image {
+  display: block;
+  width: 100%;
+  max-height: min(62vh, 560px);
+  object-fit: contain;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: #100a1e;
+}
+.pl-post-image-preview { max-height: 220px; }
+.pl-image-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: #ffdf87;
+  cursor: pointer;
+}
+.pl-image-upload input { max-width: 100%; }
+.pl-image-upload small { flex-basis: 100%; color: #ddcfe8; }
 .pl-social-reactions {
   display: flex;
   flex-wrap: wrap;
@@ -1008,3 +1029,57 @@
 .pl-guide-copy h2 { font-size: 18px; line-height: 1.35; margin: 0 0 8px; color: #fff7ff; }
 .pl-guide-copy p { font-size: 16px; line-height: 1.5; margin: 0; }
 .pl-guide-inline .pl-guide-card { position: static; width: 100%; margin: 12px 0; box-shadow: none; }
+
+.pl-post-kind-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.pl-post-kind-picker button {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #9278ad;
+  border-radius: 6px;
+  color: #fff;
+  background: #2a173f;
+  font: inherit;
+}
+.pl-post-kind-picker button[aria-pressed="true"] {
+  color: #1c1830;
+  border-color: #80f2e8;
+  background: #80f2e8;
+  font-weight: 700;
+}
+.pl-thought-count { justify-self: end; color: #ffdc87; font-variant-numeric: tabular-nums; }
+.pl-post-heading-meta { display: grid; justify-items: end; gap: 2px; }
+.pl-post-kind { color: #aaf9ef; font-size: 12px; line-height: 1.2; }
+.pl-social-post-story { border-bottom-color: #68eee176; }
+.pl-social-post-story .pl-post-kind { color: #76f6e8; }
+.pl-social-post-thought .pl-post-kind { color: #ffdc87; }
+
+body.planet-body > .ad-banner.ad-compact:not([hidden]) {
+  isolation: isolate;
+  border: 1px solid #6ddfd6a6;
+  border-radius: 8px;
+  background:
+    radial-gradient(ellipse at 0% 50%, #35c9df2c, transparent 38%),
+    linear-gradient(110deg, #100d2d, #1b1740 52%, #101029);
+  box-shadow: 0 0 18px #50d7e42b, 0 0 2px #9dfcf3a8;
+}
+body.planet-body > .ad-banner.ad-compact .ad-pill {
+  border-color: #82f4e880;
+  background: #11152be8;
+}
+body.planet-body > .ad-banner.ad-compact .ad-cta {
+  border: 1px solid #8bf3e7;
+  color: #071e29;
+  background: #8bf3e7;
+}
+
+@media (max-width: 540px) {
+  .pl-post-kind-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pl-post-kind-picker button { padding-inline: 5px; font-size: 13px; }
+}

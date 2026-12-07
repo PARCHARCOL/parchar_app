@@ -346,6 +346,28 @@ test("a partial batch result never approves mismatched messages", async (t) => {
   assert.equal((await s.moderation.summary()).retrying, 3);
 });
 
+test("image publications are screened with their image and isolated from text batches", async (t) => {
+  const inputs = [];
+  const s = await setup(t, async (_, options) => {
+    const { input } = JSON.parse(options.body);
+    inputs.push(input);
+    return { ok: true, json: async () => response() };
+  });
+  await s.seed("photo-post", {
+    ...creation(),
+    strokes: [],
+    mediaUrl: "https://media.example.test/post.webp",
+  });
+  await s.seed("plain-post", { ...creation(), strokes: [] });
+  s.env.OPENAI_API_KEY = "mock";
+  await s.moderation.drain();
+  const imageInput = inputs.find((input) => input.some((part) => typeof part === "object"));
+  assert.equal(imageInput.length, 2);
+  assert.equal(imageInput[1].image_url.url, "https://media.example.test/post.webp");
+  assert.ok(inputs.some((input) => input.every((part) => typeof part === "string")));
+  assert.equal(s.db.prepare("SELECT status FROM creative_posts WHERE id='photo-post'").get().status, "activo");
+});
+
 test("concurrent workers claim distinct jobs and crashed leases are recoverable", async (t) => {
   const sent = [];
   const fetchImpl = async (_, options) => {

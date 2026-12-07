@@ -93,14 +93,15 @@ test("planet messages use bounded landscape markers and cannot be selected throu
       .filter((o) => o.isInstancedMesh)
       .every((o) => o.count === 30),
   );
-  assert.equal(scene.children.filter((o) => !o.isInstancedMesh).length, 30);
+  assert.equal(scene.children.filter((o) => o.isMesh && !o.isInstancedMesh).length, 30);
   markers.set([]);
   assert.equal(markers.pick(500, 500, canvas, camera), null);
-  for (const o of scene.children) {
-    o.geometry.dispose();
-    o.material.dispose();
+  scene.traverse((o) => {
+    o.geometry?.dispose();
+    if (Array.isArray(o.material)) o.material.forEach((material) => material.dispose());
+    else o.material?.dispose();
     o.dispose?.();
-  }
+  });
 });
 test("radial gravity keeps a walking body on the surface through a complete revolution", () => {
   const walker = createWalker();
@@ -282,7 +283,7 @@ test("the planet is a separate lazy module; ownership is not stored as a browser
     );
   const precache = sw.slice(0, sw.indexOf('self.addEventListener("install"'));
   assert.doesNotMatch(precache, /planet\.bundle/);
-  assert.match(html, /planet\.bundle\.js\?v=17/);
+  assert.match(html, /planet\.bundle\.js\?v=\d+/);
   assert.doesNotMatch(app, /fetch\(|localStorage|adquirir|comprar/);
   const raw = fs.readFileSync(
     path.join(__dirname, "../public/planet.bundle.js"),

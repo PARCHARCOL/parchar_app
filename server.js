@@ -17,6 +17,7 @@ const {
 const multer = require(
   "multer"
 );
+const sharp = require("sharp");
 const cloudinary = require(
   "cloudinary"
 ).v2;
@@ -643,6 +644,16 @@ const upload = multer({
   limits: {
     fileSize:
       50 * 1024 * 1024,
+  },
+});
+
+const planetMediaUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 6 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, callback) => {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.mimetype))
+      return callback(new Error("Adjunta una imagen JPG, PNG o WebP."));
+    callback(null, true);
   },
 });
 
@@ -5953,7 +5964,24 @@ async function initializeDatabase() {
 
 const eventAgenda = require("./lib/event-agenda").createAgenda({ pool, sendJson, parseJsonBody });
 const creativeWall = require("./lib/creative-wall").createCreativeWall({ pool, sendJson, parseJsonBody, requireClientAuth });
-const planetCommunity = require("./lib/planet-community").createPlanetCommunity({ pool, sendJson, parseJsonBody, requireClientAuth, moderation: creativeWall.moderation });
+const planetCommunity = require("./lib/planet-community").createPlanetCommunity({ pool, sendJson, parseJsonBody, requireClientAuth, moderation: creativeWall.moderation, uploadMedia: async (file) => {
+  let buffer;
+  try {
+    buffer = await sharp(file.buffer, { limitInputPixels: 40_000_000 })
+      .rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82, effort: 4 }).toBuffer();
+  } catch {
+    const error = new Error("El archivo no contiene una imagen valida.");
+    error.status = 400;
+    throw error;
+  }
+  const result = await uploadFileToStorage({ buffer, mimetype: "image/webp" }, {
+    folder: "parchar/planet-posts", resource_type: "image", format: "webp",
+    public_id: `planet-${require("node:crypto").randomUUID()}`,
+  });
+  if (!result?.secure_url) throw new Error("No fue posible guardar la imagen.");
+  return result.secure_url;
+} });
 
 const server =
   http.createServer(
@@ -6186,6 +6214,17 @@ const server =
         }
 
         if (pathname === "/api/planets" || pathname.startsWith("/api/planets/")) {
+          if (req.method === "POST" && /^\/api\/planets\/[^/]+\/media$/.test(pathname)) {
+            planetMediaUpload.single("file")(req, res, async (error) => {
+              if (error) {
+                const status = error.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+                sendJson(res, status, { error: error.message || "No se pudo recibir la imagen." });
+                return;
+              }
+              await planetCommunity.handle(req, res, requestUrl, req.file);
+            });
+            return;
+          }
           await planetCommunity.handle(req,res,requestUrl);
           return;
         }

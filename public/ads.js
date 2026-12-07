@@ -10,6 +10,7 @@ let adRequestSeq = 0;
 let adSoundEnabled = false;
 let adSoundButton = null;
 let adPlayButton = null;
+let activeAdBanner = null;
 
 function adControlIcon(name) {
   const icon = document.createElement("img");
@@ -640,12 +641,67 @@ function openAdTarget(
     return;
   }
 
-  trackAdClick(campaignId);
-  window.open(
-    targetUrl,
-    "_blank",
-    "noopener,noreferrer"
-  );
+  let destination;
+  try {
+    destination = new URL(targetUrl, location.href);
+  } catch {
+    return;
+  }
+  if (!/^https?:$/.test(destination.protocol)) return;
+  openAdPreview(destination.href, campaignId);
+}
+
+function openAdPreview(targetUrl, campaignId) {
+  let dialog = document.querySelector("#parchar-ad-preview");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "parchar-ad-preview";
+    dialog.className = "parchar-ad-preview";
+    dialog.setAttribute("aria-labelledby", "parchar-ad-preview-title");
+    const content = document.createElement("div");
+    content.className = "parchar-ad-preview-content";
+    const badge = document.createElement("span");
+    badge.className = "parchar-ad-preview-badge";
+    badge.textContent = "Anuncio";
+    const title = document.createElement("h2");
+    title.id = "parchar-ad-preview-title";
+    const message = document.createElement("p");
+    const notice = document.createElement("p");
+    notice.className = "parchar-ad-preview-notice";
+    notice.textContent = "Vas a salir de Parchar para visitar un sitio externo.";
+    const actions = document.createElement("div");
+    actions.className = "parchar-ad-preview-actions";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Seguir en Parchar";
+    close.addEventListener("click", () => dialog.close());
+    const visit = document.createElement("button");
+    visit.type = "button";
+    visit.className = "parchar-ad-preview-visit";
+    visit.textContent = "Continuar al sitio";
+    visit.addEventListener("click", () => {
+      const url = dialog.dataset.targetUrl;
+      if (!url) return;
+      trackAdClick(dialog.dataset.campaignId);
+      window.open(url, "_blank", "noopener,noreferrer");
+      dialog.close();
+    });
+    actions.append(close, visit);
+    content.append(badge, title, message, notice, actions);
+    dialog.appendChild(content);
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    document.body.appendChild(dialog);
+  }
+  const banner = activeAdBanner || {};
+  dialog.querySelector("#parchar-ad-preview-title").textContent =
+    banner.advertiserName || "Pauta en Parchar";
+  dialog.querySelector(".parchar-ad-preview-content > p").textContent =
+    banner.message || banner.title || "Conoce esta oferta.";
+  dialog.dataset.targetUrl = targetUrl;
+  dialog.dataset.campaignId = campaignId || "";
+  if (!dialog.open) dialog.showModal();
 }
 
 function bindAdBannerClick() {
@@ -724,6 +780,7 @@ async function loadAdBanner() {
   }
 
   const requestSeq = ++adRequestSeq;
+  activeAdBanner = null;
   clearAdRefreshTimer();
 
   const pill = adBanner.querySelector(
@@ -790,6 +847,7 @@ async function loadAdBanner() {
 
     const banner =
       data.banner || {};
+    activeAdBanner = banner.enabled ? banner : null;
     const isTemplate =
       isTemplateBanner(banner);
     const hasCreative =
@@ -853,11 +911,11 @@ async function loadAdBanner() {
     if (button) {
       button.textContent =
         banner.enabled
-          ? hasTargetUrl ? "Sitio web ↗" : "Ver oferta"
+          ? hasTargetUrl ? "Ver sitio ↗" : "Ver oferta"
           : "Pautar aqui";
-      button.title = hasTargetUrl ? "Abrir sitio del anunciante en otra pestaña" : "";
+      button.title = hasTargetUrl ? "Revisar la pauta antes de salir de Parchar" : "";
       button.setAttribute("aria-label", hasTargetUrl
-        ? "Abrir sitio del anunciante en otra pestaña" : "Pautar en Parchar");
+        ? "Ver pauta y confirmar antes de abrir el sitio" : "Pautar en Parchar");
       button.disabled =
         !showBannerCta;
       button.hidden =

@@ -853,6 +853,53 @@ test("publications use moderation, comments and one idempotent reaction per acco
   await call("/0:0:0/posts/" + id + "/delete", { method: "POST" });
   assert.equal((await call("/0:0:0", { actor: 0 })).data.items.length, 0);
 });
+
+test("24-hour planet states expire from the feed and the spatial scene", async (t) => {
+  const { call, claim, advance, approve } = await setup(t);
+  await claim("0:0:0", 1);
+  const result = await call("/0:0:0/posts", {
+    method: "POST",
+    body: {
+      kind: "story",
+      title: "Atardecer",
+      text: "Una tarde tranquila en mi planeta.",
+      alias: "Parcero",
+      normal: [0, 1, 0],
+      moderationConsent: true,
+    },
+  });
+  assert.equal(result.status, 201);
+  await approve(result.data.id);
+  const current = await call("/0:0:0");
+  assert.equal(current.data.items[0].kind, "story");
+  assert.equal(current.data.items[0].timeRemainingMs, 86400000);
+  assert.equal(Date.parse(current.data.items[0].expiresAt) - Date.parse("2026-12-01T12:00:00.000Z"), 86400000);
+  advance(86400001);
+  assert.equal((await call("/0:0:0")).data.items.length, 0);
+});
+
+test("short thoughts are capped at 180 characters and retain their own marker type", async (t) => {
+  const { call, claim } = await setup(t);
+  await claim("0:0:0", 1);
+  const base = {
+    kind: "thought",
+    alias: "Parcero",
+    normal: [0, 1, 0],
+    moderationConsent: true,
+  };
+  const tooLong = await call("/0:0:0/posts", {
+    method: "POST",
+    body: { ...base, text: "x".repeat(181) },
+  });
+  assert.equal(tooLong.status, 400);
+  assert.match(tooLong.data.error, /180/);
+  const valid = await call("/0:0:0/posts", {
+    method: "POST",
+    body: { ...base, text: "Hoy agradezco este lugar." },
+  });
+  assert.equal(valid.status, 201);
+  assert.equal((await call("/0:0:0")).data.items[0].kind, "thought");
+});
 test("invalid planet coordinates and inherited care keys are rejected without mutations", async (t) => {
   const { call, claim } = await setup(t);
   for (const id of [

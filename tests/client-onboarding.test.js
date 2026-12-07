@@ -1,0 +1,36 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const html = fs.readFileSync(path.join(root, "public/clients.html"), "utf8");
+const script = fs.readFileSync(path.join(root, "public/clients.js"), "utf8");
+const styles = fs.readFileSync(path.join(root, "public/styles.css"), "utf8");
+const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+
+test("el registro de cuenta Parchar explica el acceso al multiverso sin exigir negocio", () => {
+  assert.match(html, /<h1>Cuenta Parchar<\/h1>/);
+  assert.match(script, /No necesitas registrar un negocio/);
+  assert.match(html, /name="fullName"[\s\S]*name="email"[\s\S]*name="phone"[\s\S]*name="password"/);
+  assert.match(server, /pathname ===\s*"\/api\/clients\/register"/);
+  assert.match(server, /Cuenta cliente creada correctamente/);
+});
+
+test("el alta inicia sesión y conserva la continuación directa al planeta", () => {
+  assert.match(script, /loginForm\.elements\.identifier\.value = email/);
+  assert.match(script, /loginForm\.requestSubmit\(\)/);
+  assert.match(script, /params\.get\('next'\)\s*===\s*'planet'/);
+});
+
+test("la validación documental del negocio permanece separada y obligatoria", () => {
+  assert.match(html, /RUT del negocio[\s\S]*name="rutDocument"[\s\S]*required/);
+  assert.match(html, /Cámara de Comercio del negocio[\s\S]*name="commerceDocument"[\s\S]*required/);
+  assert.match(html, /Tu negocio quedara pendiente hasta ser aprobado/);
+});
+
+test("la barra y el anuncio se ocultan mientras se usa el teclado en celular", () => {
+  assert.match(script, /clients-keyboard-open/);
+  assert.match(script, /scrollIntoView\(\{ behavior: "smooth", block: "center" \}\)/);
+  assert.match(styles, /\.clients-body\.clients-keyboard-open \.bottom-nav[\s\S]*\.clients-body\.clients-keyboard-open > \.ad-banner/);
+});

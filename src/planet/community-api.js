@@ -2,11 +2,12 @@ import { session } from "../spatial-wall/domain";
 export { session };
 export async function planetApi(path, options = {}) {
   const token = session().token,
+    multipart = typeof FormData !== "undefined" && options.body instanceof FormData,
     response = await fetch("/api/planets" + path, {
       ...options,
       cache: "no-store",
       headers: {
-        "Content-Type": "application/json",
+        ...(!multipart ? { "Content-Type": "application/json" } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });

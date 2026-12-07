@@ -42,6 +42,28 @@ let currentClient = null;
 let currentMyBusinesses = [];
 let editingBusinessId = "";
 
+let focusReleaseTimer = 0;
+
+document.addEventListener("focusin", (event) => {
+  if (!event.target.matches("input:not([type='hidden']):not([readonly]):not([disabled]), textarea, select")) return;
+  window.clearTimeout(focusReleaseTimer);
+  document.body.classList.add("clients-keyboard-open");
+  window.setTimeout(() => {
+    if (document.activeElement === event.target) {
+      event.target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, 220);
+});
+
+document.addEventListener("focusout", () => {
+  window.clearTimeout(focusReleaseTimer);
+  focusReleaseTimer = window.setTimeout(() => {
+    if (!document.activeElement?.matches("input, textarea, select")) {
+      document.body.classList.remove("clients-keyboard-open");
+    }
+  }, 180);
+});
+
 coordinateInputs.forEach((input) => {
   input.addEventListener("focus", () => {
     input.blur();
@@ -51,11 +73,11 @@ coordinateInputs.forEach((input) => {
 const AUTH_VIEW_COPY = {
   login: {
     title: "Iniciar sesion",
-    intro: "Ingresa para publicar y administrar tus negocios.",
+    intro: "Inicia sesion para visitar planetas, participar en el multiverso y administrar tus publicaciones.",
   },
   register: {
-    title: "Crear cuenta",
-    intro: "Registra tus datos para comenzar a publicar en Parchar.",
+    title: "Crear cuenta gratis",
+    intro: "Crea una cuenta para visitar planetas y participar en el multiverso. No necesitas registrar un negocio.",
   },
   "recover-user": {
     title: "Recordar usuario",
@@ -287,7 +309,7 @@ function showLoggedOutState() {
   }
 
   showAuthView("login");
-  setMessage(authMessage, "Inicia sesion para publicar tu negocio.", false);
+  setMessage(authMessage, "Inicia sesion para continuar en Parchar.", false);
   setMessage(recoveryMessage, "", false);
   setMessage(businessMessage, "", false);
 }
@@ -474,7 +496,7 @@ async function bootstrapSession() {
 registerForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  setMessage(authMessage, "Creando cuenta cliente...");
+  setMessage(authMessage, "Creando tu cuenta de Parchar...");
   setMessage(recoveryMessage, "", false);
 
   const payload = Object.fromEntries(new FormData(registerForm).entries());
@@ -488,9 +510,13 @@ registerForm?.addEventListener("submit", async (event) => {
       body: JSON.stringify(payload),
     });
 
+    const email = String(payload.email || "").trim();
+    const password = String(payload.password || "");
     registerForm.reset();
-    showAuthView("login");
-    setMessage(authMessage, "Cuenta creada. Ahora inicia sesion.", false);
+    loginForm.elements.identifier.value = email;
+    loginForm.elements.password.value = password;
+    setMessage(authMessage, "Cuenta creada. Iniciando sesion...", false);
+    loginForm.requestSubmit();
   } catch (error) {
     setMessage(authMessage, error.message, true);
   }
@@ -537,7 +563,7 @@ loginForm?.addEventListener("submit", async (event) => {
 
     setMessage(
       businessMessage,
-      "Sesion activa. Ya puedes publicar tu negocio.",
+      "Sesion activa. Puedes usar tu cuenta en Parchar y, si lo necesitas, registrar un negocio por separado.",
       false
     );
   } catch (error) {
