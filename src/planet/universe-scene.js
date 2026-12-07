@@ -167,10 +167,51 @@ export function createUniverse(
     side: THREE.DoubleSide,
     toneMapped: false,
   });
-  const spatialAd = new THREE.Mesh(new THREE.PlaneGeometry(300, 150), adMaterial);
+  const adGeometry = new THREE.PlaneGeometry(1, 0.46, 48, 12),
+    adPositions = adGeometry.attributes.position;
+  for (let i = 0; i < adPositions.count; i++) {
+    const x = adPositions.getX(i);
+    adPositions.setZ(i, -0.12 * (1 - 4 * x * x));
+  }
+  adPositions.needsUpdate = true;
+  adGeometry.computeVertexNormals();
+  adGeometry.computeBoundingSphere();
+  const spatialAd = new THREE.Mesh(adGeometry, adMaterial),
+    spatialAdGroup = new THREE.Group();
+  const adGrid = [];
+  for (let column = 0; column <= 12; column++) {
+    const x = column / 12 - 0.5,
+      z = -0.12 * (1 - 4 * x * x);
+    adGrid.push(x, -0.23, z, x, 0.23, z);
+  }
+  for (let row = 0; row <= 4; row++) {
+    const y = (row / 4 - 0.5) * 0.46;
+    for (let column = 0; column < 24; column++) {
+      const x1 = column / 24 - 0.5,
+        x2 = (column + 1) / 24 - 0.5;
+      adGrid.push(
+        x1, y, -0.12 * (1 - 4 * x1 * x1),
+        x2, y, -0.12 * (1 - 4 * x2 * x2),
+      );
+    }
+  }
+  const adGridGeometry = new THREE.BufferGeometry();
+  adGridGeometry.setAttribute("position", new THREE.Float32BufferAttribute(adGrid, 3));
+  const adGridMesh = new THREE.LineSegments(
+    adGridGeometry,
+    new THREE.LineBasicMaterial({
+      color: "#9be9ed",
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  spatialAdGroup.add(spatialAd, adGridMesh);
+  spatialAdGroup.visible = false;
   spatialAd.visible = false;
   spatialAd.userData.isSpatialAdvertisement = true;
-  scene.add(spatialAd);
+  scene.add(spatialAdGroup);
   let adImage = null,
     adBanner = null;
   function drawSpatialAdvertisement() {
@@ -182,20 +223,38 @@ export function createUniverse(
       const scale = Math.max(1200 / adImage.width, 600 / adImage.height);
       ctx.drawImage(adImage, (1200 - adImage.width * scale) / 2, (600 - adImage.height * scale) / 2, adImage.width * scale, adImage.height * scale);
     }
-    ctx.fillStyle = "#03101d77";
+    const fade = ctx.createLinearGradient(0, 0, 900, 0);
+    fade.addColorStop(0, "#030914bb");
+    fade.addColorStop(0.68, "#03091455");
+    fade.addColorStop(1, "#03091400");
+    ctx.fillStyle = fade;
     ctx.fillRect(0, 0, 1200, 600);
-    ctx.strokeStyle = "#7cf3ef";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(8, 8, 1184, 584);
+    ctx.shadowColor = "#000000cc";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = "#9be9ed";
+    ctx.font = "700 25px system-ui, sans-serif";
+    ctx.fillText("PUBLICIDAD", 62, 82);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "800 65px system-ui, sans-serif";
+    ctx.font = "800 78px system-ui, sans-serif";
     ctx.textBaseline = "top";
-    ctx.fillText(String(adBanner?.advertiserName || adBanner?.title || "Parchar").slice(0, 28), 48, 150, 1000);
-    ctx.font = "500 34px system-ui, sans-serif";
-    ctx.fillText(String(adBanner?.message || "Descubre esta marca").slice(0, 76), 50, 245, 1000);
+    ctx.fillText(String(adBanner?.advertiserName || adBanner?.title || "Parchar").slice(0, 24), 60, 202, 1080);
+    ctx.font = "500 32px system-ui, sans-serif";
+    const words = String(adBanner?.message || "Descubre esta marca").split(/\s+/);
+    let line = "",
+      lineY = 332;
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (next.length > 40 && line) {
+        ctx.fillText(line, 66, lineY, 1080);
+        line = word;
+        lineY += 44;
+      } else line = next;
+    }
+    if (line) ctx.fillText(line, 66, lineY, 1080);
     ctx.fillStyle = "#ffda78";
-    ctx.font = "700 28px system-ui, sans-serif";
-    ctx.fillText("PUBLICIDAD · Toca para conocer la pauta", 50, 520);
+    ctx.font = "700 22px system-ui, sans-serif";
+    ctx.fillText("VER PAUTA  ↗", 980, 544);
+    ctx.shadowBlur = 0;
     adTexture.needsUpdate = true;
   }
   drawSpatialAdvertisement();
@@ -708,12 +767,20 @@ export function createUniverse(
       marker.scale.setScalar(w.radius * 1.18);
       marker.quaternion.copy(camera.quaternion);
     }
-    spatialAd.visible = Boolean(adBanner?.enabled && w);
-    if (spatialAd.visible && w) {
-      spatialAd.position
-        .copy(relative(w))
-        .add(new THREE.Vector3(w.radius * 2.8 + 135, w.radius * 1.3 + 65, 0));
-      spatialAd.quaternion.copy(camera.quaternion);
+    spatialAdGroup.visible = Boolean(adBanner?.enabled && w);
+    if (spatialAdGroup.visible && w) {
+      const system = systems.find((item) => item.id === w.systemId) || systemForWorld(w),
+        center = relative(system),
+        viewDistance = camera.position.distanceTo(center),
+        width = Math.max(700, Math.min(4200, viewDistance * 0.72)),
+        right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion),
+        up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+      spatialAdGroup.position
+        .copy(center)
+        .addScaledVector(right, -(ORBIT_RADII.at(-1) + width * 0.55))
+        .addScaledVector(up, width * 0.08);
+      spatialAdGroup.scale.set(width, width, width);
+      spatialAdGroup.quaternion.copy(camera.quaternion);
     }
     if (dirty) {
       const active =
@@ -811,7 +878,7 @@ export function createUniverse(
           raycaster.setFromCamera(pointer, camera);
           let chosen = null,
             distance = Infinity;
-          const adHit = spatialAd.visible
+          const adHit = spatialAdGroup.visible
             ? raycaster.intersectObject(spatialAd, false)[0]?.distance ?? Infinity
             : Infinity;
           for (const w of worlds) {
@@ -1008,6 +1075,7 @@ export function createUniverse(
       }
       drawSpatialAdvertisement();
       spatialAd.visible = Boolean(adBanner);
+      spatialAdGroup.visible = Boolean(adBanner);
       dirty = true;
     },
     snapshot,

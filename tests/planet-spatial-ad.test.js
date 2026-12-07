@@ -11,10 +11,12 @@ test("universe campaigns render as a clickable 3D billboard beside the selected 
       "utf8",
     ),
     view = fs.readFileSync(path.join(root, "src/planet/UniverseView.jsx"), "utf8");
-  assert.match(scene, /new THREE\.PlaneGeometry\(300, 150\)/);
+  assert.match(scene, /new THREE\.PlaneGeometry\(1, 0\.46, 48, 12\)/);
+  assert.match(scene, /viewDistance \* 0\.72/);
+  assert.match(scene, /spatialAdGroup\.scale\.set\(width, width, width\)/);
   assert.match(scene, /setAdvertisement: \(banner\)/);
   assert.match(scene, /onAdvertisement\?\.\(adBanner\)/);
-  assert.match(scene, /spatialAd\.position/);
+  assert.match(scene, /spatialAdGroup\.position/);
   assert.match(view, /api\/public\/feature\?slot=universe/);
   assert.match(view, /Ver pauta/);
   assert.match(view, /openParcharAdPreview/);
@@ -37,6 +39,6 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(css, /\.pl-world-choice\s*\{\s*position: absolute;\s*bottom: calc\(var\(--ad-height\) \+ 10px\)/);
   assert.match(css, /data-spatial-ad="true"\] > \.ad-banner\s*\{\s*display: none/);
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
-  assert.match(html, /planet\.bundle\.js\?v=21/);
+  assert.match(html, /planet\.bundle\.js\?v=22/);
   assert.match(html, /ads\.js\?v=121/);
 });
