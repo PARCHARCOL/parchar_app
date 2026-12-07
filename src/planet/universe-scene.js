@@ -293,7 +293,7 @@ export function createUniverse(
     adUp.set(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
     panel.group.position
       .copy(anchor)
-      .addScaledVector(adUp, panel.starRadius + scale * 0.34 + 45);
+      .addScaledVector(adUp, panel.starRadius + scale * 0.34 + 8);
     panel.group.quaternion.copy(camera.quaternion);
   }
 

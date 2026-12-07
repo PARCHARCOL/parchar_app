@@ -73,9 +73,9 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(css, /\.pl-world-choice\s*\{\s*position: absolute;\s*bottom: calc\(var\(--ad-height\) \+ 10px\)/);
   assert.match(css, /data-spatial-ad="true"\] > \.ad-banner\s*\{\s*display: none/);
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
-  assert.match(html, /planet\.bundle\.js\?v=29/);
+  assert.match(html, /planet\.bundle\.js\?v=30/);
   assert.match(html, /ads\.js\?v=121/);
-  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v247/);
+  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v248/);
 });
 
 test("los paneles se anclan a las estrellas y el encuadre evita recortar la pauta", () => {
@@ -91,6 +91,7 @@ test("los paneles se anclan a las estrellas y el encuadre evita recortar la paut
     assert.ok(PANEL_WIDTH * scale <= viewHeight * aspect * 0.88 + 1e-6);
   }
   assert.match(scene, /panel\.absolutePosition = new THREE\.Vector3\(star\.x, star\.y, star\.z\)/);
+  assert.match(scene, /panel\.starRadius \+ scale \* 0\.34 \+ 8/);
   assert.match(draw, /ctx\.fillText\("ANUNCIO"/);
   assert.doesNotMatch(draw, /advertiserName|VER PAUTA|Descubre esta marca|ctx\.font = "800/);
 });
