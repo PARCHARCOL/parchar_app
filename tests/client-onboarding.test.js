@@ -34,3 +34,9 @@ test("la barra y el anuncio se ocultan mientras se usa el teclado en celular", (
   assert.match(script, /scrollIntoView\(\{ behavior: "smooth", block: "center" \}\)/);
   assert.match(styles, /\.clients-body\.clients-keyboard-open \.bottom-nav[\s\S]*\.clients-body\.clients-keyboard-open > \.ad-banner/);
 });
+
+test("Cuenta no repite la navegacion y conserva el banner fijo", () => {
+  assert.doesNotMatch(html, /<nav class="bottom-nav public-nav"/);
+  assert.match(styles, /body\.clients-body > \.ad-banner\s*\{[\s\S]*position: fixed !important/);
+  assert.match(styles, /\.clients-body \.app-shell\s*\{[\s\S]*padding-bottom: calc\(var\(--ad-height\)/);
+});

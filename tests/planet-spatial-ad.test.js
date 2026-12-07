@@ -26,7 +26,7 @@ test("one active campaign is anchored as a readable honeycomb billboard in every
   assert.doesNotMatch(scene, /spatialAdGroup\.position/);
   assert.match(scene, /group\.quaternion\.copy\(camera\.quaternion\)/);
   assert.match(scene, /Boolean\(adBanner\?\.enabled\)/);
-  assert.match(scene, /spatialAds\.some\(\(panel\) => panel\.group\.visible\)/);
+  assert.match(scene, /allSpatialAds\.some\(\(panel\) => panel\.group\.visible\)/);
   assert.match(scene, /new THREE\.VideoTexture\(video\)/);
   assert.match(scene, /video\.muted = true/);
   assert.match(scene, /video\.loop = true/);
@@ -71,9 +71,27 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(css, /\.pl-world-choice\s*\{\s*position: absolute;\s*bottom: calc\(var\(--ad-height\) \+ 10px\)/);
   assert.match(css, /data-spatial-ad="true"\] > \.ad-banner\s*\{\s*display: none/);
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
-  assert.match(html, /planet\.bundle\.js\?v=27/);
+  assert.match(html, /planet\.bundle\.js\?v=28/);
   assert.match(html, /ads\.js\?v=121/);
-  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v245/);
+  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v246/);
+});
+
+test("los anuncios del viaje tienen un limite local y no crean peticiones por cometa", () => {
+  const { MAX_TRAVEL_AD_STOPS, travelAdProgresses } = require("../src/planet/travel-ad-stops.cjs"),
+    scene = fs.readFileSync(path.join(root, "src/planet/universe-scene.js"), "utf8"),
+    view = fs.readFileSync(path.join(root, "src/planet/UniverseView.jsx"), "utf8"),
+    journeySource = scene.slice(scene.indexOf("startJourney(journey, callbacks)"), scene.indexOf("cancelJourney()"));
+  assert.equal(MAX_TRAVEL_AD_STOPS, 3);
+  assert.deepEqual(travelAdProgresses({ x: 0, z: 0 }, { x: 1000, z: 0 }), [0.5]);
+  const longTrip = travelAdProgresses({ x: 0, z: 0 }, { x: 100000, z: 0 });
+  assert.equal(longTrip.length, MAX_TRAVEL_AD_STOPS);
+  assert.ok(longTrip.every((progress) => progress > 0 && progress < 1));
+  assert.deepEqual(longTrip, [...longTrip].sort((a, b) => a - b));
+  assert.match(scene, /routeAds = Array\.from\(\{ length: 3 \}/);
+  assert.match(scene, /panel\.absolutePosition\.x - sx \* SECTOR_SIZE/);
+  assert.match(scene, /new THREE\.VideoTexture\(video\)/);
+  assert.doesNotMatch(journeySource, /\bfetch\s*\(/);
+  assert.equal((view.match(/fetch\("\/api\/public\/feature\?slot=universe"/g) || []).length, 1);
 });
 
 test("space advertisement mesh is an irregular, incomplete honeycomb", () => {

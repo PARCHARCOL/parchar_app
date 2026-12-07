@@ -12,6 +12,7 @@ import {
   rebaseMap,
   sectorWindow,
   systemForWorld,
+  systemAt,
   ORBIT_RADII,
 } from "./worlds";
 import { createLayout } from "./layout";
@@ -26,6 +27,7 @@ import { createComets } from "./comets";
 import { pointOnJourney } from "./travel-path";
 import { orbitalPosition } from "./orbits";
 import { createIncompleteHoneycomb } from "./spatial-ad-mesh.cjs";
+import { travelAdProgresses } from "./travel-ad-stops.cjs";
 
 export function createUniverse(
   host,
@@ -204,8 +206,8 @@ export function createUniverse(
     blending: THREE.AdditiveBlending,
   });
   adHoneycombGeometry.computeBoundingSphere();
-  // One active creative and video texture are shared by every galaxy panel.
-  const spatialAds = GALAXIES.map((galaxy) => {
+  // Panels share one campaign texture; only a few fixed trip stops are added locally.
+  function makeSpatialAdPanel(id, galaxy = null) {
     const group = new THREE.Group(),
       surface = new THREE.Mesh(adGeometry, adMaterial),
       videoOverlay = new THREE.Mesh(adOverlayGeometry, adOverlayMaterial),
@@ -215,11 +217,24 @@ export function createUniverse(
     group.add(surface, videoOverlay, honeycomb);
     group.scale.setScalar(small ? 1400 : 1250);
     group.visible = false;
-    group.userData.galaxyId = galaxy.id;
+    group.userData.galaxyId = id;
     scene.add(group);
-    return { galaxy, group, surface, videoOverlay };
-  });
+    return {
+      galaxy,
+      group,
+      surface,
+      videoOverlay,
+      absolutePosition: null,
+      orientation: new THREE.Quaternion(),
+    };
+  }
+  const spatialAds = GALAXIES.map((galaxy) => makeSpatialAdPanel(galaxy.id, galaxy)),
+    routeAds = Array.from({ length: 3 }, (_, index) =>
+      makeSpatialAdPanel(`route-${index + 1}`),
+    ),
+    allSpatialAds = [...spatialAds, ...routeAds];
   host.dataset.spatialAdPanels = String(spatialAds.length);
+  host.dataset.travelAdCapacity = String(routeAds.length);
   let adImage = null,
     adBanner = null,
     adVideo = null,
@@ -289,7 +304,7 @@ export function createUniverse(
     adVideoStarting = false;
     adMaterial.map = adTexture;
     adMaterial.needsUpdate = true;
-    spatialAds.forEach((panel) => {
+    allSpatialAds.forEach((panel) => {
       panel.videoOverlay.visible = false;
     });
     delete host.dataset.spatialAdPlayback;
@@ -304,7 +319,7 @@ export function createUniverse(
     }
     adMaterial.map = adVideoTexture;
     adMaterial.needsUpdate = true;
-    spatialAds.forEach((panel) => {
+    allSpatialAds.forEach((panel) => {
       panel.videoOverlay.visible = true;
     });
     drawSpatialAdvertisement(true);
@@ -314,7 +329,7 @@ export function createUniverse(
   function syncSpatialAdPlayback(userGesture = false) {
     if (!adVideo) return;
     const shouldPlay =
-      spatialAds.some((panel) => panel.group.visible) &&
+      allSpatialAds.some((panel) => panel.group.visible) &&
       !paused &&
       !document.hidden;
     if (!shouldPlay) {
@@ -340,7 +355,7 @@ export function createUniverse(
         host.dataset.spatialAdPlayback = "tap-to-play";
         adMaterial.map = adTexture;
         adMaterial.needsUpdate = true;
-        spatialAds.forEach((panel) => {
+        allSpatialAds.forEach((panel) => {
           panel.videoOverlay.visible = false;
         });
         drawSpatialAdvertisement();
@@ -900,6 +915,18 @@ export function createUniverse(
       group.quaternion.copy(camera.quaternion);
       spatialAdVisible = true;
     }
+    for (const panel of routeAds) {
+      const visible = Boolean(adBanner?.enabled && flight && panel.absolutePosition);
+      panel.group.visible = visible;
+      if (!visible) continue;
+      panel.group.position.set(
+        panel.absolutePosition.x - sx * SECTOR_SIZE,
+        panel.absolutePosition.y,
+        panel.absolutePosition.z - sz * SECTOR_SIZE,
+      );
+      panel.group.quaternion.copy(panel.orientation);
+      spatialAdVisible = true;
+    }
     syncSpatialAdPlayback();
     if (spatialAdVisible && now - lastAdRender >= (small ? 66 : 40)) {
       lastAdRender = now;
@@ -1003,7 +1030,7 @@ export function createUniverse(
             distance = Infinity;
           const adHit = adBanner?.enabled
             ? raycaster.intersectObjects(
-                spatialAds
+                allSpatialAds
                   .filter((panel) => panel.group.visible)
                   .map((panel) => panel.surface),
                 false,
@@ -1142,6 +1169,47 @@ export function createUniverse(
       camera.up.set(0, 1, 0);
       camera.position.copy(controls.target).add(flightOffset);
       camera.lookAt(controls.target);
+      const fromPosition = orbitalPosition(journey.from, orbitTime, {}),
+        toPosition = orbitalPosition(journey.to, orbitTime, {}),
+        dx = toPosition.x - fromPosition.x,
+        dz = toPosition.z - fromPosition.z,
+        length = Math.hypot(dx, dz) || 1,
+        sideX = -dz / length,
+        sideZ = dx / length,
+        placedSystems = new Set();
+      routeAds.forEach((panel) => {
+        panel.absolutePosition = null;
+        panel.group.visible = false;
+      });
+      let routeIndex = 0;
+      for (const progress of travelAdProgresses(journey.from, journey.to)) {
+        if (routeIndex >= routeAds.length) break;
+        pointOnJourney(
+          journey.from,
+          journey.to,
+          progress,
+          flightPoint,
+          orbitTime,
+          true,
+        );
+        const star = systemAt(
+          Math.round(flightPoint.x / SECTOR_SIZE),
+          Math.round(flightPoint.z / SECTOR_SIZE),
+        );
+        if (!star || placedSystems.has(star.id)) continue;
+        placedSystems.add(star.id);
+        const panel = routeAds[routeIndex],
+          side = routeIndex % 2 ? -1 : 1;
+        panel.absolutePosition = new THREE.Vector3(
+          star.x + sideX * 1050 * side,
+          star.y + 320,
+          star.z + sideZ * 1050 * side,
+        );
+        panel.orientation.copy(camera.quaternion);
+        panel.group.visible = Boolean(adBanner?.enabled);
+        routeIndex++;
+      }
+      host.dataset.travelAdPanels = String(routeIndex);
       lastLoad = "";
       refresh(true);
       dirty = true;
@@ -1152,6 +1220,11 @@ export function createUniverse(
       if (!flight) return;
       const saved = flight.saved;
       flight = null;
+      routeAds.forEach((panel) => {
+        panel.absolutePosition = null;
+        panel.group.visible = false;
+      });
+      host.dataset.travelAdPanels = "0";
       controls.enabled = !paused;
       sx = saved.sx;
       sz = saved.sz;
@@ -1220,6 +1293,9 @@ export function createUniverse(
       drawSpatialAdvertisement(Boolean(adVideoTexture));
       spatialAds.forEach((panel) => {
         panel.group.visible = Boolean(adBanner);
+      });
+      routeAds.forEach((panel) => {
+        panel.group.visible = Boolean(adBanner && flight && panel.absolutePosition);
       });
       syncSpatialAdPlayback();
       dirty = true;

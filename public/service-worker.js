@@ -1,4 +1,4 @@
-const CACHE_NAME = "parchar-shell-v245";
+const CACHE_NAME = "parchar-shell-v246";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [
@@ -33,7 +33,7 @@ const CORE_ASSETS = [
   "/bike-navigation.js",
   "/vendor/leaflet/leaflet.css",
   "/vendor/leaflet/leaflet.js",
-  "/clients.js?v=97",
+  "/clients.js?v=98",
   "/admin.js",
   "/password-visibility.js",
   "/social.js",
