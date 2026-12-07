@@ -43,7 +43,7 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(css, /\.pl-world-choice\s*\{\s*position: absolute;\s*bottom: calc\(var\(--ad-height\) \+ 10px\)/);
   assert.match(css, /data-spatial-ad="true"\] > \.ad-banner\s*\{\s*display: none/);
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
-  assert.match(html, /planet\.bundle\.js\?v=24/);
+  assert.match(html, /planet\.bundle\.js\?v=25/);
   assert.match(html, /ads\.js\?v=121/);
 });
 
@@ -53,7 +53,7 @@ test("space advertisement mesh is an irregular, incomplete honeycomb", () => {
   assert.deepEqual(mesh, repeated);
   assert.ok(mesh.cells > 20);
   assert.ok(mesh.omittedCells > 0);
-  assert.ok(mesh.omittedEdges > 0);
+  assert.ok(mesh.omittedEdges > 15);
   assert.ok(mesh.edges > 80);
   assert.equal(mesh.positions.length % 6, 0);
 

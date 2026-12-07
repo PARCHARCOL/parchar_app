@@ -9,6 +9,14 @@ function vertexKey(x, y) {
   return `${Math.round(x * 100000)}:${Math.round(y * 100000)}`;
 }
 
+function keyNoise(key, seed) {
+  let hash = 2166136261 ^ seed;
+  for (let index = 0; index < key.length; index++) {
+    hash = Math.imul(hash ^ key.charCodeAt(index), 16777619);
+  }
+  return (hash >>> 0) / 4294967296;
+}
+
 function createIncompleteHoneycomb(width = 1, height = 0.58) {
   const radius = Math.min(width / 18, height / 10),
     vertices = new Map(),
@@ -51,7 +59,7 @@ function createIncompleteHoneycomb(width = 1, height = 0.58) {
         const a = hex[corner],
           b = hex[(corner + 1) % 6],
           key = a < b ? `${a}|${b}` : `${b}|${a}`;
-        if (noise(q + corner * 13, row - corner * 7, 29) < 0.11) {
+        if (keyNoise(key, 29) < 0.11) {
           omittedEdges.add(key);
           continue;
         }
