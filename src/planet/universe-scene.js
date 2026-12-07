@@ -167,7 +167,7 @@ export function createUniverse(
     side: THREE.DoubleSide,
     toneMapped: false,
   });
-  const adGeometry = new THREE.PlaneGeometry(1, 0.46, 48, 12),
+  const adGeometry = new THREE.PlaneGeometry(1, 0.58, 48, 12),
     adPositions = adGeometry.attributes.position;
   for (let i = 0; i < adPositions.count; i++) {
     const x = adPositions.getX(i);
@@ -182,10 +182,10 @@ export function createUniverse(
   for (let column = 0; column <= 12; column++) {
     const x = column / 12 - 0.5,
       z = -0.12 * (1 - 4 * x * x);
-    adGrid.push(x, -0.23, z, x, 0.23, z);
+    adGrid.push(x, -0.29, z, x, 0.29, z);
   }
   for (let row = 0; row <= 4; row++) {
-    const y = (row / 4 - 0.5) * 0.46;
+    const y = (row / 4 - 0.5) * 0.58;
     for (let column = 0; column < 24; column++) {
       const x1 = column / 24 - 0.5,
         x2 = (column + 1) / 24 - 0.5;
@@ -772,7 +772,17 @@ export function createUniverse(
       const system = systems.find((item) => item.id === w.systemId) || systemForWorld(w),
         center = relative(system),
         viewDistance = camera.position.distanceTo(center),
-        width = Math.max(700, Math.min(4200, viewDistance * 0.72)),
+        width = Math.max(
+          700,
+          Math.min(
+            5000,
+            viewDistance *
+              2 *
+              Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) *
+              camera.aspect *
+              0.46,
+          ),
+        ),
         right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion),
         up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
       spatialAdGroup.position
