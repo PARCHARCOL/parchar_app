@@ -160,6 +160,11 @@ export default function UniverseView({
             onSelect: (w) => {
               if (alive) setSelected(w);
             },
+            onOpenActivity: (id) => {
+              if (!alive) return;
+              engine.current?.selectWorld(id);
+              setManage(true);
+            },
             onCatalog: (w) => {
               if (alive && !journeyRef.current) setWorlds(w);
             },
@@ -494,7 +499,7 @@ export default function UniverseView({
               <small className="pl-world-owner">
                 {selected && availability
                   ? availability[selected.id]
-                    ? `${availability[selected.id].alias}${availability[selected.id].publications ? ` · ${availability[selected.id].publications} publicaciones en lunas` : ""}`
+                    ? `${availability[selected.id].alias}${availability[selected.id].publications ? ` · ${availability[selected.id].publications} publicaciones · toca su luna para verlas` : ""}`
                     : "Disponible"
                   : "Disponibilidad por consultar"}
               </small>

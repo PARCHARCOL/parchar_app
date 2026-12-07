@@ -75,14 +75,19 @@ test("planet publications orbit as selectable moons while short thoughts stay on
   markers.set([
     { id: "front", status: "activo", kind: "post", normal: [0, 1, 0] },
     { id: "back", status: "activo", kind: "post", normal: [0, -1, 0] },
+    { id: "story", status: "activo", kind: "story", normal: [1, 0, 0], timeRemainingMs: 3600000 },
     { id: "pending", status: "pendiente", normal: [0, 1, 0] },
   ]);
-  assert.equal(markers.getMoonCount(), 2);
+  assert.equal(markers.getMoonCount(), 3);
+  assert.equal(scene.getObjectByName("status-orbit").visible, true);
   scene.updateMatrixWorld(true);
-  let moon;
+  let moon, storyMoon;
   scene.traverse((object) => {
     if (object.userData.planetPostId === "front") moon = object;
+    if (object.userData.planetPostId === "story") storyMoon = object;
   });
+  assert.equal(storyMoon.userData.postKind, "story");
+  assert.ok(storyMoon.material.emissiveIntensity > 0.14);
   const target = moon.getWorldPosition(new THREE.Vector3());
   camera.position.copy(target.clone().normalize().multiplyScalar(100));
   camera.lookAt(target);

@@ -42,6 +42,7 @@ export function createPostMarkers(scene) {
         blending: THREE.AdditiveBlending,
       }),
     );
+  storyRing.name = "status-orbit";
   storyRing.rotation.x = Math.PI / 2;
   storyRing.add(ring);
   const ringPositions = new Float32Array(48 * 3);
@@ -90,7 +91,9 @@ export function createPostMarkers(scene) {
   }
 
   function makeMoon(post, index) {
-    const seed = hash(post.id),
+    const isStory = post.kind === "story",
+      moonColor = isStory ? "#75f8ed" : MOON_COLORS[index % MOON_COLORS.length],
+      seed = hash(post.id),
       radius = RADIUS + 5 + (index % 5) * 2.2,
       phase = ((seed % 10000) / 10000) * Math.PI * 2,
       inclination = 0.12 + (((seed >>> 5) % 1000) / 1000) * 0.82,
@@ -109,13 +112,17 @@ export function createPostMarkers(scene) {
       ),
       group = new THREE.Group(),
       moon = new THREE.Mesh(
-        new THREE.SphereGeometry(0.92 + ((seed >>> 20) % 25) / 100, 16, 12),
+        new THREE.SphereGeometry(
+          (isStory ? 1.12 : 0.92) + ((seed >>> 20) % 25) / 100,
+          16,
+          12,
+        ),
         new THREE.MeshStandardMaterial({
-          color: MOON_COLORS[index % MOON_COLORS.length],
+          color: moonColor,
           roughness: 0.82,
           metalness: 0.03,
-          emissive: MOON_COLORS[index % MOON_COLORS.length],
-          emissiveIntensity: 0.14,
+          emissive: moonColor,
+          emissiveIntensity: isStory ? 0.38 : 0.14,
         }),
       );
     orbit.rotation.set(inclination, 0, ascending);
@@ -124,6 +131,7 @@ export function createPostMarkers(scene) {
     moon.position.set(radius, 0, 0);
     moon.userData.planetPostId = post.id;
     moon.userData.isPostMoon = true;
+    moon.userData.postKind = post.kind;
     group.add(guide, moon);
     orbit.add(group);
     moonLayer.add(orbit);
@@ -142,7 +150,7 @@ export function createPostMarkers(scene) {
         .slice(0, 30);
       thoughts = items.filter((post) => post.kind === "thought");
       const stories = items.filter((post) => post.kind === "story"),
-        mainPosts = items.filter((post) => !["story", "thought"].includes(post.kind));
+        orbitalPosts = items.filter((post) => post.kind !== "thought");
       storyRing.visible = stories.length > 0;
       const fade = stories.length
         ? stories.reduce(
@@ -156,7 +164,7 @@ export function createPostMarkers(scene) {
       storyRing.children[1].geometry.setDrawRange(0, Math.min(48, Math.max(4, stories.length * 4)));
 
       clearMoons();
-      mainPosts.slice(0, 12).forEach((post, index) => moons.push(makeMoon(post, index)));
+      orbitalPosts.slice(0, 12).forEach((post, index) => moons.push(makeMoon(post, index)));
 
       thoughts.forEach((post, index) => {
         const normal = new THREE.Vector3(...post.normal).normalize();

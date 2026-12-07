@@ -18,10 +18,12 @@ test("one active campaign is anchored as a readable honeycomb billboard in every
   assert.match(scene, /adGeometry\.setIndex/);
   assert.doesNotMatch(scene, /new THREE\.PlaneGeometry\(1, 0\.58/);
   assert.match(scene, /const spatialAds = GALAXIES\.map\(\(galaxy\)/);
-  assert.match(scene, /group\.scale\.setScalar\(small \? 1400 : 1250\)/);
+  assert.match(scene, /baseScale = small \? 1400 : 1250/);
+  assert.match(scene, /group\.scale\.setScalar\(baseScale\)/);
+  assert.match(scene, /systemAt\(galaxy\.sx, galaxy\.sz\)/);
+  assert.match(scene, /placeSpatialAdPanel\(panel, adAnchor\)/);
+  assert.doesNotMatch(scene, /galaxy\.sx - sx\) \* SECTOR_SIZE - \(small \? 250 : 680/);
   assert.match(scene, /host\.dataset\.spatialAdPanels = String\(spatialAds\.length\)/);
-  assert.match(scene, /\(galaxy\.sx - sx\) \* SECTOR_SIZE - \(small \? 250 : 680\)/);
-  assert.match(scene, /\(galaxy\.sz - sz\) \* SECTOR_SIZE - 250/);
   assert.doesNotMatch(scene, /now \* 0\.000055/);
   assert.doesNotMatch(scene, /spatialAdGroup\.position/);
   assert.match(scene, /group\.quaternion\.copy\(camera\.quaternion\)/);
@@ -71,9 +73,38 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(css, /\.pl-world-choice\s*\{\s*position: absolute;\s*bottom: calc\(var\(--ad-height\) \+ 10px\)/);
   assert.match(css, /data-spatial-ad="true"\] > \.ad-banner\s*\{\s*display: none/);
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
-  assert.match(html, /planet\.bundle\.js\?v=28/);
+  assert.match(html, /planet\.bundle\.js\?v=29/);
   assert.match(html, /ads\.js\?v=121/);
-  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v246/);
+  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v247/);
+});
+
+test("los paneles se anclan a las estrellas y el encuadre evita recortar la pauta", () => {
+  const { PANEL_HEIGHT, PANEL_WIDTH, spatialAdScale } = require("../src/planet/spatial-ad-layout.cjs"),
+    scene = fs.readFileSync(path.join(root, "src/planet/universe-scene.js"), "utf8"),
+    drawStart = scene.indexOf("function drawSpatialAdvertisement"),
+    drawEnd = scene.indexOf("function placeSpatialAdPanel", drawStart),
+    draw = scene.slice(drawStart, drawEnd);
+  for (const [aspect, distance] of [[0.46, 80], [0.46, 2500], [1.7, 80], [1.7, 2500]]) {
+    const scale = spatialAdScale(distance, 55, aspect, 1400),
+      viewHeight = 2 * distance * Math.tan((55 * Math.PI) / 360);
+    assert.ok(PANEL_HEIGHT * scale <= viewHeight * 0.42 + 1e-6);
+    assert.ok(PANEL_WIDTH * scale <= viewHeight * aspect * 0.88 + 1e-6);
+  }
+  assert.match(scene, /panel\.absolutePosition = new THREE\.Vector3\(star\.x, star\.y, star\.z\)/);
+  assert.match(draw, /ctx\.fillText\("ANUNCIO"/);
+  assert.doesNotMatch(draw, /advertiserName|VER PAUTA|Descubre esta marca|ctx\.font = "800/);
+});
+
+test("la luna de actividad abre las publicaciones del planeta desde el universo", () => {
+  const scene = fs.readFileSync(path.join(root, "src/planet/universe-scene.js"), "utf8"),
+    view = fs.readFileSync(path.join(root, "src/planet/UniverseView.jsx"), "utf8");
+  assert.match(scene, /activityMoonWorlds\[mi\] = w\.id/);
+  assert.match(scene, /Math\.max\(3\.2, w\.radius \* 0\.23\)/);
+  assert.match(scene, /raycaster\.intersectObject\(activityMoons, false\)/);
+  assert.match(scene, /onOpenActivity\?\.\(activityWorldId\)/);
+  assert.match(view, /onOpenActivity: \(id\)/);
+  assert.match(view, /setManage\(true\)/);
+  assert.match(view, /toca su luna para verlas/);
 });
 
 test("los anuncios del viaje tienen un limite local y no crean peticiones por cometa", () => {
