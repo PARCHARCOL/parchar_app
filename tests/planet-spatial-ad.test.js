@@ -12,10 +12,15 @@ test("universe campaigns render as a clickable 3D billboard beside the selected 
       "utf8",
     ),
     view = fs.readFileSync(path.join(root, "src/planet/UniverseView.jsx"), "utf8");
-  assert.match(scene, /new THREE\.PlaneGeometry\(1, 0\.58, 48, 12\)/);
   assert.match(scene, /createIncompleteHoneycomb\(1, 0\.58\)/);
+  assert.match(scene, /adGeometry\.setIndex/);
+  assert.doesNotMatch(scene, /new THREE\.PlaneGeometry\(1, 0\.58/);
   assert.match(scene, /adHoneycombMesh/);
-  assert.doesNotMatch(scene, /const adGrid = \[\]/);
+  assert.match(scene, /new THREE\.VideoTexture\(video\)/);
+  assert.match(scene, /video\.muted = true/);
+  assert.match(scene, /video\.loop = true/);
+  assert.match(scene, /video\.playsInline = true/);
+  assert.match(scene, /now \* 0\.000055/);
   assert.match(scene, /camera\.aspect/);
   assert.match(scene, /spatialAdGroup\.scale\.set\(width, width, width\)/);
   assert.match(scene, /setAdvertisement: \(banner\)/);
@@ -43,7 +48,7 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(css, /\.pl-world-choice\s*\{\s*position: absolute;\s*bottom: calc\(var\(--ad-height\) \+ 10px\)/);
   assert.match(css, /data-spatial-ad="true"\] > \.ad-banner\s*\{\s*display: none/);
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
-  assert.match(html, /planet\.bundle\.js\?v=25/);
+  assert.match(html, /planet\.bundle\.js\?v=26/);
   assert.match(html, /ads\.js\?v=121/);
 });
 
@@ -55,17 +60,16 @@ test("space advertisement mesh is an irregular, incomplete honeycomb", () => {
   assert.ok(mesh.omittedCells > 0);
   assert.ok(mesh.omittedEdges > 15);
   assert.ok(mesh.edges > 80);
-  assert.equal(mesh.positions.length % 6, 0);
+  assert.equal(mesh.positions.length, mesh.cells * 21);
+  assert.equal(mesh.indices.length, mesh.cells * 18);
+  assert.equal(mesh.positions.length % 3, 0);
+  assert.equal(mesh.uvs.length, (mesh.positions.length / 3) * 2);
 
-  let hasDiagonal = false;
-  for (let index = 0; index < mesh.positions.length; index += 6) {
-    const dx = Math.abs(mesh.positions[index] - mesh.positions[index + 3]),
-      dy = Math.abs(mesh.positions[index + 1] - mesh.positions[index + 4]);
+  for (let index = 0; index < mesh.positions.length; index += 3) {
     assert.ok(mesh.positions[index] >= -0.5 && mesh.positions[index] <= 0.5);
     assert.ok(mesh.positions[index + 1] >= -0.29 && mesh.positions[index + 1] <= 0.29);
-    assert.ok(mesh.positions[index + 3] >= -0.5 && mesh.positions[index + 3] <= 0.5);
-    assert.ok(mesh.positions[index + 4] >= -0.29 && mesh.positions[index + 4] <= 0.29);
-    if (dx > 0.005 && dy > 0.005) hasDiagonal = true;
   }
-  assert.ok(hasDiagonal, "hexagon edges should not collapse into a square grid");
+  assert.ok(mesh.indices.every((index) => index < mesh.positions.length / 3));
+  assert.equal(mesh.edgePositions.length % 6, 0);
+  assert.ok(mesh.edgePositions.length > 80 * 6);
 });

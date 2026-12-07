@@ -168,22 +168,37 @@ export function createUniverse(
     side: THREE.DoubleSide,
     toneMapped: false,
   });
-  const adGeometry = new THREE.PlaneGeometry(1, 0.58, 48, 12),
-    adPositions = adGeometry.attributes.position;
-  for (let i = 0; i < adPositions.count; i++) {
-    const x = adPositions.getX(i);
-    adPositions.setZ(i, -0.12 * (1 - 4 * x * x));
-  }
-  adPositions.needsUpdate = true;
+  const adHoneycomb = createIncompleteHoneycomb(1, 0.58),
+    adGeometry = new THREE.BufferGeometry();
+  adGeometry.setAttribute(
+    "position",
+    new THREE.BufferAttribute(adHoneycomb.positions, 3),
+  );
+  adGeometry.setAttribute("uv", new THREE.BufferAttribute(adHoneycomb.uvs, 2));
+  adGeometry.setIndex(new THREE.BufferAttribute(adHoneycomb.indices, 1));
   adGeometry.computeVertexNormals();
   adGeometry.computeBoundingSphere();
   const spatialAd = new THREE.Mesh(adGeometry, adMaterial),
-    spatialAdGroup = new THREE.Group();
-  const adHoneycomb = createIncompleteHoneycomb(1, 0.58),
-    adHoneycombGeometry = new THREE.BufferGeometry();
+    spatialAdGroup = new THREE.Group(),
+    adOverlayGeometry = adGeometry.clone();
+  for (let i = 2; i < adOverlayGeometry.attributes.position.count * 3; i += 3) {
+    adOverlayGeometry.attributes.position.array[i] += 0.003;
+  }
+  adOverlayGeometry.attributes.position.needsUpdate = true;
+  adOverlayGeometry.computeBoundingSphere();
+  const adOverlayMaterial = new THREE.MeshBasicMaterial({
+      map: adTexture,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    adVideoOverlay = new THREE.Mesh(adOverlayGeometry, adOverlayMaterial);
+  adVideoOverlay.visible = false;
+  const adHoneycombGeometry = new THREE.BufferGeometry();
   adHoneycombGeometry.setAttribute(
     "position",
-    new THREE.BufferAttribute(adHoneycomb.positions, 3),
+    new THREE.BufferAttribute(adHoneycomb.edgePositions, 3),
   );
   const adHoneycombMesh = new THREE.LineSegments(
     adHoneycombGeometry,
@@ -195,37 +210,46 @@ export function createUniverse(
       blending: THREE.AdditiveBlending,
     }),
   );
-  spatialAdGroup.add(spatialAd, adHoneycombMesh);
+  spatialAdGroup.add(spatialAd, adVideoOverlay, adHoneycombMesh);
   spatialAdGroup.visible = false;
   spatialAd.visible = false;
   spatialAd.userData.isSpatialAdvertisement = true;
   scene.add(spatialAdGroup);
   let adImage = null,
-    adBanner = null;
-  function drawSpatialAdvertisement() {
+    adBanner = null,
+    adVideo = null,
+    adVideoTexture = null,
+    adVideoBlocked = false,
+    adVideoStarting = false,
+    lastAdRender = 0;
+  function drawSpatialAdvertisement(videoOverlay = false) {
     const ctx = adContext;
     if (!ctx) return;
-    ctx.fillStyle = "#07121f";
-    ctx.fillRect(0, 0, 1200, 600);
-    if (adImage?.complete && adImage.naturalWidth) {
-      const scale = Math.max(1200 / adImage.width, 600 / adImage.height);
-      ctx.drawImage(adImage, (1200 - adImage.width * scale) / 2, (600 - adImage.height * scale) / 2, adImage.width * scale, adImage.height * scale);
+    ctx.clearRect(0, 0, 1200, 600);
+    if (!videoOverlay) {
+      ctx.fillStyle = "#07121f";
+      ctx.fillRect(0, 0, 1200, 600);
+      if (adImage?.complete && adImage.naturalWidth) {
+        const scale = Math.max(1200 / adImage.width, 600 / adImage.height);
+        ctx.drawImage(adImage, (1200 - adImage.width * scale) / 2, (600 - adImage.height * scale) / 2, adImage.width * scale, adImage.height * scale);
+      }
     }
     const fade = ctx.createLinearGradient(0, 0, 900, 0);
-    fade.addColorStop(0, "#030914bb");
-    fade.addColorStop(0.68, "#03091455");
+    fade.addColorStop(0, videoOverlay ? "#030914dd" : "#030914bb");
+    fade.addColorStop(0.68, videoOverlay ? "#03091477" : "#03091455");
     fade.addColorStop(1, "#03091400");
     ctx.fillStyle = fade;
     ctx.fillRect(0, 0, 1200, 600);
     ctx.shadowColor = "#000000cc";
     ctx.shadowBlur = 18;
+    ctx.textAlign = "center";
     ctx.fillStyle = "#9be9ed";
     ctx.font = "700 25px system-ui, sans-serif";
-    ctx.fillText("PUBLICIDAD", 62, 82);
+    ctx.fillText("PUBLICIDAD", 600, 82);
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 78px system-ui, sans-serif";
     ctx.textBaseline = "top";
-    ctx.fillText(String(adBanner?.advertiserName || adBanner?.title || "Parchar").slice(0, 24), 60, 202, 1080);
+    ctx.fillText(String(adBanner?.advertiserName || adBanner?.title || "Parchar").slice(0, 24), 600, 202, 1080);
     ctx.font = "500 32px system-ui, sans-serif";
     const words = String(adBanner?.message || "Descubre esta marca").split(/\s+/);
     let line = "",
@@ -233,18 +257,111 @@ export function createUniverse(
     for (const word of words) {
       const next = line ? `${line} ${word}` : word;
       if (next.length > 40 && line) {
-        ctx.fillText(line, 66, lineY, 1080);
+        ctx.fillText(line, 600, lineY, 1080);
         line = word;
         lineY += 44;
       } else line = next;
     }
-    if (line) ctx.fillText(line, 66, lineY, 1080);
+    if (line) ctx.fillText(line, 600, lineY, 1080);
     ctx.fillStyle = "#ffda78";
     ctx.font = "700 22px system-ui, sans-serif";
-    ctx.fillText("VER PAUTA  ↗", 980, 544);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("VER PAUTA  ↗", 600, 544);
     ctx.shadowBlur = 0;
     adTexture.needsUpdate = true;
   }
+
+  function stopSpatialAdVideo() {
+    if (adVideo) {
+      adVideo.pause();
+      adVideo.removeAttribute("src");
+      adVideo.load();
+    }
+    adVideoTexture?.dispose();
+    adVideo = null;
+    adVideoTexture = null;
+    adVideoBlocked = false;
+    adVideoStarting = false;
+    adMaterial.map = adTexture;
+    adMaterial.needsUpdate = true;
+    adVideoOverlay.visible = false;
+    delete host.dataset.spatialAdPlayback;
+  }
+
+  function showSpatialAdVideo(video) {
+    if (adVideo !== video || !video.videoWidth) return;
+    if (!adVideoTexture) {
+      adVideoTexture = new THREE.VideoTexture(video);
+      adVideoTexture.colorSpace = THREE.SRGBColorSpace;
+      adVideoTexture.generateMipmaps = false;
+    }
+    adMaterial.map = adVideoTexture;
+    adMaterial.needsUpdate = true;
+    adVideoOverlay.visible = true;
+    drawSpatialAdvertisement(true);
+    dirty = true;
+  }
+
+  function syncSpatialAdPlayback(userGesture = false) {
+    if (!adVideo) return;
+    const shouldPlay = spatialAdGroup.visible && !paused && !document.hidden;
+    if (!shouldPlay) {
+      if (!adVideo.paused) adVideo.pause();
+      adVideoStarting = false;
+      return;
+    }
+    if (adVideo.paused && !adVideoStarting && (!adVideoBlocked || userGesture)) {
+      adVideoBlocked = false;
+      adVideoStarting = true;
+      const video = adVideo;
+      video.play().then(() => {
+        if (adVideo === video) {
+          adVideoStarting = false;
+          host.dataset.spatialAdPlayback = "playing";
+          showSpatialAdVideo(video);
+          dirty = true;
+        }
+      }).catch(() => {
+        if (adVideo !== video) return;
+        adVideoStarting = false;
+        adVideoBlocked = true;
+        host.dataset.spatialAdPlayback = "tap-to-play";
+        adMaterial.map = adTexture;
+        adMaterial.needsUpdate = true;
+        adVideoOverlay.visible = false;
+        drawSpatialAdvertisement();
+        dirty = true;
+      });
+    }
+  }
+
+  function startSpatialAdVideo(source) {
+    const video = document.createElement("video");
+    video.crossOrigin = "anonymous";
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.autoplay = true;
+    video.preload = "auto";
+    video.addEventListener("loadeddata", () => showSpatialAdVideo(video));
+    video.addEventListener("playing", () => {
+      if (adVideo !== video) return;
+      adVideoStarting = false;
+      showSpatialAdVideo(video);
+      host.dataset.spatialAdPlayback = "playing";
+      dirty = true;
+    });
+    video.addEventListener("error", () => {
+      if (adVideo !== video) return;
+      stopSpatialAdVideo();
+      drawSpatialAdvertisement();
+      dirty = true;
+    });
+    adVideo = video;
+    video.src = source;
+    video.load();
+  }
+
   drawSpatialAdvertisement();
   const marker = new THREE.Mesh(
     new THREE.TorusGeometry(1, 0.027, 6, 64),
@@ -756,6 +873,7 @@ export function createUniverse(
       marker.quaternion.copy(camera.quaternion);
     }
     spatialAdGroup.visible = Boolean(adBanner?.enabled && w);
+    syncSpatialAdPlayback();
     if (spatialAdGroup.visible && w) {
       const system = systems.find((item) => item.id === w.systemId) || systemForWorld(w),
         center = relative(system),
@@ -771,14 +889,19 @@ export function createUniverse(
               0.46,
           ),
         ),
-        right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion),
-        up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-      spatialAdGroup.position
-        .copy(center)
-        .addScaledVector(right, -(ORBIT_RADII.at(-1) + width * 0.55))
-        .addScaledVector(up, width * 0.08);
+        phase = now * 0.000055 + system.sx * 1.7 + system.sz * 2.3,
+        orbitRadius = ORBIT_RADII.at(-1) + width * 0.58;
+      spatialAdGroup.position.set(
+        center.x + Math.cos(phase) * orbitRadius,
+        center.y + Math.sin(phase * 0.48) * orbitRadius * 0.12,
+        center.z + Math.sin(phase) * orbitRadius,
+      );
       spatialAdGroup.scale.set(width, width, width);
       spatialAdGroup.quaternion.copy(camera.quaternion);
+      if (now - lastAdRender >= (small ? 66 : 40)) {
+        lastAdRender = now;
+        dirty = true;
+      }
     }
     if (dirty) {
       const active =
@@ -902,7 +1025,10 @@ export function createUniverse(
               }
             }
           }
-          if (adHit < distance) onAdvertisement?.(adBanner);
+          if (adHit < distance) {
+            syncSpatialAdPlayback(true);
+            onAdvertisement?.(adBanner);
+          }
           else if (star) focusSystem(star.id);
           else if (chosen) selectWorld(chosen.id);
         }
@@ -950,6 +1076,8 @@ export function createUniverse(
   window.addEventListener("keyup", keyUp);
   window.addEventListener("blur", blur);
   document.addEventListener("visibilitychange", blur);
+  const syncAdOnVisibility = () => syncSpatialAdPlayback();
+  document.addEventListener("visibilitychange", syncAdOnVisibility);
   const lost = (e) => {
     e.preventDefault();
     paused = true;
@@ -1041,39 +1169,51 @@ export function createUniverse(
       refresh(true);
     },
     setAdvertisement: (banner) => {
+      stopSpatialAdVideo();
       adBanner = banner?.enabled ? banner : null;
       adImage = null;
-      let imagePath = String(adBanner?.mediaPath || adBanner?.logoPath || adBanner?.productPath || "");
-      if (/\.(mp4|mov|webm)(\?.*)?$/i.test(imagePath)) {
+      const mediaPath = String(adBanner?.mediaPath || ""),
+        videoPath = /\.(mp4|mov|webm)(?:[?#].*)?$/i.test(mediaPath)
+          ? mediaPath
+          : "";
+      let imagePath = videoPath
+        ? String(adBanner?.logoPath || adBanner?.productPath || "")
+        : mediaPath || String(adBanner?.logoPath || adBanner?.productPath || "");
+      if (videoPath) {
         try {
-          const url = new URL(imagePath, location.href);
+          const url = new URL(videoPath, location.href);
           if (url.hostname === "res.cloudinary.com" && url.pathname.includes("/video/upload/")) {
             url.pathname = url.pathname.replace(/\.(mp4|mov|webm)$/i, ".jpg");
             imagePath = url.toString();
-          } else imagePath = "";
+          }
         } catch {
-          imagePath = "";
+          imagePath = String(adBanner?.logoPath || adBanner?.productPath || "");
         }
       }
+      if (videoPath) startSpatialAdVideo(videoPath);
       if (imagePath) {
         const image = new Image();
         image.crossOrigin = "anonymous";
+        const currentBanner = adBanner;
         image.onload = () => {
-          if (adBanner) {
+          if (adBanner === currentBanner) {
             adImage = image;
-            drawSpatialAdvertisement();
+            drawSpatialAdvertisement(Boolean(adVideoTexture));
             dirty = true;
           }
         };
         image.onerror = () => {
-          adImage = null;
-          drawSpatialAdvertisement();
+          if (adBanner === currentBanner) {
+            adImage = null;
+            drawSpatialAdvertisement(Boolean(adVideoTexture));
+          }
         };
         image.src = imagePath;
       }
-      drawSpatialAdvertisement();
+      drawSpatialAdvertisement(Boolean(adVideoTexture));
       spatialAd.visible = Boolean(adBanner);
       spatialAdGroup.visible = Boolean(adBanner);
+      syncSpatialAdPlayback();
       dirty = true;
     },
     snapshot,
@@ -1110,10 +1250,12 @@ export function createUniverse(
       paused = value;
       controls.enabled = !value && !flight;
       blur();
+      syncSpatialAdPlayback();
     },
     dispose() {
       spaceSky.dispose();
       disposed = true;
+      stopSpatialAdVideo();
       if (!flight) onSave(snapshot());
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -1122,6 +1264,7 @@ export function createUniverse(
       window.removeEventListener("keyup", keyUp);
       window.removeEventListener("blur", blur);
       document.removeEventListener("visibilitychange", blur);
+      document.removeEventListener("visibilitychange", syncAdOnVisibility);
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointermove", move);
       canvas.removeEventListener("pointerup", up);
