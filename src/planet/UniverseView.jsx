@@ -17,7 +17,7 @@ import {
 import { BIOMES, systemForWorld, worldFromId } from "./worlds";
 import { GALAXIES } from "./astronomy";
 import SocialPanel from "./SocialPanel";
-import { planetApi, session } from "./community-api";
+import { loginUrl, planetApi, session } from "./community-api";
 import { useTravelFeed } from "./travel-api";
 import Modal from "../spatial-wall/Modal";
 import PlanetSearch from "./PlanetSearch";
@@ -29,6 +29,7 @@ export default function UniverseView({
   journey,
   onJourneyStart,
   onArrival,
+  onCancelJourney,
   sharingFailed,
 }) {
   const guide = useGuide();
@@ -46,6 +47,8 @@ export default function UniverseView({
     [spatialAd, setSpatialAd] = useState(null),
     [spatialAdOpen, setSpatialAdOpen] = useState(false),
     [mine, setMine] = useState(null),
+    [mineLoaded, setMineLoaded] = useState(false),
+    [myPlanetNotice, setMyPlanetNotice] = useState(""),
     [manage, setManage] = useState(false),
     [revision, setRevision] = useState(0),
     [skyInfo, setSkyInfo] = useState(false),
@@ -91,12 +94,29 @@ export default function UniverseView({
       .catch((e) => {
         if (e.name !== "AbortError") setAvailability(null);
       });
-    if (session().token)
-      planetApi("/me")
-        .then(setMine)
-        .catch(() => setMine(null));
     return () => controller.abort();
   }, [ids, revision, !!journey]);
+  useEffect(() => {
+    const controller = new AbortController();
+    if (!session().token) {
+      setMine(null);
+      setMineLoaded(true);
+      return () => controller.abort();
+    }
+    setMineLoaded(false);
+    planetApi("/me", { signal: controller.signal })
+      .then((result) => {
+        setMine(result);
+        setMineLoaded(true);
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setMine(null);
+          setMineLoaded(true);
+        }
+      });
+    return () => controller.abort();
+  }, [revision]);
   useEffect(() => {
     if (!ready) return;
     if (!journey) {
@@ -171,6 +191,23 @@ export default function UniverseView({
       ...new Map(worlds.map((w) => [w.systemId, systemForWorld(w)])).values(),
     ],
     active = selected ? systemForWorld(selected) : null;
+  function visitMyPlanet() {
+    const next = mine?.planetId && worldFromId(mine.planetId);
+    if (!next) {
+      setMyPlanetNotice(
+        session().token
+          ? "Esta cuenta todavía no tiene un planeta propio asignado."
+          : "Inicia sesión o crea tu cuenta para consultar tu planeta.",
+      );
+      return;
+    }
+    if (journey) {
+      engine.current?.cancelJourney();
+      onCancelJourney?.(journey.id);
+    }
+    setMyPlanetNotice("");
+    visit(next);
+  }
   return (
     <div className="pl-app pl-universe">
       <main
@@ -244,16 +281,16 @@ export default function UniverseView({
             <Search size={22} />
           </button>
         )}
-        {mine?.planetId && !journey && (
-          <button
-            className="pl-icon"
-            title="Mi planeta"
-            aria-label="Mi planeta"
-            onClick={() => visit(worldFromId(mine.planetId))}
-          >
-            <UserRound size={22} />
-          </button>
-        )}
+        <button
+          className="pl-icon pl-home-world"
+          title="Mi planeta"
+          aria-label="Mi planeta"
+          disabled={!ready || !mineLoaded}
+          onClick={visitMyPlanet}
+        >
+          <UserRound size={20} />
+          <span>Mi planeta</span>
+        </button>
       </header>
       {searching && (
         <PlanetSearch
@@ -286,6 +323,20 @@ export default function UniverseView({
               Ver pauta
               <ArrowRight size={18} />
             </button>
+          )}
+        </Modal>
+      )}
+      {myPlanetNotice && (
+        <Modal
+          title="Mi planeta"
+          onClose={() => setMyPlanetNotice("")}
+        >
+          <p>{myPlanetNotice}</p>
+          {!session().token && (
+            <a className="pl-enter" href={loginUrl()}>
+              Iniciar sesión o crear cuenta
+              <ArrowRight size={18} />
+            </a>
           )}
         </Modal>
       )}

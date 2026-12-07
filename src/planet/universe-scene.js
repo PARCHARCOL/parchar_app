@@ -168,7 +168,7 @@ export function createUniverse(
     side: THREE.DoubleSide,
     toneMapped: false,
   });
-  const adHoneycomb = createIncompleteHoneycomb(1, 0.58),
+  const adHoneycomb = createIncompleteHoneycomb(1.2, 0.68),
     adGeometry = new THREE.BufferGeometry();
   adGeometry.setAttribute(
     "position",
@@ -178,9 +178,7 @@ export function createUniverse(
   adGeometry.setIndex(new THREE.BufferAttribute(adHoneycomb.indices, 1));
   adGeometry.computeVertexNormals();
   adGeometry.computeBoundingSphere();
-  const spatialAd = new THREE.Mesh(adGeometry, adMaterial),
-    spatialAdGroup = new THREE.Group(),
-    adOverlayGeometry = adGeometry.clone();
+  const adOverlayGeometry = adGeometry.clone();
   for (let i = 2; i < adOverlayGeometry.attributes.position.count * 3; i += 3) {
     adOverlayGeometry.attributes.position.array[i] += 0.003;
   }
@@ -192,29 +190,36 @@ export function createUniverse(
       transparent: true,
       depthWrite: false,
       toneMapped: false,
-    }),
-    adVideoOverlay = new THREE.Mesh(adOverlayGeometry, adOverlayMaterial);
-  adVideoOverlay.visible = false;
+    });
   const adHoneycombGeometry = new THREE.BufferGeometry();
   adHoneycombGeometry.setAttribute(
     "position",
     new THREE.BufferAttribute(adHoneycomb.edgePositions, 3),
   );
-  const adHoneycombMesh = new THREE.LineSegments(
-    adHoneycombGeometry,
-    new THREE.LineBasicMaterial({
-      color: "#9be9ed",
-      transparent: true,
-      opacity: 0.34,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
-  spatialAdGroup.add(spatialAd, adVideoOverlay, adHoneycombMesh);
-  spatialAdGroup.visible = false;
-  spatialAd.visible = false;
-  spatialAd.userData.isSpatialAdvertisement = true;
-  scene.add(spatialAdGroup);
+  const adLineMaterial = new THREE.LineBasicMaterial({
+    color: "#9be9ed",
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  adHoneycombGeometry.computeBoundingSphere();
+  // One active creative and video texture are shared by every galaxy panel.
+  const spatialAds = GALAXIES.map((galaxy) => {
+    const group = new THREE.Group(),
+      surface = new THREE.Mesh(adGeometry, adMaterial),
+      videoOverlay = new THREE.Mesh(adOverlayGeometry, adOverlayMaterial),
+      honeycomb = new THREE.LineSegments(adHoneycombGeometry, adLineMaterial);
+    surface.userData.isSpatialAdvertisement = true;
+    videoOverlay.visible = false;
+    group.add(surface, videoOverlay, honeycomb);
+    group.scale.setScalar(small ? 1400 : 1250);
+    group.visible = false;
+    group.userData.galaxyId = galaxy.id;
+    scene.add(group);
+    return { galaxy, group, surface, videoOverlay };
+  });
+  host.dataset.spatialAdPanels = String(spatialAds.length);
   let adImage = null,
     adBanner = null,
     adVideo = null,
@@ -247,10 +252,10 @@ export function createUniverse(
     ctx.font = "700 25px system-ui, sans-serif";
     ctx.fillText("PUBLICIDAD", 600, 82);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "800 78px system-ui, sans-serif";
+    ctx.font = "800 92px system-ui, sans-serif";
     ctx.textBaseline = "top";
     ctx.fillText(String(adBanner?.advertiserName || adBanner?.title || "Parchar").slice(0, 24), 600, 202, 1080);
-    ctx.font = "500 32px system-ui, sans-serif";
+    ctx.font = "500 38px system-ui, sans-serif";
     const words = String(adBanner?.message || "Descubre esta marca").split(/\s+/);
     let line = "",
       lineY = 332;
@@ -264,7 +269,7 @@ export function createUniverse(
     }
     if (line) ctx.fillText(line, 600, lineY, 1080);
     ctx.fillStyle = "#ffda78";
-    ctx.font = "700 22px system-ui, sans-serif";
+    ctx.font = "700 26px system-ui, sans-serif";
     ctx.textBaseline = "alphabetic";
     ctx.fillText("VER PAUTA  ↗", 600, 544);
     ctx.shadowBlur = 0;
@@ -284,7 +289,9 @@ export function createUniverse(
     adVideoStarting = false;
     adMaterial.map = adTexture;
     adMaterial.needsUpdate = true;
-    adVideoOverlay.visible = false;
+    spatialAds.forEach((panel) => {
+      panel.videoOverlay.visible = false;
+    });
     delete host.dataset.spatialAdPlayback;
   }
 
@@ -297,14 +304,19 @@ export function createUniverse(
     }
     adMaterial.map = adVideoTexture;
     adMaterial.needsUpdate = true;
-    adVideoOverlay.visible = true;
+    spatialAds.forEach((panel) => {
+      panel.videoOverlay.visible = true;
+    });
     drawSpatialAdvertisement(true);
     dirty = true;
   }
 
   function syncSpatialAdPlayback(userGesture = false) {
     if (!adVideo) return;
-    const shouldPlay = spatialAdGroup.visible && !paused && !document.hidden;
+    const shouldPlay =
+      spatialAds.some((panel) => panel.group.visible) &&
+      !paused &&
+      !document.hidden;
     if (!shouldPlay) {
       if (!adVideo.paused) adVideo.pause();
       adVideoStarting = false;
@@ -328,7 +340,9 @@ export function createUniverse(
         host.dataset.spatialAdPlayback = "tap-to-play";
         adMaterial.map = adTexture;
         adMaterial.needsUpdate = true;
-        adVideoOverlay.visible = false;
+        spatialAds.forEach((panel) => {
+          panel.videoOverlay.visible = false;
+        });
         drawSpatialAdvertisement();
         dirty = true;
       });
@@ -872,36 +886,24 @@ export function createUniverse(
       marker.scale.setScalar(w.radius * 1.18);
       marker.quaternion.copy(camera.quaternion);
     }
-    spatialAdGroup.visible = Boolean(adBanner?.enabled && w);
-    syncSpatialAdPlayback();
-    if (spatialAdGroup.visible && w) {
-      const system = systems.find((item) => item.id === w.systemId) || systemForWorld(w),
-        center = relative(system),
-        viewDistance = camera.position.distanceTo(center),
-        width = Math.max(
-          700,
-          Math.min(
-            5000,
-            viewDistance *
-              2 *
-              Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) *
-              camera.aspect *
-              0.46,
-          ),
-        ),
-        phase = now * 0.000055 + system.sx * 1.7 + system.sz * 2.3,
-        orbitRadius = ORBIT_RADII.at(-1) + width * 0.58;
-      spatialAdGroup.position.set(
-        center.x + Math.cos(phase) * orbitRadius,
-        center.y + Math.sin(phase * 0.48) * orbitRadius * 0.12,
-        center.z + Math.sin(phase) * orbitRadius,
+    let spatialAdVisible = false;
+    for (const panel of spatialAds) {
+      const { galaxy, group } = panel;
+      group.visible = Boolean(adBanner?.enabled);
+      if (!group.visible) continue;
+      // Sector rebasing changes local coordinates, not the panel's world position.
+      group.position.set(
+        (galaxy.sx - sx) * SECTOR_SIZE - (small ? 250 : 680),
+        250,
+        (galaxy.sz - sz) * SECTOR_SIZE - 250,
       );
-      spatialAdGroup.scale.set(width, width, width);
-      spatialAdGroup.quaternion.copy(camera.quaternion);
-      if (now - lastAdRender >= (small ? 66 : 40)) {
-        lastAdRender = now;
-        dirty = true;
-      }
+      group.quaternion.copy(camera.quaternion);
+      spatialAdVisible = true;
+    }
+    syncSpatialAdPlayback();
+    if (spatialAdVisible && now - lastAdRender >= (small ? 66 : 40)) {
+      lastAdRender = now;
+      dirty = true;
     }
     if (dirty) {
       const active =
@@ -999,8 +1001,13 @@ export function createUniverse(
           raycaster.setFromCamera(pointer, camera);
           let chosen = null,
             distance = Infinity;
-          const adHit = spatialAdGroup.visible
-            ? raycaster.intersectObject(spatialAd, false)[0]?.distance ?? Infinity
+          const adHit = adBanner?.enabled
+            ? raycaster.intersectObjects(
+                spatialAds
+                  .filter((panel) => panel.group.visible)
+                  .map((panel) => panel.surface),
+                false,
+              )[0]?.distance ?? Infinity
             : Infinity;
           for (const w of worlds) {
             sphere.center.copy(relative(w));
@@ -1211,8 +1218,9 @@ export function createUniverse(
         image.src = imagePath;
       }
       drawSpatialAdvertisement(Boolean(adVideoTexture));
-      spatialAd.visible = Boolean(adBanner);
-      spatialAdGroup.visible = Boolean(adBanner);
+      spatialAds.forEach((panel) => {
+        panel.group.visible = Boolean(adBanner);
+      });
       syncSpatialAdPlayback();
       dirty = true;
     },

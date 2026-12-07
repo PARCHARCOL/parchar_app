@@ -6,30 +6,53 @@ const test = require("node:test"),
 
 const root = path.join(__dirname, "..");
 
-test("universe campaigns render as a clickable 3D billboard beside the selected world", () => {
+test("one active campaign is anchored as a readable honeycomb billboard in every galaxy", () => {
   const scene = fs.readFileSync(
       path.join(root, "src/planet/universe-scene.js"),
       "utf8",
     ),
-    view = fs.readFileSync(path.join(root, "src/planet/UniverseView.jsx"), "utf8");
-  assert.match(scene, /createIncompleteHoneycomb\(1, 0\.58\)/);
+    view = fs.readFileSync(path.join(root, "src/planet/UniverseView.jsx"), "utf8"),
+    mesh = fs.readFileSync(path.join(root, "src/planet/spatial-ad-mesh.cjs"), "utf8"),
+    api = fs.readFileSync(path.join(root, "server.js"), "utf8");
+  assert.match(scene, /createIncompleteHoneycomb\(1\.2, 0\.68\)/);
   assert.match(scene, /adGeometry\.setIndex/);
   assert.doesNotMatch(scene, /new THREE\.PlaneGeometry\(1, 0\.58/);
-  assert.match(scene, /adHoneycombMesh/);
+  assert.match(scene, /const spatialAds = GALAXIES\.map\(\(galaxy\)/);
+  assert.match(scene, /group\.scale\.setScalar\(small \? 1400 : 1250\)/);
+  assert.match(scene, /host\.dataset\.spatialAdPanels = String\(spatialAds\.length\)/);
+  assert.match(scene, /\(galaxy\.sx - sx\) \* SECTOR_SIZE - \(small \? 250 : 680\)/);
+  assert.match(scene, /\(galaxy\.sz - sz\) \* SECTOR_SIZE - 250/);
+  assert.doesNotMatch(scene, /now \* 0\.000055/);
+  assert.doesNotMatch(scene, /spatialAdGroup\.position/);
+  assert.match(scene, /group\.quaternion\.copy\(camera\.quaternion\)/);
+  assert.match(scene, /Boolean\(adBanner\?\.enabled\)/);
+  assert.match(scene, /spatialAds\.some\(\(panel\) => panel\.group\.visible\)/);
   assert.match(scene, /new THREE\.VideoTexture\(video\)/);
   assert.match(scene, /video\.muted = true/);
   assert.match(scene, /video\.loop = true/);
   assert.match(scene, /video\.playsInline = true/);
-  assert.match(scene, /now \* 0\.000055/);
-  assert.match(scene, /camera\.aspect/);
-  assert.match(scene, /spatialAdGroup\.scale\.set\(width, width, width\)/);
+  assert.match(mesh, /y \/ \(height \* 0\.82\) \+ 0\.5/);
   assert.match(scene, /setAdvertisement: \(banner\)/);
   assert.match(scene, /onAdvertisement\?\.\(adBanner\)/);
-  assert.match(scene, /spatialAdGroup\.position/);
   assert.match(view, /api\/public\/feature\?slot=universe/);
   assert.match(view, /Ver pauta/);
   assert.match(view, /openParcharAdPreview/);
+  assert.match(api, /FROM ad_campaigns\s+WHERE status = 'activa'/);
+  assert.match(api, /hasAdCampaignCreative\(item\)/);
   assert.match(fs.readFileSync(path.join(root, "public/ads.js"), "utf8"), /window\.openParcharAdPreview/);
+});
+
+test("my planet stays reachable during travel and can cancel the current comet trip", () => {
+  const view = fs.readFileSync(path.join(root, "src/planet/UniverseView.jsx"), "utf8"),
+    app = fs.readFileSync(path.join(root, "src/planet/App.jsx"), "utf8");
+  assert.match(view, /className="pl-icon pl-home-world"/);
+  assert.match(view, /<span>Mi planeta<\/span>/);
+  assert.match(view, /onCancelJourney\?\.\(journey\.id\)/);
+  assert.match(view, /engine\.current\?\.cancelJourney\(\)/);
+  assert.match(view, /planetApi\("\/me", \{ signal: controller\.signal \}\)/);
+  assert.match(view, /loginUrl\(\)/);
+  assert.match(app, /function cancelJourney\(id\)/);
+  assert.match(app, /onCancelJourney=\{cancelJourney\}/);
 });
 
 test("active posts signal their planets with moons and the bottom menu stays above legacy ads", () => {
@@ -48,15 +71,18 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(css, /\.pl-world-choice\s*\{\s*position: absolute;\s*bottom: calc\(var\(--ad-height\) \+ 10px\)/);
   assert.match(css, /data-spatial-ad="true"\] > \.ad-banner\s*\{\s*display: none/);
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
-  assert.match(html, /planet\.bundle\.js\?v=26/);
+  assert.match(html, /planet\.bundle\.js\?v=27/);
   assert.match(html, /ads\.js\?v=121/);
+  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v245/);
 });
 
 test("space advertisement mesh is an irregular, incomplete honeycomb", () => {
   const mesh = createIncompleteHoneycomb(),
     repeated = createIncompleteHoneycomb();
   assert.deepEqual(mesh, repeated);
-  assert.ok(mesh.cells > 20);
+  assert.ok(mesh.cells > 120);
+  assert.ok(mesh.coreCells > 100);
+  assert.ok(mesh.sideCells > 10);
   assert.ok(mesh.omittedCells > 0);
   assert.ok(mesh.omittedEdges > 15);
   assert.ok(mesh.edges > 80);
@@ -66,8 +92,8 @@ test("space advertisement mesh is an irregular, incomplete honeycomb", () => {
   assert.equal(mesh.uvs.length, (mesh.positions.length / 3) * 2);
 
   for (let index = 0; index < mesh.positions.length; index += 3) {
-    assert.ok(mesh.positions[index] >= -0.5 && mesh.positions[index] <= 0.5);
-    assert.ok(mesh.positions[index + 1] >= -0.29 && mesh.positions[index + 1] <= 0.29);
+    assert.ok(mesh.positions[index] >= -0.6 && mesh.positions[index] <= 0.6);
+    assert.ok(mesh.positions[index + 1] >= -0.34 && mesh.positions[index + 1] <= 0.34);
   }
   assert.ok(mesh.indices.every((index) => index < mesh.positions.length / 3));
   assert.equal(mesh.edgePositions.length % 6, 0);

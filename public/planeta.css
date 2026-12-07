@@ -244,6 +244,17 @@
   width: 22px;
   height: 22px;
 }
+.pl-home-world {
+  display: inline-flex;
+  width: auto;
+  gap: 6px;
+  padding: 8px 10px;
+  color: #ffda78;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pl-home-world svg { flex: 0 0 auto; }
 .pl-modes {
   position: absolute;
   left: 50%;
@@ -964,6 +975,7 @@ body.planet-body[data-spatial-ad="true"] > .ad-banner {
   .pl-brand span {
     font-size: 11px;
   }
+  .pl-home-world { gap: 4px; padding-inline: 6px; font-size: 11px; }
   .pl-modes {
     top: 70px;
   }
@@ -1090,6 +1102,15 @@ body.planet-body > .ad-banner.ad-compact .ad-cta {
 }
 
 @media (max-width: 540px) {
+  .pl-header { gap: 6px; padding: 8px; }
+  .pl-header > .pl-icon:first-child { width: 40px; min-width: 40px; height: 40px; padding: 7px; }
+  .pl-brand { gap: 4px; }
+  .pl-brand img { width: 38px; height: 36px; }
+  .pl-brand h1 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .pl-brand span { font-size: 10px; }
+  .pl-system-picker { font-size: 11px; min-height: 24px; }
+  .pl-home-world { gap: 4px; padding-inline: 7px; font-size: 11px; }
+  .pl-home-world svg { width: 18px; height: 18px; }
   .pl-post-kind-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pl-post-kind-picker button { padding-inline: 5px; font-size: 13px; }
 }

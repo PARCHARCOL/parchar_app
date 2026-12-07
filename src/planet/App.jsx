@@ -83,6 +83,14 @@ export default function App() {
     setJourney(null);
     commit(trip.to, trip.route);
   }
+  function cancelJourney(id) {
+    if (activeJourney.current?.id !== id) return;
+    report.current?.();
+    report.current = null;
+    activeJourney.current = null;
+    setJourney(null);
+    setSharingFailed(false);
+  }
   function leave() {
     lastWorld.current = world;
     if (history.state?.parcharWorld === world.id && history.state?.fromUniverse)
@@ -106,6 +114,7 @@ export default function App() {
       journey={journey}
       onJourneyStart={started}
       onArrival={arrive}
+      onCancelJourney={cancelJourney}
       sharingFailed={sharingFailed}
     />
   );
