@@ -3,6 +3,7 @@ const test = require("node:test"),
 const { DatabaseSync } = require("node:sqlite");
 const { randomUUID } = require("node:crypto");
 const { createPlanetTravel } = require("../lib/planet-travel");
+const { MAX_TRAVEL_MS } = require("../lib/planet-travel-rules");
 const { planetId } = require("../lib/planet-community");
 async function setup(t) {
   const db = new DatabaseSync(":memory:");
@@ -111,7 +112,7 @@ test("invalid coordinates, equal endpoints, oversized trips and invalid duration
     { toId: "0:0:0" },
     { fromId: "-3000000001:0:0" },
     { duration: 0 },
-    { duration: 90001 },
+    { duration: MAX_TRAVEL_MS + 1 },
     { duration: "5000" },
     { id: "fake" },
   ])

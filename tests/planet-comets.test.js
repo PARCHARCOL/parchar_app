@@ -75,9 +75,19 @@ test("a local journey uses the ship while remote comets share bounded instanced 
     ends: 6000,
   }));
   assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 33);
-  const ship = scene.children.find((item) => item.name === "parchar-capsule-ship"),
+  const ship = scene.children.find((item) => item.name === "parchar-rocket-ship"),
     draws = scene.children.filter((item) => item.isInstancedMesh);
   assert.ok(ship?.visible);
+  assert.ok(ship.getObjectByName("main-engine-flame").visible);
+  const rocketNose = new THREE.Vector3(0, 1, 0).applyQuaternion(ship.quaternion),
+    older = pointOnJourney(from, to, 0.497, {}, null, true),
+    newer = pointOnJourney(from, to, 0.503, {}, null, true),
+    routeDirection = new THREE.Vector3(
+      newer.x - older.x,
+      newer.y - older.y,
+      newer.z - older.z,
+    ).normalize();
+  assert.ok(rocketNose.dot(routeDirection) > 0.98);
   assert.equal(draws.length, 3);
   assert.ok(draws.every((mesh) => mesh.count <= 32 * 9));
   assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 33);
@@ -110,11 +120,18 @@ test("scenic trips take longer with distance, brake gently and stop outside the 
     travelDuration,
     travelEase,
     MAX_TRAVEL_MS,
+    travelAdStopCount,
+    TRAVEL_AD_VIEW_MS,
   } = require("../lib/planet-travel-rules");
   assert.ok(travelDuration(200) >= 20000);
   assert.ok(travelDuration(20000) > travelDuration(500));
   assert.equal(travelDuration(1e15), MAX_TRAVEL_MS);
   assert.equal(travelDuration(1000, true), 800);
+  assert.equal(travelAdStopCount(1000), 1);
+  assert.equal(travelAdStopCount(4000), 2);
+  assert.equal(travelAdStopCount(20000), 3);
+  assert.equal(TRAVEL_AD_VIEW_MS, 5000);
+  assert.ok(travelDuration(4000) - travelDuration(2000) >= 5000);
   assert.equal(travelEase(0), 0);
   assert.equal(travelEase(1), 1);
   assert.ok(travelEase(0.99) - travelEase(0.98) < 0.01);

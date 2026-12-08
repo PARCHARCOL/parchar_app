@@ -98,3 +98,46 @@ export function obstaclesFor(layout) {
     },
   ];
 }
+
+export function chooseLandingNormal(layout) {
+  const spawn = unit(0, 1, 0),
+    axis = new Vector3(0, 1, 0),
+    rotation = layout.rotation || 0,
+    preferred = unit(0.1, 0.968, -0.23).applyAxisAngle(axis, rotation);
+  let best = null,
+    fallback = null,
+    bestScore = -Infinity,
+    bestClearance = -Infinity;
+  for (let i = 0; i < 720; i++) {
+    const y = 0.42 + ((0.998 - 0.42) * (i + 0.5)) / 720,
+      angle = i * 2.399963229728653,
+      radial = Math.sqrt(1 - y * y),
+      normal = unit(radial * Math.cos(angle), y, radial * Math.sin(angle)).applyAxisAngle(
+        axis,
+        rotation,
+      ),
+      spawnClearance = normal.distanceTo(spawn) * RADIUS - 4.5;
+    let clearance = spawnClearance;
+    for (const landmark of layout.landmarks)
+      clearance = Math.min(
+        clearance,
+        normal.distanceTo(landmark.normal) * RADIUS - landmark.radius - 2.1,
+      );
+    for (const tree of layout.trees)
+      clearance = Math.min(
+        clearance,
+        normal.distanceTo(tree.normal) * RADIUS - tree.scale * 0.24 - 1.8,
+      );
+    if (clearance > bestClearance) {
+      fallback = normal;
+      bestClearance = clearance;
+    }
+    if (clearance <= 0) continue;
+    const score = clearance - normal.distanceTo(preferred) * RADIUS * 0.08;
+    if (score > bestScore) {
+      best = normal;
+      bestScore = score;
+    }
+  }
+  return (best || fallback || preferred).clone();
+}

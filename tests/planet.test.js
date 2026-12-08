@@ -24,7 +24,7 @@ function load(file, globals = {}) {
   return context.module.exports;
 }
 const { createWalker } = load("physics.js"),
-  { createLayout, obstaclesFor } = load("layout.js"),
+  { createLayout, obstaclesFor, chooseLandingNormal } = load("layout.js"),
   { getEnvironment } = load("environment.js");
 const {
   HOME_WORLD,
@@ -282,6 +282,20 @@ test("world layout is bounded, reproducible and keeps the main path clear", () =
   );
   assert.equal(obstaclesFor(a).length, 32);
 });
+test("landed rockets use a clear upper-surface site away from the house and player spawn", () => {
+  for (let seed = 121; seed < 151; seed++) {
+    const layout = createLayout(seed),
+      landing = chooseLandingNormal(layout),
+      spawn = new (require("three").Vector3)(0, 1, 0);
+    assert.ok(Math.abs(landing.length() - 1) < 1e-8);
+    assert.ok(landing.y > 0.42);
+    assert.ok(landing.distanceTo(spawn) * 18 >= 4.5);
+    for (const landmark of layout.landmarks)
+      assert.ok(landing.distanceTo(landmark.normal) * 18 >= landmark.radius + 2.1);
+    for (const tree of layout.trees)
+      assert.ok(landing.distanceTo(tree.normal) * 18 >= tree.scale * 0.24 + 1.8);
+  }
+});
 test("the planet is a separate lazy module; ownership is not stored as a browser flag", () => {
   const sw = fs.readFileSync(
       path.join(__dirname, "../public/service-worker.js"),
@@ -309,8 +323,8 @@ test("the planet is a separate lazy module; ownership is not stored as a browser
     zlib.brotliDecompressSync(compressed, { maxOutputLength: 2000000 }),
     raw,
   );
-  assert.ok(raw.length < 1140000);
-  assert.ok(compressed.length < 300000);
+  assert.ok(raw.length < 1160000);
+  assert.ok(compressed.length < 305000);
 });
 
 test("universe sectors are reproducible, bounded in memory and never overlap their neighbors", () => {

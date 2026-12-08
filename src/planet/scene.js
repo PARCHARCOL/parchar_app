@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RADIUS, PLAYER_RADIUS, PALETTES } from "./spec";
-import { createLayout, obstaclesFor } from "./layout";
+import { createLayout, obstaclesFor, chooseLandingNormal } from "./layout";
 import { createSpaceSky } from "./space-sky";
 import { createWalker } from "./physics";
 import { createTextures } from "./textures";
@@ -118,7 +118,9 @@ export function createPlanet(
     avatar = makeExplorer(),
     pet = makeCompanion(),
     dockedShip = landed ? createTravelShip() : null,
-    dockNormal = new THREE.Vector3(0.1, 0.968, -0.23).normalize(),
+    dockNormal = landed
+      ? chooseLandingNormal(layout)
+      : new THREE.Vector3(0, 1, 0),
     dockForward = new THREE.Vector3(0, 0, -1)
       .projectOnPlane(dockNormal)
       .normalize(),
@@ -129,7 +131,7 @@ export function createPlanet(
     dockBasis.makeBasis(dockRight, dockNormal, dockForward);
     dockedShip.position.copy(dockNormal).multiplyScalar(RADIUS + 0.04);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
-    dockedShip.scale.setScalar(1.08);
+    dockedShip.scale.setScalar(1.12);
     scene.add(dockedShip);
     host.dataset.dockedShip = "true";
     host.dataset.shipPhase = "landed";
