@@ -5362,6 +5362,18 @@ html[data-standard-design="mural"][data-standard-design] .home-body > .ad-banner
   box-shadow: 0 0 28px #48d8d333;
 }
 .parchar-ad-preview::backdrop { background: #090611bf; }
+
+/* The home ad is mounted under body by ads.js; keep it fixed in every home theme. */
+body.home-body > .ad-banner,
+html[data-standard-design="mural"][data-standard-design] body.home-body > .ad-banner {
+  position: fixed !important;
+  inset: auto 0 env(safe-area-inset-bottom, 0px) !important;
+  transform: none !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+  z-index: 40 !important;
+}
 .parchar-ad-preview-content { display: grid; gap: 12px; padding: 20px; }
 .parchar-ad-preview-badge { justify-self: start; padding: 2px 7px; border: 1px solid #9f8bbb; border-radius: 4px; color: #d6c7e8; font-size: 12px; }
 .parchar-ad-preview h2 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
