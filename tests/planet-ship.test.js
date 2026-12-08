@@ -20,23 +20,26 @@ function loadModule(file) {
   return ctx.module.exports;
 }
 
-test("travel ship is a reusable vertical rocket with visible comet fire on launch", () => {
+test("travel ship matches the segmented white saucer reference and leaves a comet trail", () => {
   const { createTravelShip } = loadModule("ship-model.js");
   const ship = createTravelShip(),
     names = [];
   ship.traverse((item) => names.push(item.name));
   assert.equal(ship.name, "parchar-rocket-ship");
-  assert.ok(names.includes("blue-nose-cone"));
-  assert.ok(names.includes("cockpit-window"));
-  assert.ok(names.includes("left-blue-fin"));
-  assert.ok(names.includes("right-blue-fin"));
+  assert.ok(names.includes("saucer-core"));
+  assert.ok(names.includes("cockpit-rim"));
+  assert.equal(names.filter((name) => name.startsWith("white-armor-panel-")).length, 8);
+  assert.ok(names.includes("blue-cockpit-light-1"));
+  assert.ok(names.includes("blue-cockpit-light-2"));
+  assert.ok(!names.includes("blue-nose-cone"));
+  assert.ok(!names.includes("left-blue-fin"));
   assert.ok(names.includes("main-engine-nozzle"));
   assert.ok(names.includes("main-engine-flame"));
   assert.equal(ship.getObjectByName("main-engine-flame").visible, false);
   assert.doesNotThrow(() => ship.userData.setEnginePower(1));
   assert.equal(ship.getObjectByName("main-engine-flame").visible, true);
-  assert.ok(ship.getObjectByName("main-engine-flame").scale.y < -1.6);
-  assert.ok(ship.getObjectByName("left-engine-core").material.opacity > 0.8);
+  assert.ok(ship.getObjectByName("main-engine-flame").scale.z > 2.5);
+  assert.ok(ship.getObjectByName("main-engine-core").material.opacity > 0.8);
 });
 
 test("planet avatars use a chibi astronaut suit with visor, chest insignia and bounded geometry", () => {
@@ -73,4 +76,5 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
   assert.match(scene, /if \(landed && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
   assert.match(scene, /if \(landed\) \{\s*orbit\.enabled = false;\s*walkCamera\(\);\s*camera\.position\.copy\(targetEye\)/);
+  assert.match(scene, /liftBasis = new THREE\.Matrix4\(\)\.makeBasis\(liftRight, dockForward, dockNormal\)/);
 });

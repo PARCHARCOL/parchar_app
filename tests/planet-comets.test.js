@@ -79,7 +79,7 @@ test("a local journey uses the ship while remote comets share bounded instanced 
     draws = scene.children.filter((item) => item.isInstancedMesh);
   assert.ok(ship?.visible);
   assert.ok(ship.getObjectByName("main-engine-flame").visible);
-  const rocketNose = new THREE.Vector3(0, 1, 0).applyQuaternion(ship.quaternion),
+  const shipNose = new THREE.Vector3(0, 0, 1).applyQuaternion(ship.quaternion),
     older = pointOnJourney(from, to, 0.497, {}, null, true),
     newer = pointOnJourney(from, to, 0.503, {}, null, true),
     routeDirection = new THREE.Vector3(
@@ -87,7 +87,7 @@ test("a local journey uses the ship while remote comets share bounded instanced 
       newer.y - older.y,
       newer.z - older.z,
     ).normalize();
-  assert.ok(rocketNose.dot(routeDirection) > 0.98);
+  assert.ok(shipNose.dot(routeDirection) > 0.98);
   assert.equal(draws.length, 3);
   assert.ok(draws.every((mesh) => mesh.count <= 32 * 9));
   assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 33);

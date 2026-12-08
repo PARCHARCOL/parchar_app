@@ -55,7 +55,6 @@ export function createComets(scene, halo) {
     shipForward = new THREE.Vector3(),
     shipRight = new THREE.Vector3(),
     shipUp = new THREE.Vector3(),
-    shipRear = new THREE.Vector3(),
     shipBasis = new THREE.Matrix4(),
     shipOlder = new THREE.Vector3(),
     shipNewer = new THREE.Vector3(),
@@ -101,8 +100,8 @@ export function createComets(scene, halo) {
           shipUp.crossVectors(shipForward, shipRight).normalize();
           shipBasis.makeBasis(
             shipRight,
+            shipUp,
             shipForward,
-            shipRear.copy(shipUp).negate(),
           );
           ship.position.copy(pos).addScaledVector(shipUp, 0.72);
           ship.quaternion.setFromRotationMatrix(shipBasis);

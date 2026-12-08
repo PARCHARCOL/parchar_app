@@ -1,60 +1,61 @@
 import * as THREE from "three";
 
-export const SHIP_SURFACE_OFFSET = 0.66;
+export const SHIP_SURFACE_OFFSET = 2.42;
 
 export function createTravelShip() {
   const group = new THREE.Group();
   group.name = "parchar-rocket-ship";
   const shell = new THREE.MeshStandardMaterial({
-      color: "#f3f4f6",
-      metalness: 0.22,
-      roughness: 0.32,
+      color: "#f4f5f4",
+      metalness: 0.28,
+      roughness: 0.31,
     }),
-    blue = new THREE.MeshStandardMaterial({
-      color: "#147fd1",
-      metalness: 0.35,
-      roughness: 0.28,
+    panelAlt = new THREE.MeshStandardMaterial({
+      color: "#c7ccd0",
+      metalness: 0.42,
+      roughness: 0.34,
     }),
-    blueLight = new THREE.MeshStandardMaterial({
-      color: "#49b7ff",
-      metalness: 0.22,
-      roughness: 0.2,
-      emissive: "#087bd1",
-      emissiveIntensity: 0.18,
+    trim = new THREE.MeshStandardMaterial({
+      color: "#65727c",
+      metalness: 0.78,
+      roughness: 0.22,
     }),
-    silver = new THREE.MeshStandardMaterial({
-      color: "#aab5c1",
-      metalness: 0.7,
-      roughness: 0.24,
-    }),
-    windowMaterial = new THREE.MeshPhysicalMaterial({
-      color: "#168ce0",
-      metalness: 0.25,
-      roughness: 0.14,
+    glass = new THREE.MeshPhysicalMaterial({
+      color: "#101820",
+      metalness: 0.48,
+      roughness: 0.19,
       clearcoat: 1,
       clearcoatRoughness: 0.08,
-      emissive: "#07569d",
-      emissiveIntensity: 0.24,
     }),
-    fire = new THREE.MeshBasicMaterial({
-      color: "#ff4d26",
+    blue = new THREE.MeshPhysicalMaterial({
+      color: "#138ce0",
+      metalness: 0.32,
+      roughness: 0.15,
+      clearcoat: 1,
+      emissive: "#007dcc",
+      emissiveIntensity: 0.48,
+    }),
+    blueHalo = new THREE.MeshBasicMaterial({
+      color: "#70dfff",
+      transparent: true,
+      opacity: 0.74,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
+    exhaust = new THREE.MeshBasicMaterial({
+      color: "#57d9ff",
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      blending: THREE.AdditiveBlending,
     }),
-    fireCore = new THREE.MeshBasicMaterial({
-      color: "#ffe27b",
+    exhaustCore = new THREE.MeshBasicMaterial({
+      color: "#e3fbff",
       transparent: true,
       opacity: 0,
       depthWrite: false,
-    }),
-    glow = new THREE.MeshBasicMaterial({
-      color: "#ffae42",
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-    }),
-    engines = [];
+      blending: THREE.AdditiveBlending,
+    });
 
   function add(name, geometry, material, position, scale = [1, 1, 1]) {
     const mesh = new THREE.Mesh(geometry, material);
@@ -67,161 +68,138 @@ export function createTravelShip() {
     return mesh;
   }
 
-  const body = add(
-    "rocket-fuselage",
-    new THREE.CylinderGeometry(0.4, 0.37, 1.82, 20, 1),
-    shell,
-    [0, 0.96, 0],
-  );
-  body.name = "rocket-fuselage";
-  add(
-    "blue-nose-cone",
-    new THREE.ConeGeometry(0.405, 0.74, 20),
-    blue,
-    [0, 2.24, 0],
-  );
-
-  for (const y of [1.78, 0.2]) {
-    const band = add(
-      "blue-hull-band",
-      new THREE.TorusGeometry(y > 1 ? 0.398 : 0.373, 0.035, 8, 28),
-      y > 1 ? blueLight : silver,
-      [0, y, 0],
+  function ring(name, radius, thickness, material, position) {
+    return add(
+      name,
+      new THREE.TorusGeometry(radius, thickness, 10, 48),
+      material,
+      position,
     );
-    band.rotation.x = Math.PI / 2;
   }
 
-  const windowFrame = add(
-    "cockpit-window-frame",
-    new THREE.TorusGeometry(0.235, 0.047, 10, 28),
-    silver,
-    [0, 1.16, -0.37],
-  );
-  windowFrame.name = "cockpit-window-frame";
-  const window = add(
-    "cockpit-window",
-    new THREE.SphereGeometry(0.22, 20, 14),
-    windowMaterial,
-    [0, 1.16, -0.375],
-    [1, 1, 0.3],
-  );
-  window.name = "cockpit-window";
-
-  for (const side of [-1, 1]) {
-    const finShape = new THREE.Shape();
-    finShape.moveTo(side * 0.32, 0.66);
-    finShape.lineTo(side * 0.76, -0.22);
-    finShape.lineTo(side * 0.38, -0.56);
-    finShape.lineTo(side * 0.29, -0.17);
-    finShape.closePath();
-    const fin = add(
-      side < 0 ? "left-blue-fin" : "right-blue-fin",
-      new THREE.ExtrudeGeometry(finShape, {
-        depth: 0.16,
-        bevelEnabled: true,
-        bevelSegments: 1,
-        steps: 1,
-        bevelSize: 0.025,
-        bevelThickness: 0.025,
-      }),
-      blue,
-      [0, 0, -0.04],
+  const rearHull = add(
+      "saucer-rear-hull",
+      new THREE.SphereGeometry(1, 28, 20),
+      panelAlt,
+      [0, 0, -0.08],
+      [1.34, 1.34, 0.52],
+    ),
+    core = add(
+      "saucer-core",
+      new THREE.SphereGeometry(1, 32, 24),
+      glass,
+      [0, 0, 0.34],
+      [1.12, 1.12, 0.48],
     );
-    fin.material.side = THREE.DoubleSide;
-    fin.castShadow = true;
+  rearHull.castShadow = true;
+  ring("cockpit-rim", 1.08, 0.105, trim, [0, 0, 0.42]);
+  ring("outer-hull-ring", 1.78, 0.34, trim, [0, 0, -0.03]);
 
-    const booster = add(
-      side < 0 ? "left-booster" : "right-booster",
-      new THREE.CapsuleGeometry(0.13, 0.45, 4, 10),
-      shell,
-      [side * 0.5, 0.57, 0],
-    );
-    booster.scale.set(0.9, 1, 0.92);
+  const panelCount = 8,
+    panelGap = 0.075,
+    panelInner = 1.42,
+    panelOuter = 2.08;
+  for (let i = 0; i < panelCount; i++) {
+    const start = (i * Math.PI * 2) / panelCount + panelGap,
+      end = ((i + 1) * Math.PI * 2) / panelCount - panelGap,
+      shape = new THREE.Shape();
+    shape.moveTo(panelInner * Math.cos(start), panelInner * Math.sin(start));
+    shape.lineTo(panelOuter * Math.cos(start), panelOuter * Math.sin(start));
+    shape.absarc(0, 0, panelOuter, start, end, false);
+    shape.lineTo(panelInner * Math.cos(end), panelInner * Math.sin(end));
+    shape.absarc(0, 0, panelInner, end, start, true);
+    shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.28,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      steps: 1,
+      bevelSize: 0.035,
+      bevelThickness: 0.035,
+      curveSegments: 6,
+    });
     add(
-      side < 0 ? "left-booster-nozzle" : "right-booster-nozzle",
-      new THREE.CylinderGeometry(0.09, 0.12, 0.2, 12),
-      silver,
-      [side * 0.5, 0.21, 0],
+      `white-armor-panel-${i + 1}`,
+      geometry,
+      i % 3 === 1 ? panelAlt : shell,
+      [0, 0, -0.12],
     );
-
-    const nozzle = add(
-      side < 0 ? "left-engine-nozzle" : "right-engine-nozzle",
-      new THREE.CylinderGeometry(0.11, 0.15, 0.23, 12),
-      silver,
-      [side * 0.5, 0.1, 0],
-    );
-    nozzle.name = side < 0 ? "left-engine-nozzle" : "right-engine-nozzle";
-    const flame = add(
-      side < 0 ? "left-engine-flame" : "right-engine-flame",
-      new THREE.ConeGeometry(0.14, 1, 12),
-      fire,
-      [side * 0.5, -0.5, 0],
-    );
-    flame.scale.y = -1;
-    const core = add(
-      side < 0 ? "left-engine-core" : "right-engine-core",
-      new THREE.ConeGeometry(0.075, 1, 10),
-      fireCore,
-      [side * 0.5, -0.34, 0],
-    );
-    core.scale.y = -1;
-    engines.push({ nozzle, flame, core, side });
   }
 
-  const centralNozzle = add(
-    "main-engine-nozzle",
-    new THREE.CylinderGeometry(0.18, 0.25, 0.3, 16),
-    silver,
-    [0, 0.08, 0],
-  );
-  const mainFlame = add(
-    "main-engine-flame",
-    new THREE.ConeGeometry(0.22, 1.25, 16),
-    fire,
-    [0, -0.62, 0],
-  );
-  mainFlame.scale.y = -1;
-  const mainCore = add(
-    "main-engine-core",
-    new THREE.ConeGeometry(0.12, 0.94, 14),
-    fireCore,
-    [0, -0.47, 0],
-  );
-  mainCore.scale.y = -1;
-  const engineGlow = add(
-    "main-engine-glow",
-    new THREE.SphereGeometry(0.23, 12, 8),
-    glow,
-    [0, -0.08, 0],
-    [1, 0.4, 1],
-  );
-  engines.push({ nozzle: centralNozzle, flame: mainFlame, core: mainCore, side: 0, glow: engineGlow });
+  for (const [index, x] of [-0.49, 0.49].entries()) {
+    const lampRing = ring(
+        `blue-cockpit-light-rim-${index + 1}`,
+        0.205,
+        0.045,
+        trim,
+        [x, 0, 0.827],
+      ),
+      lamp = add(
+        `blue-cockpit-light-${index + 1}`,
+        new THREE.SphereGeometry(0.17, 20, 14),
+        blue,
+        [x, 0, 0.83],
+        [1, 1, 0.48],
+      ),
+      glow = add(
+        `blue-cockpit-halo-${index + 1}`,
+        new THREE.SphereGeometry(0.28, 14, 10),
+        blueHalo,
+        [x, 0, 0.82],
+        [1, 1, 0.24],
+      );
+    lampRing.castShadow = false;
+    lamp.castShadow = glow.castShadow = false;
+  }
 
-  const cockpitHighlight = add(
-    "cockpit-highlight",
-    new THREE.SphereGeometry(0.055, 10, 8),
-    new THREE.MeshBasicMaterial({ color: "#c9efff" }),
-    [-0.065, 1.25, -0.439],
-    [1, 1.5, 0.25],
-  );
-  cockpitHighlight.castShadow = false;
+  for (const [i, angle] of [0, Math.PI / 2, Math.PI, (Math.PI * 3) / 2].entries()) {
+    const brace = add(
+      `radial-hull-brace-${i + 1}`,
+      new THREE.BoxGeometry(0.105, 0.52, 0.16),
+      i % 2 ? trim : shell,
+      [Math.cos(angle) * 1.24, Math.sin(angle) * 1.24, 0.13],
+    );
+    brace.rotation.z = angle;
+  }
+
+  const engines = [];
+  for (const [index, x] of [-0.74, 0, 0.74].entries()) {
+    const nozzle = add(
+        index === 1 ? "main-engine-nozzle" : `side-engine-nozzle-${index}`,
+        new THREE.CylinderGeometry(0.105, 0.15, 0.24, 12),
+        trim,
+        [x, 0, -0.45],
+      ),
+      flame = add(
+        index === 1 ? "main-engine-flame" : `side-engine-flame-${index}`,
+        new THREE.ConeGeometry(index === 1 ? 0.2 : 0.12, 1, 12),
+        exhaust,
+        [x, 0, -0.8],
+      ),
+      coreFlame = add(
+        index === 1 ? "main-engine-core" : `side-engine-core-${index}`,
+        new THREE.ConeGeometry(index === 1 ? 0.1 : 0.065, 1, 10),
+        exhaustCore,
+        [x, 0, -0.74],
+      );
+    nozzle.rotation.x = flame.rotation.x = coreFlame.rotation.x = -Math.PI / 2;
+    flame.visible = coreFlame.visible = false;
+    flame.material = exhaust.clone();
+    coreFlame.material = exhaustCore.clone();
+    engines.push({ nozzle, flame, core: coreFlame, index });
+  }
 
   group.userData.setEnginePower = (value) => {
     const power = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
-    engines.forEach(({ nozzle, flame, core, side, glow: engineHalo }) => {
-      const length = (side === 0 ? 0.55 : 0.38) + power * (side === 0 ? 1.1 : 0.78);
-      flame.visible = core.visible = power > 0.03;
-      flame.scale.y = -length;
-      flame.position.y = nozzle.position.y - length * 0.5 - nozzle.geometry.parameters.height * 0.5;
-      core.scale.y = -length * 0.72;
-      core.position.y = nozzle.position.y - length * 0.36 - nozzle.geometry.parameters.height * 0.5;
-      flame.material.opacity = 0.18 + power * 0.72;
-      core.material.opacity = 0.25 + power * 0.72;
-      if (engineHalo) {
-        engineHalo.visible = power > 0.03;
-        engineHalo.material.opacity = 0.18 + power * 0.7;
-        engineHalo.scale.y = 0.4 + power * 1.2;
-      }
+    engines.forEach(({ nozzle, flame, core: inner, index }) => {
+      const length = (index === 1 ? 1.25 : 0.72) + power * (index === 1 ? 1.9 : 1.1);
+      flame.visible = inner.visible = power > 0.03;
+      flame.scale.set(1, 1, length);
+      inner.scale.set(1, 1, length * 0.72);
+      flame.position.set(nozzle.position.x, 0, nozzle.position.z - length * 0.46);
+      inner.position.set(nozzle.position.x, 0, nozzle.position.z - length * 0.36);
+      flame.material.opacity = 0.42 + power * 0.48;
+      inner.material.opacity = 0.55 + power * 0.42;
     });
     group.userData.enginePower = power;
   };
