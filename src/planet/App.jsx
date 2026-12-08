@@ -11,6 +11,7 @@ const fromHash = () =>
 export default function App() {
   const [world, setWorld] = useState(fromHash),
     [journey, setJourney] = useState(null),
+    [landedWorldId, setLandedWorldId] = useState(null),
     [sharingFailed, setSharingFailed] = useState(false),
     lastWorld = useRef(world),
     activeJourney = useRef(null),
@@ -81,6 +82,7 @@ export default function App() {
     report.current = null;
     activeJourney.current = null;
     setJourney(null);
+    setLandedWorldId(trip.to.id);
     commit(trip.to, trip.route);
   }
   function cancelJourney(id) {
@@ -104,6 +106,7 @@ export default function App() {
     <PlanetView
       key={world.id}
       world={world}
+      landed={landedWorldId === world.id}
       onExit={leave}
       onNavigate={(id) => visit(worldFromId(id))}
     />

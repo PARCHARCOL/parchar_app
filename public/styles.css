@@ -5372,7 +5372,9 @@ html[data-standard-design="mural"][data-standard-design] body.home-body > .ad-ba
   width: auto !important;
   max-width: none !important;
   margin: 0 !important;
-  z-index: 40 !important;
+  z-index: 50 !important;
+  border-radius: 0 !important;
+  box-sizing: border-box !important;
 }
 .parchar-ad-preview-content { display: grid; gap: 12px; padding: 20px; }
 .parchar-ad-preview-badge { justify-self: start; padding: 2px 7px; border: 1px solid #9f8bbb; border-radius: 4px; color: #d6c7e8; font-size: 12px; }

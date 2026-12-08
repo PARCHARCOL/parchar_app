@@ -5,7 +5,7 @@ const test = require("node:test"),
   fs = require("node:fs"),
   path = require("node:path");
 function load(file) {
-  const ctx = { module: { exports: {} }, console, require, performance };
+  const ctx = { module: { exports: {} }, console, require, performance, process };
   vm.runInNewContext(
     buildSync({
       entryPoints: [path.join(__dirname, "../src/planet", file)],
@@ -56,7 +56,7 @@ test("remote clocks use server timestamps, not the viewer's timezone or wall clo
   assert.equal(remoteJourney({ ...row, endsAt: 100000 }, 102000, 500), null);
   assert.equal(remoteJourney({ ...row, toId: "evil" }, 102000, 500), null);
 });
-test("comets share three bounded instanced draws and disappear when the trip ends", async () => {
+test("a local journey uses the ship while remote comets share bounded instanced draws", async () => {
   const THREE = await import("three"),
     { createComets } = load("comets.js"),
     scene = new THREE.Scene(),
@@ -75,15 +75,27 @@ test("comets share three bounded instanced draws and disappear when the trip end
     ends: 6000,
   }));
   assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 33);
-  assert.equal(scene.children.length, 3);
-  assert.ok(scene.children.every((m) => m.isInstancedMesh && m.count <= 297));
+  const ship = scene.children.find((item) => item.name === "parchar-capsule-ship"),
+    draws = scene.children.filter((item) => item.isInstancedMesh);
+  assert.ok(ship?.visible);
+  assert.equal(draws.length, 3);
+  assert.ok(draws.every((mesh) => mesh.count <= 32 * 9));
+  assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 33);
+  assert.equal(ship.visible, false);
+  assert.ok(draws.every((mesh) => mesh.count <= 33 * 9));
   assert.equal(comets.update(items, 7000, 0, 0, camera, "0"), 0);
-  assert.ok(scene.children.every((m) => !m.visible && m.count === 0));
-  for (const m of scene.children) {
-    m.geometry.dispose();
-    m.material.dispose();
-    m.dispose();
+  assert.equal(ship.visible, false);
+  assert.ok(draws.every((mesh) => !mesh.visible && mesh.count === 0));
+  for (const mesh of draws) {
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+    mesh.dispose();
   }
+  ship.traverse((item) => {
+    item.geometry?.dispose();
+    if (Array.isArray(item.material)) item.material.forEach((material) => material.dispose());
+    else item.material?.dispose();
+  });
 });
 test("the old fixed galaxy overlays are absent from both world views", () => {
   for (const name of ["celestial.js", "scene.js", "universe-scene.js"])

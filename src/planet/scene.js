@@ -14,6 +14,7 @@ import { createCareActions } from "./care-actions";
 import { stellarExposure } from "./astronomy";
 import { bubblePlacement } from "./avatar-bubble";
 import { createWorldObjects } from "./world-objects";
+import { createTravelShip } from "./ship-model.js";
 
 export function createPlanet(
   host,
@@ -25,6 +26,7 @@ export function createPlanet(
     onQuality,
     onPostSelect = () => {},
     world = HOME_WORLD,
+    landed = false,
   },
 ) {
   const small = host.clientWidth < 700,
@@ -114,8 +116,24 @@ export function createPlanet(
     stage = makeStage(scene, textures, layout, { ground: style.ground }, style),
     walker = createWalker(obstaclesFor(layout)),
     avatar = makeExplorer(),
-    pet = makeCompanion();
+    pet = makeCompanion(),
+    dockedShip = landed ? createTravelShip() : null,
+    dockNormal = new THREE.Vector3(0, 0.992, -0.126).normalize(),
+    dockForward = new THREE.Vector3(0, 0, -1)
+      .projectOnPlane(dockNormal)
+      .normalize(),
+    dockRight = new THREE.Vector3().crossVectors(dockNormal, dockForward).normalize(),
+    dockBasis = new THREE.Matrix4();
   scene.add(avatar.group, pet.group);
+  if (dockedShip) {
+    dockBasis.makeBasis(dockRight, dockNormal, dockForward);
+    dockedShip.position.copy(dockNormal).multiplyScalar(RADIUS + 0.04);
+    dockedShip.quaternion.setFromRotationMatrix(dockBasis);
+    dockedShip.scale.setScalar(1.08);
+    scene.add(dockedShip);
+    host.dataset.dockedShip = "true";
+    host.dataset.shipPhase = "landed";
+  }
   const care = createCareActions(avatar, scene);
   const postMarkers = createPostMarkers(scene);
   let ecology = { health: 100, trees: 0 },
@@ -191,6 +209,8 @@ export function createPlanet(
     pitch = 0.28,
     paused = false,
     disposed = false,
+    shipAboard = false,
+    shipDeparture = null,
     frame,
     last = performance.now(),
     rendered = last,
@@ -459,14 +479,14 @@ export function createPlanet(
     resize();
   }
   function updateActors(dt, t) {
-    avatar.group.visible = mode === "walk";
-    contactShadow.visible = mode === "walk";
+    avatar.group.visible = mode === "walk" && !shipAboard;
+    contactShadow.visible = mode === "walk" && !shipAboard;
     contactShadow.position.copy(state.normal).multiplyScalar(RADIUS + 0.045);
     contactShadow.quaternion.setFromUnitVectors(
       new THREE.Vector3(0, 0, 1),
       state.normal,
     );
-    pet.group.visible = true;
+    pet.group.visible = !shipAboard;
     avatar.group.position
       .copy(state.position)
       .addScaledVector(state.normal, -PLAYER_RADIUS - 0.08);
@@ -516,7 +536,7 @@ export function createPlanet(
     targetEye.copy(walker.cameraPosition(viewLook, targetEye));
   }
   function switchMode(next) {
-    if (disposed || next === mode) return;
+    if (disposed || shipAboard || next === mode) return;
     mode = next;
     input.x = input.y = 0;
     keys.clear();
@@ -539,6 +559,61 @@ export function createPlanet(
     };
     host.dataset.mode = next;
     onMode(next);
+  }
+  function focusShip() {
+    if (!dockedShip || shipDeparture || !walker.locate(dockNormal.toArray()))
+      return false;
+    state = walker.step(1 / 60, { x: 0, y: 0 }, false);
+    const towardsShip = dockNormal
+      .clone()
+      .addScaledVector(state.normal, -dockNormal.dot(state.normal));
+    if (towardsShip.lengthSq() > 0.001)
+      state.forward.copy(towardsShip.normalize());
+    focusedSite = dockNormal.clone().multiplyScalar(RADIUS + 0.6);
+    if (mode !== "walk") switchMode("walk");
+    transition = null;
+    orbit.enabled = false;
+    walkCamera();
+    camera.position.copy(targetEye);
+    currentLook.copy(viewLook);
+    camera.up.copy(state.normal);
+    camera.lookAt(currentLook);
+    host.dataset.shipPhase = "nearby";
+    return true;
+  }
+  function boardShip() {
+    if (!dockedShip || shipDeparture) return false;
+    if (state.normal.distanceTo(dockNormal) * RADIUS > 5.2) return false;
+    if (mode !== "walk") switchMode("walk");
+    input.x = input.y = 0;
+    keys.clear();
+    touches.clear();
+    shipAboard = true;
+    dockedShip.visible = true;
+    host.dataset.shipAboard = "true";
+    host.dataset.shipPhase = "aboard";
+    return true;
+  }
+  function disembarkShip() {
+    if (!dockedShip || !shipAboard || shipDeparture) return false;
+    shipAboard = false;
+    dockedShip.visible = true;
+    host.dataset.shipAboard = "false";
+    host.dataset.shipPhase = "landed";
+    return true;
+  }
+  function departShip(onFinish) {
+    if (!dockedShip || !shipAboard || shipDeparture) return false;
+    shipAboard = false;
+    dockedShip.visible = true;
+    host.dataset.shipAboard = "false";
+    if (mode !== "orbit") switchMode("orbit");
+    shipDeparture = {
+      started: performance.now(),
+      duration: 1500,
+      onFinish,
+    };
+    return true;
   }
   function updateTransition(now) {
     const t = Math.min(1, (now - transition.start) / (reduced ? 1 : 1100)),
@@ -581,6 +656,28 @@ export function createPlanet(
     last = rendered = now;
     elapsed += dt;
     updateEnvironment(now);
+    if (shipDeparture) {
+      const progress = THREE.MathUtils.clamp(
+        (now - shipDeparture.started) / shipDeparture.duration,
+        0,
+        1,
+      );
+      const eased = progress * progress * (3 - 2 * progress);
+      dockedShip.position
+        .copy(dockNormal)
+        .multiplyScalar(RADIUS + 0.04 + eased * 30);
+      dockedShip.rotateY(dt * 0.9);
+      dockedShip.userData.setEnginePower(0.7 + eased * 0.3);
+      host.dataset.shipPhase = "takeoff";
+      if (progress >= 1) {
+        const finish = shipDeparture.onFinish;
+        shipDeparture = null;
+        host.dataset.shipPhase = "departed";
+        dockedShip.visible = false;
+        finish?.();
+        return;
+      }
+    }
     const move = {
       x:
         input.x +
@@ -594,8 +691,8 @@ export function createPlanet(
     if (move.x || move.y) focusedSite = null;
     state = walker.step(
       dt,
-      move,
-      mode === "walk" && !transition && !care.active,
+      shipAboard || shipDeparture ? { x: 0, y: 0 } : move,
+      mode === "walk" && !transition && !care.active && !shipAboard && !shipDeparture,
     );
     updateActors(dt, elapsed);
     updateRemoteActors(dt, elapsed);
@@ -623,7 +720,8 @@ export function createPlanet(
         .clone()
         .addScaledVector(state.normal, 1.95)
         .project(camera);
-      const visible = mode === "walk" && !transition && p.z >= -1 && p.z <= 1;
+      const visible =
+        mode === "walk" && !shipAboard && !transition && p.z >= -1 && p.z <= 1;
       chatElement.style.visibility = visible ? "visible" : "hidden";
       if (visible) {
         const position = bubblePlacement(
@@ -690,13 +788,13 @@ export function createPlanet(
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   const wheel = (e) => {
-    if (mode !== "walk") return;
+    if (mode !== "walk" || shipAboard || shipDeparture) return;
     e.preventDefault();
     distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.006, 3.2, 8);
   };
   renderer.domElement.addEventListener("wheel", wheel, { passive: false });
   const down = (e) => {
-    if (mode !== "walk" || paused || transition) return;
+    if (mode !== "walk" || paused || transition || shipAboard || shipDeparture) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     renderer.domElement.setPointerCapture(e.pointerId);
     if (touches.size === 2) {
@@ -706,7 +804,7 @@ export function createPlanet(
   };
   const move = (e) => {
     const old = touches.get(e.pointerId);
-    if (!old || mode !== "walk") return;
+    if (!old || mode !== "walk" || shipAboard || shipDeparture) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {
       const [a, b] = [...touches.values()],
@@ -751,7 +849,9 @@ export function createPlanet(
         postTap &&
         !postTap.moved &&
         !paused &&
-        !transition
+        !transition &&
+        !shipAboard &&
+        !shipDeparture
       ) {
         const id = postMarkers.pick(
           e.clientX,
@@ -775,6 +875,8 @@ export function createPlanet(
       if (
         mode !== "walk" ||
         paused ||
+        shipAboard ||
+        shipDeparture ||
         e.target.closest("input,select,textarea,dialog")
       )
         return;
@@ -853,6 +955,7 @@ export function createPlanet(
       host.dataset.worldObjects = String(sites.length + objects.length);
     },
     focusObject: (normal) => {
+      if (shipAboard || shipDeparture) return;
       if (!walker.locate(normal)) return;
       switchMode("walk");
       transition = null;
@@ -867,6 +970,10 @@ export function createPlanet(
       host.dataset.focusObject = JSON.stringify(normal);
     },
     setMode: switchMode,
+    focusShip,
+    boardShip,
+    disembarkShip,
+    departShip,
     getPose: () => ({
       normal: state.normal.toArray(),
       heading: state.forward.toArray(),
@@ -882,6 +989,7 @@ export function createPlanet(
       host.dataset.pet = kind;
     },
     setInput: (x, y) => {
+      if (shipAboard || shipDeparture) return;
       if (x || y) focusedSite = null;
       input.x = x;
       input.y = y;
@@ -900,6 +1008,7 @@ export function createPlanet(
       }
     },
     reset: () => {
+      if (shipAboard || shipDeparture) return;
       focusedSite = null;
       walker.reset();
       state = walker.step(1 / 60, input, false);

@@ -9,6 +9,7 @@ import {
   LocateFixed,
   RotateCcw,
   MapPin,
+  Rocket,
   ChevronUp,
   ChevronDown,
   ChevronLeft,
@@ -34,14 +35,14 @@ const PLACES = {
   jardin: "Flores, sombra y un lugar para detenerse.",
   mirador: "Un mirador al otro lado del pequeño mundo.",
 };
-export default function PlanetView({ world, onExit, onNavigate }) {
+export default function PlanetView({ world, landed = false, onExit, onNavigate }) {
   const guide = useGuide();
   const host = useRef(null),
     engine = useRef(null),
     stick = useRef(null),
     [ready, setReady] = useState(false),
     [error, setError] = useState(""),
-    [mode, setMode] = useState("orbit"),
+    [mode, setMode] = useState(landed ? "walk" : "orbit"),
     [settings, setSettings] = useState(false),
     [palette, setPalette] = useState(BIOMES[world.biome].palette),
     [quality, setQuality] = useState("auto"),
@@ -58,6 +59,9 @@ export default function PlanetView({ world, onExit, onNavigate }) {
   const [pet, setPet] = useState("dog"),
     [petSaving, setPetSaving] = useState(false),
     [petError, setPetError] = useState("");
+  const [aboard, setAboard] = useState(false),
+    [shipNotice, setShipNotice] = useState(""),
+    [departing, setDeparting] = useState(false);
   const [avatarChat, setAvatarChat] = useState(null),
     [dialogueContext, setDialogueContext] = useState(null),
     bubbleRef = useRef(null);
@@ -225,7 +229,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
     }
   }, [ready, community]);
   useEffect(() => {
-    if (!ready || !authToken || mode !== "walk") {
+    if (!ready || !authToken || mode !== "walk" || aboard) {
       engine.current?.setVisitors([], null);
       return undefined;
     }
@@ -278,7 +282,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       }).catch(() => {});
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [world.id, ready, mode, authToken]);
+  }, [world.id, ready, mode, authToken, aboard]);
   useEffect(() => {
     let alive = true;
     import("./scene")
@@ -287,6 +291,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
         try {
           engine.current = createPlanet(host.current, {
             world,
+            landed,
             onReady: () => setReady(true),
             onError: setError,
             onMode: setMode,
@@ -315,6 +320,9 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       engine.current?.dispose();
     };
   }, []);
+  useEffect(() => {
+    if (ready && landed) engine.current?.setMode("walk");
+  }, [ready, landed]);
   useEffect(
     () => engine.current?.setPaused(settings || social || !!place || !!error),
     [settings, social, place, error],
@@ -325,6 +333,22 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       stick.current.style.setProperty("--jx", "0px");
       stick.current.style.setProperty("--jy", "0px");
     }
+  };
+  const boardShip = () => {
+    if (engine.current?.boardShip()) {
+      setAboard(true);
+      setShipNotice("");
+      return;
+    }
+    if (engine.current?.focusShip())
+      setShipNotice("Nave localizada. Ya puedes subir.");
+    else setShipNotice("No pudimos localizar la nave.");
+  };
+  const takeOff = () => {
+    setDeparting(true);
+    setShipNotice("Despegando...");
+    release();
+    if (!engine.current?.departShip(onExit)) onExit();
   };
   const onBubbleMessage = (message) =>
     engine.current?.showChatMessage(message?.presenceId, message?.text);
@@ -360,6 +384,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
         <button
           type="button"
           data-guide="planet-universe"
+          disabled={aboard || departing}
           onClick={() => {
             guide?.complete("planet.visit");
             onExit();
@@ -382,7 +407,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
           data-guide="planet-wall"
           title="Muro del planeta"
           aria-label="Muro del planeta"
-          disabled={!ready || !!error || !!task}
+          disabled={!ready || !!error || !!task || aboard || departing}
           onClick={() => {
             guide?.complete("planet.wall");
             setAvatarChat(null);
@@ -401,7 +426,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
             setAvatarChat(null);
             setSettings(true);
           }}
-          disabled={!ready || !!error || !!task}
+          disabled={!ready || !!error || !!task || aboard || departing}
         >
           <Settings2 size={22} />
         </button>
@@ -416,7 +441,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
           >
             <button
               aria-pressed={mode === "orbit"}
-              disabled={!!task}
+              disabled={!!task || aboard || departing}
               onClick={() => {
                 release();
                 engine.current.setMode("orbit");
@@ -427,7 +452,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
             </button>
             <button
               aria-pressed={mode === "walk"}
-              disabled={!!task}
+              disabled={!!task || aboard || departing}
               onClick={() => {
                 engine.current.setMode("walk");
                 guide?.complete("planet.walk");
@@ -437,6 +462,40 @@ export default function PlanetView({ world, onExit, onNavigate }) {
               Recorrer
             </button>
           </div>
+          {landed && !settings && !social && !bag && !task && !avatarChat && !place && (
+            <section className="pl-ship-console" aria-label="Nave aterrizada">
+              <div>
+                <strong>{aboard ? "A bordo de tu nave" : "Tu nave aterrizó"}</strong>
+                {shipNotice && <small role="status">{shipNotice}</small>}
+              </div>
+              <div className="pl-ship-actions">
+                {!aboard ? (
+                  <button type="button" onClick={boardShip}>
+                    <Rocket size={18} />
+                    Subir
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        engine.current?.disembarkShip();
+                        setAboard(false);
+                        setShipNotice("");
+                      }}
+                    >
+                      <Footprints size={18} />
+                      Bajar
+                    </button>
+                    <button type="button" onClick={takeOff} disabled={departing}>
+                      <Rocket size={18} />
+                      Despegar
+                    </button>
+                  </>
+                )}
+              </div>
+            </section>
+          )}
           <div className="pl-tools">
             <button
               className="pl-icon"
@@ -444,7 +503,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
               aria-label="Mochila"
               title="Mochila y labores"
               aria-expanded={bag}
-              disabled={!!task}
+              disabled={!!task || aboard || departing}
               onClick={openBag}
             >
               <Backpack size={22} />
@@ -453,6 +512,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
               className="pl-icon"
               aria-label="Acercar"
               title="Acercar"
+              disabled={aboard || departing}
               onClick={() => engine.current.zoom(-0.6)}
             >
               <Plus size={22} />
@@ -461,6 +521,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
               className="pl-icon"
               aria-label="Alejar"
               title="Alejar"
+              disabled={aboard || departing}
               onClick={() => engine.current.zoom(0.6)}
             >
               <Minus size={22} />
@@ -469,6 +530,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
               className="pl-icon"
               aria-label="Volver al inicio"
               title="Volver al inicio"
+              disabled={aboard || departing}
               onClick={() => {
                 release();
                 engine.current.cancelCare();
@@ -546,6 +608,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
               className="pl-joystick"
               aria-label="Control de movimiento"
               title="Avanzar, retroceder y girar"
+              disabled={aboard || departing}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 joystick(e);
@@ -581,7 +644,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
               />
             </button>
           )}
-          {mode === "walk" && near && !task && !bag && (
+          {mode === "walk" && near && !task && !bag && !aboard && !departing && (
             <button className="pl-near" onClick={() => setPlace(near)}>
               <MapPin size={17} />
               {near.name}
@@ -756,7 +819,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
         scope="planet"
         rootRef={host}
         ready={ready && !error}
-        blocked={settings || social || !!place || bag || !!task || !!avatarChat}
+        blocked={settings || social || !!place || bag || !!task || !!avatarChat || aboard}
       />
       {avatarChat && (
         <AvatarConversation

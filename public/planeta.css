@@ -134,7 +134,7 @@
 .pl-bag-sites li span { flex: 1; overflow-wrap: anywhere; }
 .pl-post-locate { position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 6px; background: var(--pl-panel); }
 .pl-post-locate button { color: #ffda78; background: transparent; border: 0; min-height: 44px; }
-@media (max-height: 520px) { .pl-care-tray { top: 68px; max-height: calc(100% - 76px); left: 50%; transform: translateX(-50%); } .pl-task-progress, .pl-task-result { top: 68px; } .pl-post-locate { bottom: 10px; left: auto; right: 12px; transform: none; max-width: 55%; } }
+@media (max-height: 520px) { .pl-care-tray { top: 68px; max-height: calc(100% - 76px); left: 50%; transform: translateX(-50%); } .pl-task-progress, .pl-task-result { top: 68px; } .pl-post-locate { bottom: 10px; left: auto; right: 12px; transform: none; max-width: 55%; } .pl-ship-console { top: 68px; left: auto; right: 12px; transform: none; width: min(390px, calc(100% - 24px)); } }
 #planet-root,
 .pl-app {
   height: 100%;
@@ -397,6 +397,46 @@
   display: block;
   font-size: 13px;
 }
+.pl-ship-console {
+  position: absolute;
+  z-index: 7;
+  top: 130px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(430px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #79e9e4a8;
+  border-radius: 8px;
+  color: #fff8ff;
+  background: #21152de8;
+  box-shadow: 0 4px 18px #1b0c2c66;
+}
+.pl-ship-console > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.pl-ship-console strong { overflow-wrap: anywhere; font-size: 14px; }
+.pl-ship-console small { color: #9af6ed; font-size: 12px; }
+.pl-ship-actions { display: flex; flex-shrink: 0; gap: 6px; }
+.pl-ship-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 82px;
+  min-height: 42px;
+  padding: 7px 10px;
+  border: 1px solid #ffe19a;
+  border-radius: 6px;
+  color: #301d42;
+  background: #ffda78;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pl-ship-actions button:disabled { opacity: 0.65; cursor: wait; }
 .pl-world-choice > svg {
   flex-shrink: 0;
   color: #ffda78;

@@ -302,14 +302,15 @@ test("the planet is a separate lazy module; ownership is not stored as a browser
   const raw = fs.readFileSync(
     path.join(__dirname, "../public/planet.bundle.js"),
   );
+  const compressed = fs.readFileSync(
+    path.join(__dirname, "../public/planet.bundle.js.br"),
+  );
   assert.deepEqual(
-    zlib.brotliDecompressSync(
-      fs.readFileSync(path.join(__dirname, "../public/planet.bundle.js.br")),
-      { maxOutputLength: 2000000 },
-    ),
+    zlib.brotliDecompressSync(compressed, { maxOutputLength: 2000000 }),
     raw,
   );
-  assert.ok(raw.length < 1120000);
+  assert.ok(raw.length < 1140000);
+  assert.ok(compressed.length < 300000);
 });
 
 test("universe sectors are reproducible, bounded in memory and never overlap their neighbors", () => {
