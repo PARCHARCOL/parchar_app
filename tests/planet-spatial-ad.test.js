@@ -77,7 +77,7 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(html, /planet\.bundle\.js\?v=30/);
   assert.match(html, /planeta\.css\?v=17/);
   assert.match(html, /ads\.js\?v=121/);
-  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v249/);
+  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v250/);
 });
 
 test("los paneles se anclan a las estrellas y el encuadre evita recortar la pauta", () => {

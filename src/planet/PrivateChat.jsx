@@ -19,6 +19,7 @@ export default function PrivateChat({
   initialRetry = null,
   compact = false,
   onAvatarChat,
+  onBubbleMessage,
   onContext,
 }) {
   const [data, setData] = useState(null),
@@ -39,7 +40,10 @@ export default function PrivateChat({
     ),
     retry = useRef(initialRetry),
     firstKey = useRef(true),
-    token = useRef(session().token);
+    token = useRef(session().token),
+    lastMessage = useRef(null),
+    bubbleCallback = useRef(onBubbleMessage);
+  bubbleCallback.current = onBubbleMessage;
   function stopMic() {
     const mic = recognition.current;
     recognition.current = null;
@@ -60,6 +64,7 @@ export default function PrivateChat({
     typeof window !== "undefined" &&
     !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   const key = String(world.id) + ":" + thread,
+    activeThread = thread || data?.threadId || "",
     path = planetPath(world.id) + "/dialogue";
   useEffect(() => {
     onContext?.({
@@ -93,7 +98,7 @@ export default function PrivateChat({
       const sequence = ++generation;
       controller = new AbortController();
       const query = new URLSearchParams();
-      if (thread) query.set("thread", thread);
+      if (activeThread) query.set("thread", activeThread);
       if (before) query.set("before", before);
       if (contactsBefore) query.set("contactsBefore", contactsBefore);
       try {
@@ -102,6 +107,16 @@ export default function PrivateChat({
         });
         if (active && sequence === generation) {
           if (!validSession()) return;
+          const latest = next.items?.slice(-1)[0] || null;
+          if (lastMessage.current === null) lastMessage.current = latest?.id || "";
+          else if (latest && latest.id !== lastMessage.current && !before) {
+            lastMessage.current = latest.id;
+            if (!latest.mine)
+              bubbleCallback.current?.({
+                presenceId: next.counterpartPresenceId,
+                text: latest.text,
+              });
+          }
           setData(next);
           setError("");
         }
@@ -116,7 +131,10 @@ export default function PrivateChat({
           !before &&
           !contactsBefore
         )
-          timer = setTimeout(load, 8000 + Math.random() * 1000);
+          timer = setTimeout(
+            load,
+            activeThread ? 1700 + Math.random() * 350 : 8000 + Math.random() * 1000,
+          );
       }
     }
     const visible = () => {
@@ -133,11 +151,12 @@ export default function PrivateChat({
       controller?.abort();
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [path, thread, canTalk, before, contactsBefore, sessionChanged]);
+  }, [path, thread, activeThread, canTalk, before, contactsBefore, sessionChanged]);
   useEffect(() => {
     stopMic();
     setListening(false);
     setDraft(drafts.current.get(key) || "");
+    lastMessage.current = null;
     if (!firstKey.current) retry.current = null;
     firstKey.current = false;
   }, [key]);
@@ -180,6 +199,8 @@ export default function PrivateChat({
       );
       if (alive.current && validSession()) {
         setData(next);
+        lastMessage.current = next.items?.slice(-1)[0]?.id || "";
+        bubbleCallback.current?.({ presenceId: null, text });
         if (compact) setComposing(false);
       }
     } catch (e) {

@@ -84,7 +84,7 @@ test("astronomy keeps physical addresses, stellar classes and explicit real-star
   );
 });
 
-test("persistent plants and buildings use four shared pools and survive a fresh renderer", () => {
+test("persistent plants use five shared pools and lanterns illuminate only at night", () => {
   const { createWorldObjects } = load("world-objects.js");
   const items = [
     "tree",
@@ -104,10 +104,21 @@ test("persistent plants and buildings use four shared pools and survive a fresh 
       garden = createWorldObjects(scene);
     garden.set(items);
     assert.equal(scene.children[0].userData.count, 7);
-    assert.equal(scene.children[0].children.length, 4);
+    assert.equal(scene.children[0].children.length, 5);
     const pools = scene.children[0].children;
     assert.ok(pools.every((p) => p.isInstancedMesh));
     assert.ok(pools.reduce((n, p) => n + p.count, 0) > 65);
+    assert.equal(pools[4].count, 1);
+    const lantern = scene.children.find((object) => object.isPointLight);
+    assert.ok(lantern);
+    assert.equal(lantern.intensity, 0);
+    garden.setNight(1);
+    assert.equal(lantern.visible, true);
+    assert.equal(lantern.intensity, 5);
+    assert.equal(pools[4].material.emissiveIntensity, 2.2);
+    garden.setNight(0);
+    assert.equal(lantern.visible, false);
+    assert.equal(lantern.intensity, 0);
     const matrix = new THREE.Matrix4();
     pools[0].getMatrixAt(0, matrix);
     assert.ok(
@@ -117,10 +128,26 @@ test("persistent plants and buildings use four shared pools and survive a fresh 
     garden.set(items);
     assert.equal(
       scene.children[0].children.length,
-      4,
+      5,
       "refresh does not leak meshes",
     );
   }
+});
+
+test("many placed lanterns keep a bounded number of real lights", () => {
+  const { createWorldObjects } = load("world-objects.js"),
+    scene = new THREE.Scene(),
+    garden = createWorldObjects(scene),
+    lamps = Array.from({ length: 40 }, (_, i) => ({
+      type: "lantern",
+      normal: [Math.sin(i), 1, Math.cos(i)],
+    }));
+  garden.set(lamps);
+  garden.setNight(1);
+  assert.equal(scene.children.filter((object) => object.isPointLight).length, 8);
+  assert.ok(scene.children.filter((object) => object.isPointLight).every((light) => light.intensity === 5));
+  garden.set([]);
+  assert.ok(scene.children.filter((object) => object.isPointLight).every((light) => !light.visible));
 });
 
 test("orbits move all twelve stable worlds around their star at different speeds", () => {

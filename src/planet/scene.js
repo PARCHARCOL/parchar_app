@@ -169,6 +169,7 @@ export function createPlanet(
     fill.intensity = light.fill;
     renderer.toneMappingExposure = light.exposure;
     night = light.night;
+    worldObjects.setNight(night);
     stage.windowMaterial.emissiveIntensity = light.night * 0.9;
     starHalo.material.opacity = 0.3 + light.night * 0.15;
     host.dataset.timeOfDay = light.phase;
@@ -205,7 +206,219 @@ export function createPlanet(
   const viewLook = new THREE.Vector3(),
     targetEye = new THREE.Vector3(),
     currentLook = new THREE.Vector3();
+  const remoteActors = new Map(),
+    pendingSpeech = new Map(),
+    remoteSuits = ["#287f91", "#638d47", "#ad5d72", "#a27035", "#5f67a8", "#32816f"];
+  const localSpeechRecord = { group: avatar.group, speech: null, speechUntil: 0 };
+  let selfPresenceId = "";
   let fit = 60;
+  function spriteFromCanvas(canvas, width, height) {
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    sprite.scale.set(width, height, 1);
+    return sprite;
+  }
+  function makeNameTag(text) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 76;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#21162de8";
+    ctx.beginPath();
+    ctx.roundRect(4, 4, 312, 68, 28);
+    ctx.fill();
+    ctx.strokeStyle = "#f5d879";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.font = "bold 32px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff8e6";
+    const label = String(text || "Visitante").slice(0, 20);
+    ctx.fillText(label, 160, 39, 280);
+    const sprite = spriteFromCanvas(canvas, 2.25, 0.54);
+    sprite.position.set(0, 1.98, 0);
+    return sprite;
+  }
+  function removeSpeech(record) {
+    if (!record?.speech) return;
+    record.group.remove(record.speech);
+    record.speech.material.map?.dispose();
+    record.speech.material.dispose();
+    record.speech = null;
+  }
+  function showSpeech(record, text) {
+    if (!record || !String(text || "").trim()) return;
+    removeSpeech(record);
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 200;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff8e8";
+    ctx.strokeStyle = "#4c3065";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.roundRect(10, 10, 492, 158, 42);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(94, 160);
+    ctx.lineTo(120, 192);
+    ctx.lineTo(146, 160);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#2e2140";
+    ctx.font = "600 27px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    const words = String(text).replace(/\s+/g, " ").trim().slice(0, 180).split(" ");
+    let line = "",
+      lines = [],
+      truncated = false;
+    for (const word of words) {
+      const next = line ? line + " " + word : word;
+      if (ctx.measureText(next).width > 426 && line) {
+        lines.push(line);
+        line = word;
+        if (lines.length === 3) {
+          truncated = true;
+          break;
+        }
+      } else line = next;
+    }
+    if (lines.length < 3 && line) lines.push(line);
+    if (truncated && lines.length) {
+      let lastLine = lines[lines.length - 1];
+      while (lastLine && ctx.measureText(lastLine + "...").width > 426)
+        lastLine = lastLine.slice(0, -1);
+      lines[lines.length - 1] = lastLine.trimEnd() + "...";
+    }
+    lines.forEach((value, i) => ctx.fillText(value, 42, 34 + i * 37, 426));
+    const sprite = spriteFromCanvas(canvas, 4.2, 1.64);
+    sprite.position.set(0, 3.05, 0);
+    record.group.add(sprite);
+    record.speech = sprite;
+    record.speechUntil = performance.now() + 7000;
+  }
+  function disposeRemote(record) {
+    removeSpeech(record);
+    record.group.parent?.remove(record.group);
+    record.group.traverse((object) => {
+      object.geometry?.dispose();
+      for (const material of [].concat(object.material || [])) material.dispose?.();
+    });
+    record.nameTag?.material.map?.dispose();
+    record.nameTag?.material.dispose();
+  }
+  function setVisitors(items, ownId) {
+    selfPresenceId = typeof ownId === "string" ? ownId : "";
+    const seen = new Set(),
+      peers = Array.isArray(items) ? items.slice(0, 24) : [];
+    peers.forEach((item, index) => {
+      if (
+        !item ||
+        typeof item.id !== "string" ||
+        item.id.length > 64 ||
+        !Array.isArray(item.normal) ||
+        item.normal.length !== 3 ||
+        !item.normal.every(Number.isFinite) ||
+        !Array.isArray(item.heading) ||
+        item.heading.length !== 3 ||
+        !item.heading.every(Number.isFinite)
+      )
+        return;
+      const normal = new THREE.Vector3(...item.normal).normalize(),
+        heading = new THREE.Vector3(...item.heading);
+      heading.addScaledVector(normal, -heading.dot(normal));
+      if (heading.lengthSq() < 0.01) return;
+      heading.normalize();
+      if (normal.distanceTo(state.normal) * RADIUS < 1.35) {
+        const side = new THREE.Vector3().crossVectors(normal, heading).normalize(),
+          angle = index * 2.399963229728653,
+          separation = heading
+            .clone()
+            .multiplyScalar(Math.cos(angle))
+            .addScaledVector(side, Math.sin(angle));
+        normal.addScaledVector(separation, (0.82 + Math.floor(index / 6) * 0.4) / RADIUS).normalize();
+      }
+      seen.add(item.id);
+      let record = remoteActors.get(item.id);
+      if (!record) {
+        const colorIndex = Math.max(1, Math.min(6, Number(item.color) || 1)) - 1,
+          model = makeExplorer({ suitColor: remoteSuits[colorIndex] });
+        record = {
+          group: model.group,
+          model,
+          normal: normal.clone(),
+          targetNormal: normal.clone(),
+          heading: heading.clone(),
+          targetHeading: heading.clone(),
+          speed: 0,
+          speech: null,
+          nameTag: null,
+        };
+        scene.add(record.group);
+        record.nameTag = makeNameTag(item.alias);
+        record.nameTag.userData.label = item.alias;
+        record.group.add(record.nameTag);
+        remoteActors.set(item.id, record);
+        if (pendingSpeech.has(item.id)) {
+          showSpeech(record, pendingSpeech.get(item.id));
+          pendingSpeech.delete(item.id);
+        }
+      } else if (record.nameTag?.userData.label !== item.alias) {
+        record.group.remove(record.nameTag);
+        record.nameTag.material.map?.dispose();
+        record.nameTag.material.dispose();
+        record.nameTag = makeNameTag(item.alias);
+        record.nameTag.userData.label = item.alias;
+        record.group.add(record.nameTag);
+      }
+      record.normal = record.normal || normal.clone();
+      record.targetNormal.copy(normal);
+      record.targetHeading.copy(heading);
+      record.group.visible = true;
+    });
+    for (const [id, record] of remoteActors) {
+      if (seen.has(id)) continue;
+      disposeRemote(record);
+      remoteActors.delete(id);
+      pendingSpeech.delete(id);
+    }
+    host.dataset.remoteAvatars = String(remoteActors.size);
+  }
+  function showChatMessage(targetId, text) {
+    if (!targetId || targetId === selfPresenceId) {
+      showSpeech(localSpeechRecord, text);
+      return;
+    }
+    const record = remoteActors.get(targetId);
+    if (record) showSpeech(record, text);
+    else if (pendingSpeech.size < 8) pendingSpeech.set(targetId, text);
+  }
+  function updateRemoteActors(dt, time) {
+    for (const record of remoteActors.values()) {
+      const old = record.normal.clone();
+      record.normal.lerp(record.targetNormal, 1 - Math.exp(-dt * 8)).normalize();
+      record.heading.lerp(record.targetHeading, 1 - Math.exp(-dt * 7));
+      record.heading.addScaledVector(record.normal, -record.heading.dot(record.normal)).normalize();
+      record.group.position.copy(record.normal).multiplyScalar(RADIUS + 0.015);
+      basis.lookAt(zero, record.heading, record.normal);
+      record.group.quaternion.setFromRotationMatrix(basis);
+      record.model.animate(time, (old.distanceTo(record.normal) * RADIUS) / Math.max(dt, 0.001));
+      if (record.speech && performance.now() >= record.speechUntil) removeSpeech(record);
+    }
+    if (localSpeechRecord.speech && performance.now() >= localSpeechRecord.speechUntil)
+      removeSpeech(localSpeechRecord);
+  }
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight;
@@ -385,6 +598,7 @@ export function createPlanet(
       mode === "walk" && !transition && !care.active,
     );
     updateActors(dt, elapsed);
+    updateRemoteActors(dt, elapsed);
     if (transition) updateTransition(now);
     else if (mode === "walk") {
       walkCamera();
@@ -653,6 +867,12 @@ export function createPlanet(
       host.dataset.focusObject = JSON.stringify(normal);
     },
     setMode: switchMode,
+    getPose: () => ({
+      normal: state.normal.toArray(),
+      heading: state.forward.toArray(),
+    }),
+    setVisitors,
+    showChatMessage,
     setChatAnchor: (element) => {
       chatElement = element;
       lastChatAnchor = 0;

@@ -54,6 +54,7 @@ export default function SocialPanel({
   onCare,
   onFocusPost,
   onAvatarChat,
+  onBubbleMessage,
   initialDialogue,
 }) {
   const guide = useGuide();
@@ -747,6 +748,7 @@ export default function SocialPanel({
                 initialConsent={initialDialogue?.consent}
                 initialRetry={initialDialogue?.retry}
                 onAvatarChat={onAvatarChat}
+                onBubbleMessage={onBubbleMessage}
                 world={world}
                 canTalk={
                   !!data.capabilities.owner ||

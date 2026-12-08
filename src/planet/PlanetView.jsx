@@ -61,6 +61,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
   const [avatarChat, setAvatarChat] = useState(null),
     [dialogueContext, setDialogueContext] = useState(null),
     bubbleRef = useRef(null);
+  const authToken = session().token;
   useEffect(() => {
     if (ready) engine.current?.setChatAnchor(bubbleRef.current);
     return () => engine.current?.setChatAnchor(null);
@@ -224,6 +225,61 @@ export default function PlanetView({ world, onExit, onNavigate }) {
     }
   }, [ready, community]);
   useEffect(() => {
+    if (!ready || !authToken || mode !== "walk") {
+      engine.current?.setVisitors([], null);
+      return undefined;
+    }
+    let active = true,
+      timer,
+      controller;
+    const path = planetPath(world.id) + "/presence";
+    async function sync() {
+      if (!active) return;
+      if (document.hidden) {
+        timer = window.setTimeout(sync, 7000);
+        return;
+      }
+      const pose = engine.current?.getPose();
+      if (!pose) {
+        timer = window.setTimeout(sync, 1800);
+        return;
+      }
+      controller = new AbortController();
+      let delay = 2400 + Math.random() * 400;
+      try {
+        const data = await planetApi(path, {
+          method: "POST",
+          body: JSON.stringify({ mode: "walk", ...pose }),
+          signal: controller.signal,
+        });
+        if (active) engine.current?.setVisitors(data.items, data.selfId);
+      } catch (error) {
+        if (error.name !== "AbortError") delay = 6000;
+      } finally {
+        if (active && !document.hidden) timer = window.setTimeout(sync, delay);
+      }
+    }
+    const visibility = () => {
+      window.clearTimeout(timer);
+      controller?.abort();
+      if (!document.hidden) sync();
+    };
+    sync();
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller?.abort();
+      engine.current?.setVisitors([], null);
+      fetch("/api/planets" + path, {
+        method: "DELETE",
+        keepalive: true,
+        headers: { Authorization: `Bearer ${authToken}` },
+      }).catch(() => {});
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [world.id, ready, mode, authToken]);
+  useEffect(() => {
     let alive = true;
     import("./scene")
       .then(({ createPlanet }) => {
@@ -270,6 +326,8 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       stick.current.style.setProperty("--jy", "0px");
     }
   };
+  const onBubbleMessage = (message) =>
+    engine.current?.showChatMessage(message?.presenceId, message?.text);
   const joystick = (e) => {
     const rect = stick.current.getBoundingClientRect(),
       dx = e.clientX - rect.left - rect.width / 2,
@@ -665,6 +723,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
       {social && (
         <SocialPanel
           initialDialogue={dialogueContext}
+          onBubbleMessage={onBubbleMessage}
           onAvatarChat={(context) => {
             setSocial(false);
             setBag(false);
@@ -704,6 +763,7 @@ export default function PlanetView({ world, onExit, onNavigate }) {
           bubbleRef={bubbleRef}
           world={world}
           context={avatarChat}
+          onBubbleMessage={onBubbleMessage}
           canTalk={
             !!community?.capabilities.owner ||
             community?.capabilities.request === "approved"

@@ -7,6 +7,7 @@ export default function AvatarConversation({
   world,
   context,
   canTalk,
+  onBubbleMessage,
   onClose,
   onExpand,
 }) {
@@ -50,6 +51,7 @@ export default function AvatarConversation({
           world={world}
           canTalk={canTalk}
           compact
+          onBubbleMessage={onBubbleMessage}
           initialThread={context.threadId}
           initialDraft={context.draft}
           initialConsent={context.consent}

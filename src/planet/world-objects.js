@@ -6,6 +6,14 @@ export function createWorldObjects(scene) {
   const root = new THREE.Group();
   root.name = "siembras-y-construcciones";
   scene.add(root);
+  const MAX_LANTERN_LIGHTS = 8,
+    bulbMaterial = new THREE.MeshStandardMaterial({
+      color: "#fff1b0",
+      emissive: "#ffbd52",
+      emissiveIntensity: 0,
+      roughness: 0.28,
+    }),
+    lanternLights = [];
   const material = new THREE.MeshStandardMaterial({
     color: "#ffffff",
     roughness: 0.72,
@@ -17,6 +25,8 @@ export function createWorldObjects(scene) {
     cone: new THREE.ConeGeometry(1, 1, 7),
   };
   let pools = {},
+    bulbPool = null,
+    night = 0,
     capacity = 0;
   const anchor = new THREE.Object3D(),
     part = new THREE.Object3D(),
@@ -40,6 +50,18 @@ export function createWorldObjects(scene) {
         return [key, pool];
       }),
     );
+    bulbPool = new THREE.InstancedMesh(definitions.sphere, bulbMaterial, capacity);
+    bulbPool.frustumCulled = false;
+    bulbPool.castShadow = false;
+    root.add(bulbPool);
+  }
+  function getLanternLight(index) {
+    if (!lanternLights[index]) {
+      lanternLights[index] = new THREE.PointLight("#ffd17a", 0, 8, 2);
+      lanternLights[index].castShadow = false;
+      scene.add(lanternLights[index]);
+    }
+    return lanternLights[index];
   }
   function add(shape, tint, x, y, z, sx, sy, sz, angle = 0) {
     const pool = pools[shape],
@@ -66,6 +88,8 @@ export function createWorldObjects(scene) {
       Object.values(pools).forEach((pool) => {
         pool.count = 0;
       });
+      bulbPool.count = 0;
+      let lightCount = 0;
       for (const item of valid) {
         const n = new THREE.Vector3(...item.normal).normalize(),
           type = item.type || (item.kind === "cultivate" ? "flowers" : "tree");
@@ -153,7 +177,21 @@ export function createWorldObjects(scene) {
           add("box", "#d9a766", 0, 1.15, 0.35, 1.9, 0.65, 0.1);
         } else if (type === "lantern") {
           add("cylinder", "#577d88", 0, 1.3, 0, 0.07, 2.6, 0.07);
-          add("sphere", "#fff1b0", 0, 2.8, 0, 0.3, 0.4, 0.3);
+          part.position.set(0, 2.8, 0);
+          part.rotation.set(0, 0, 0);
+          part.scale.set(0.3, 0.4, 0.3);
+          part.updateMatrix();
+          bulbPool.setMatrixAt(
+            bulbPool.count,
+            matrix.multiplyMatrices(anchor.matrix, part.matrix),
+          );
+          bulbPool.setColorAt(bulbPool.count++, color.set("#fff1b0"));
+          if (lightCount < MAX_LANTERN_LIGHTS) {
+            const light = getLanternLight(lightCount++);
+            light.position.set(0, 2.8, 0).applyMatrix4(anchor.matrix);
+            light.intensity = night * 5;
+            light.visible = night > 0.02;
+          }
           add("cone", "#719792", 0, 3.16, 0, 0.45, 0.26, 0.45);
           add("cylinder", "#698577", 0, 0.06, 0, 0.25, 0.12, 0.25);
         } else if (type === "shelter") {
@@ -169,7 +207,21 @@ export function createWorldObjects(scene) {
         pool.instanceMatrix.needsUpdate = true;
         if (pool.instanceColor) pool.instanceColor.needsUpdate = true;
       }
+      bulbPool.instanceMatrix.needsUpdate = true;
+      if (bulbPool.instanceColor) bulbPool.instanceColor.needsUpdate = true;
+      for (const light of lanternLights.slice(lightCount)) {
+        light.visible = false;
+        light.intensity = 0;
+      }
       root.userData.count = valid.length;
+    },
+    setNight(value) {
+      night = Math.max(0, Math.min(1, Number(value) || 0));
+      bulbMaterial.emissiveIntensity = night * 2.2;
+      for (const light of lanternLights) {
+        light.intensity = night * 5;
+        light.visible = night > 0.02;
+      }
     },
   };
 }

@@ -182,6 +182,68 @@ test("public search indexes claims atomically and never exposes account ids", as
   );
 });
 
+test("planet presence synchronizes nearby walkers without exposing account identifiers", async (t) => {
+  const { call, claim, grant, advance } = await setup(t);
+  await claim("0:0:0", 1);
+  const pose = {
+    mode: "walk",
+    normal: [0, 1, 0],
+    heading: [0, 0, 1],
+  };
+  assert.equal(
+    (await call("/0:0:0/presence", { actor: 0, method: "POST", body: pose }))
+      .status,
+    401,
+  );
+  const owner = await call("/0:0:0/presence", {
+    actor: 1,
+    method: "POST",
+    body: pose,
+  });
+  assert.equal(owner.status, 200);
+  assert.equal(owner.data.items.length, 0);
+  const visitor = await call("/0:0:0/presence", {
+    actor: 2,
+    method: "POST",
+    body: { ...pose, normal: [0.02, 0.9998, 0] },
+  });
+  assert.equal(visitor.status, 200);
+  assert.equal(visitor.data.items.length, 1);
+  assert.equal(visitor.data.items[0].id, owner.data.selfId);
+  assert.equal(visitor.data.items[0].alias, "Parcero 1");
+  assert.deepEqual(visitor.data.items[0].normal, [0, 1, 0]);
+  assert.doesNotMatch(JSON.stringify(visitor.data), /client_id|visitor_id|email/);
+  await grant("0:0:0", 2, 1);
+  const visible = await call("/0:0:0/presence", {
+    actor: 1,
+    method: "POST",
+    body: pose,
+  });
+  assert.equal(visible.data.items[0].id, visitor.data.selfId);
+  assert.equal(visible.data.items[0].alias, "Parcero 2");
+  assert.equal(
+    (await call("/0:0:0/presence", {
+      actor: 1,
+      method: "POST",
+      body: { ...pose, heading: [0, 1, 0] },
+    })).status,
+    400,
+  );
+  advance(13000);
+  assert.equal(
+    (await call("/0:0:0/presence", {
+      actor: 1,
+      method: "POST",
+      body: pose,
+    })).data.items.length,
+    0,
+  );
+  assert.equal(
+    (await call("/0:0:0/presence", { actor: 2, method: "DELETE" })).status,
+    200,
+  );
+});
+
 test("administrative relocation rejects missing authentication and advisor roles", async (t) => {
   const { claim, adminCall, db } = await setup(t);
   await claim("3:1:0", 1);
@@ -1469,6 +1531,17 @@ test("private conversations are scoped to the owner and approved visitor, never 
     403,
   );
   const permission = await grant("0:0:0", 2, 1);
+  const presencePose = { mode: "walk", normal: [0, 1, 0], heading: [0, 0, 1] },
+    ownerPresence = await call("/0:0:0/presence", {
+      actor: 1,
+      method: "POST",
+      body: presencePose,
+    }),
+    visitorPresence = await call("/0:0:0/presence", {
+      actor: 2,
+      method: "POST",
+      body: presencePose,
+    });
   const r = await call("/0:0:0/dialogue", { actor: 2, method: "POST", body });
   assert.equal(r.status, 200, JSON.stringify(r));
   assert.equal(
@@ -1482,8 +1555,14 @@ test("private conversations are scoped to the owner and approved visitor, never 
   const threadId = own.threads[0].id;
   const messages = (await call("/0:0:0/dialogue?thread=" + threadId)).data
     .items;
+  const ownerThread = (await call("/0:0:0/dialogue?thread=" + threadId)).data;
   assert.equal(messages.length, 1);
   assert.equal(messages[0].mine, false);
+  assert.equal(ownerThread.counterpartPresenceId, visitorPresence.data.selfId);
+  assert.equal(
+    (await call("/0:0:0/dialogue", { actor: 2 })).data.counterpartPresenceId,
+    ownerPresence.data.selfId,
+  );
   assert.doesNotMatch(JSON.stringify(messages), /sender_id|visitor_id|email/);
   assert.equal((await call("/0:0:0", { actor: 0 })).data.items.length, 0);
   assert.equal(

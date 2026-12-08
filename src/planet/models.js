@@ -478,12 +478,17 @@ export function makeStage(scene, textures, layout, palette, style = {}) {
   };
 }
 
-export function makeExplorer() {
+export function makeExplorer({
+  bodyColor = "#f7ebce",
+  suitColor = "#795490",
+  accentColor = "#e7b75c",
+  visorColor = "#397883",
+} = {}) {
   const group = new THREE.Group(),
-    ivory = material("#f7ebce"),
-    purple = material("#795490"),
-    gold = material("#e7b75c"),
-    visor = material("#397883", { roughness: 0.15, metalness: 0.5 }),
+    ivory = material(bodyColor),
+    purple = material(suitColor),
+    gold = material(accentColor),
+    visor = material(visorColor, { roughness: 0.15, metalness: 0.5 }),
     boots = material("#414752");
   add(group, new THREE.CapsuleGeometry(0.23, 0.33, 5, 10), ivory, 0, 0.91, 0);
   add(group, new THREE.SphereGeometry(0.3, 16, 12), ivory, 0, 1.43, 0);
