@@ -479,33 +479,131 @@ export function makeStage(scene, textures, layout, palette, style = {}) {
 }
 
 export function makeExplorer({
-  bodyColor = "#f7ebce",
-  suitColor = "#795490",
-  accentColor = "#e7b75c",
-  visorColor = "#397883",
+  bodyColor = "#f7f5f7",
+  suitColor = "#b9adca",
+  accentColor = "#2d8bd1",
 } = {}) {
   const group = new THREE.Group(),
-    ivory = material(bodyColor),
-    purple = material(suitColor),
-    gold = material(accentColor),
-    visor = material(visorColor, { roughness: 0.15, metalness: 0.5 }),
-    boots = material("#414752");
-  add(group, new THREE.CapsuleGeometry(0.23, 0.33, 5, 10), ivory, 0, 0.91, 0);
-  add(group, new THREE.SphereGeometry(0.3, 16, 12), ivory, 0, 1.43, 0);
-  const face = add(
+    suit = material(bodyColor),
+    shadow = material("#c9c1d0"),
+    trim = material(suitColor),
+    accent = material(accentColor, { roughness: 0.36, metalness: 0.12 }),
+    boots = material("#eeeaf2"),
+    helmetShell = material("#372344", { roughness: 0.3, metalness: 0.2 }),
+    visor = material("#21152e", { roughness: 0.2, metalness: 0.18 }),
+    helmetShine = material("#b7a6c7", { roughness: 0.32 });
+  const torso = add(
     group,
-    new THREE.SphereGeometry(0.245, 16, 10),
+    new THREE.CapsuleGeometry(0.235, 0.34, 5, 10),
+    suit,
+    0,
+    0.91,
+    0,
+  );
+  torso.name = "astronaut-suit";
+  const helmet = add(
+    group,
+    new THREE.SphereGeometry(0.39, 20, 16),
+    helmetShell,
+    0,
+    1.48,
+    0,
+  );
+  helmet.name = "astronaut-helmet";
+  helmet.scale.set(1.02, 1.08, 0.98);
+  const faceplate = add(
+    group,
+    new THREE.SphereGeometry(0.315, 20, 14),
     visor,
     0,
-    1.43,
-    -0.12,
+    1.49,
+    -0.31,
   );
-  face.scale.set(1, 0.72, 0.7);
-  add(group, rounded(0.4, 0.42, 0.2), purple, 0, 1, 0.3);
+  faceplate.scale.set(1.02, 0.84, 0.34);
+  faceplate.name = "helmet-visor";
+  const helmetRim = add(
+    group,
+    new THREE.TorusGeometry(0.32, 0.044, 8, 24),
+    suit,
+    0,
+    1.49,
+    -0.37,
+  );
+  helmetRim.name = "helmet-rim";
+  helmetRim.scale.y = 0.86;
+  const visorGlint = add(
+    group,
+    new THREE.SphereGeometry(0.11, 12, 8),
+    helmetShine,
+    -0.13,
+    1.64,
+    -0.416,
+  );
+  visorGlint.scale.set(1.25, 0.55, 0.16);
+  visorGlint.name = "helmet-reflection";
+  for (const side of [-1, 1]) {
+    const ear = add(
+      group,
+      new THREE.SphereGeometry(0.145, 12, 10),
+      suit,
+      side * 0.355,
+      1.49,
+      -0.015,
+    );
+    ear.name = side < 0 ? "helmet-left-comms" : "helmet-right-comms";
+    const earInset = add(
+      group,
+      new THREE.CylinderGeometry(0.086, 0.086, 0.035, 12),
+      trim,
+      side * 0.365,
+      1.49,
+      -0.04,
+    );
+    earInset.rotation.z = Math.PI / 2;
+  }
+  const lifeSupport = add(
+    group,
+    rounded(0.4, 0.4, 0.2, 0.08),
+    shadow,
+    0,
+    0.99,
+    0.34,
+  );
+  lifeSupport.name = "life-support-pack";
+  for (const side of [-1, 1]) {
+    const tank = add(
+      group,
+      new THREE.CylinderGeometry(0.073, 0.08, 0.31, 10),
+      trim,
+      side * 0.15,
+      1.01,
+      0.47,
+    );
+    tank.name = side < 0 ? "oxygen-tank-left" : "oxygen-tank-right";
+  }
+  const chestPanel = add(
+    group,
+    rounded(0.29, 0.21, 0.075, 0.055),
+    suit,
+    0,
+    0.98,
+    -0.227,
+  );
+  chestPanel.name = "suit-control-panel";
+  const chestButton = add(
+    group,
+    new THREE.CylinderGeometry(0.064, 0.064, 0.035, 16),
+    accent,
+    0,
+    0.99,
+    -0.284,
+  );
+  chestButton.name = "chest-blue-insignia";
+  chestButton.rotation.x = Math.PI / 2;
   const belt = add(
     group,
-    new THREE.CylinderGeometry(0.255, 0.255, 0.08, 12),
-    gold,
+    new THREE.CylinderGeometry(0.255, 0.255, 0.07, 12),
+    trim,
     0,
     0.77,
     0,
@@ -515,14 +613,16 @@ export function makeExplorer({
   for (const side of [-1, 1]) {
     const leg = new THREE.Group();
     leg.position.set(side * 0.135, 0.69, 0);
-    add(leg, new THREE.CapsuleGeometry(0.095, 0.27, 4, 8), purple, 0, -0.22, 0);
-    add(leg, rounded(0.21, 0.17, 0.32), boots, 0, -0.52, -0.055);
+    add(leg, new THREE.CapsuleGeometry(0.12, 0.22, 4, 8), suit, 0, -0.2, 0);
+    add(leg, rounded(0.23, 0.17, 0.33, 0.07), boots, 0, -0.49, -0.06);
     group.add(leg);
     legs.push(leg);
     const arm = new THREE.Group();
     arm.position.set(side * 0.31, 1.08, 0);
-    add(arm, new THREE.CapsuleGeometry(0.083, 0.23, 4, 8), ivory, 0, -0.16, 0);
-    add(arm, new THREE.SphereGeometry(0.085, 8, 6), gold, 0, -0.37, 0);
+    add(arm, new THREE.SphereGeometry(0.14, 10, 8), suit, 0, -0.04, 0);
+    add(arm, new THREE.CapsuleGeometry(0.105, 0.18, 4, 8), suit, 0, -0.2, 0);
+    add(arm, new THREE.SphereGeometry(0.095, 10, 8), boots, 0, -0.36, -0.01);
+    add(arm, rounded(0.07, 0.13, 0.08, 0.025), trim, side * -0.012, -0.19, -0.09);
     group.add(arm);
     arms.push(arm);
   }

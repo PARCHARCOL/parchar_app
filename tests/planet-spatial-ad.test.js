@@ -74,10 +74,10 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(css, /data-spatial-ad="true"\] > \.ad-banner\s*\{\s*display: none/);
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
   assert.match(css, /@media \(min-width: 1100px\) \{ \.pl-universe \.pl-navigation-modes \{ top: 12px; \} \}/);
-  assert.match(html, /planet\.bundle\.js\?v=32/);
+  assert.match(html, /planet\.bundle\.js\?v=33/);
   assert.match(html, /planeta\.css\?v=19/);
   assert.match(html, /ads\.js\?v=121/);
-  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v251/);
+  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v252/);
 });
 
 test("los paneles se anclan a las estrellas y el encuadre evita recortar la pauta", () => {

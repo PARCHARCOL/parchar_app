@@ -118,7 +118,7 @@ export function createPlanet(
     avatar = makeExplorer(),
     pet = makeCompanion(),
     dockedShip = landed ? createTravelShip() : null,
-    dockNormal = new THREE.Vector3(0, 0.992, -0.126).normalize(),
+    dockNormal = new THREE.Vector3(0.1, 0.968, -0.23).normalize(),
     dockForward = new THREE.Vector3(0, 0, -1)
       .projectOnPlane(dockNormal)
       .normalize(),

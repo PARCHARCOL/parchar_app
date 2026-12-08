@@ -5,11 +5,11 @@ const test = require("node:test"),
   path = require("node:path"),
   vm = require("node:vm");
 
-function loadShipModel() {
+function loadModule(file) {
   const ctx = { module: { exports: {} }, console, require, performance, process };
   vm.runInNewContext(
     buildSync({
-      entryPoints: [path.join(__dirname, "../src/planet/ship-model.js")],
+      entryPoints: [path.join(__dirname, "../src/planet", file)],
       bundle: true,
       platform: "node",
       format: "cjs",
@@ -21,7 +21,7 @@ function loadShipModel() {
 }
 
 test("travel ship is a reusable 3D capsule with a working engine effect", () => {
-  const { createTravelShip } = loadShipModel();
+  const { createTravelShip } = loadModule("ship-model.js");
   const ship = createTravelShip(),
     names = [];
   ship.traverse((item) => names.push(item.name));
@@ -31,6 +31,23 @@ test("travel ship is a reusable 3D capsule with a working engine effect", () => 
   assert.ok(names.includes("right-engine-light"));
   assert.doesNotThrow(() => ship.userData.setEnginePower(1));
   assert.ok(ship.getObjectByName("left-engine-light").material.opacity > 0.8);
+});
+
+test("planet avatars use a chibi astronaut suit with visor, chest insignia and bounded geometry", () => {
+  const { makeExplorer } = loadModule("models.js"),
+    avatar = makeExplorer(),
+    names = [];
+  avatar.group.traverse((item) => names.push(item.name));
+  assert.ok(names.includes("astronaut-helmet"));
+  assert.ok(names.includes("helmet-visor"));
+  assert.ok(names.includes("helmet-reflection"));
+  assert.ok(names.includes("life-support-pack"));
+  assert.ok(names.includes("oxygen-tank-left"));
+  assert.ok(names.includes("suit-control-panel"));
+  assert.ok(names.includes("chest-blue-insignia"));
+  assert.ok(avatar.group.getObjectByName("astronaut-helmet").scale.x > 0.9);
+  assert.ok(avatar.group.getObjectByName("helmet-visor").material.color.getHex() < 0x302040);
+  assert.ok(avatar.group.children.length < 20);
 });
 
 test("landing controls keep the vessel visible and support board, disembark and takeoff", () => {
@@ -45,4 +62,5 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(view, />\s*Subir\s*</);
   assert.match(view, />\s*Bajar\s*</);
   assert.match(view, />\s*Despegar\s*</);
+  assert.match(scene, /new THREE\.Vector3\(0\.1, 0\.968, -0\.23\)/);
 });

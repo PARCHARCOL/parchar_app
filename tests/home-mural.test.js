@@ -29,7 +29,7 @@ test("home advertising stays fixed after ads.js moves it to body in either desig
   assert.match(rule[1], /inset: auto 0 env\(safe-area-inset-bottom, 0px\) !important/);
   assert.match(rule[1], /z-index: 50 !important/);
   assert.match(fs.readFileSync(require.resolve("../public/index.html"), "utf8"), /styles\.css\?v=187/);
-  assert.match(fs.readFileSync(require.resolve("../public/service-worker.js"), "utf8"), /parchar-shell-v251/);
+  assert.match(fs.readFileSync(require.resolve("../public/service-worker.js"), "utf8"), /parchar-shell-v252/);
 });
 
 test("mural keeps one header logo and one fixed player, including upgrades from the old mural", () => {
