@@ -212,7 +212,7 @@ export function createPlanet(
     q = new THREE.Quaternion(),
     basis = new THREE.Matrix4(),
     zero = new THREE.Vector3();
-  let mode = "orbit",
+  let mode = landed ? "walk" : "orbit",
     chatElement = null,
     lastChatAnchor = 0,
     focusedSite = null,
@@ -238,6 +238,8 @@ export function createPlanet(
   const viewLook = new THREE.Vector3(),
     targetEye = new THREE.Vector3(),
     currentLook = new THREE.Vector3();
+  if (landed && walker.locate(dockNormal.toArray()))
+    state = walker.step(1 / 60, { x: 0, y: 0 }, false);
   const remoteActors = new Map(),
     pendingSpeech = new Map(),
     remoteSuits = ["#287f91", "#638d47", "#ad5d72", "#a27035", "#5f67a8", "#32816f"];
@@ -934,8 +936,17 @@ export function createPlanet(
   setQuality("auto");
   resize();
   updateEnvironment(performance.now());
-  camera.lookAt(zero);
-  orbit.update();
+  if (landed) {
+    orbit.enabled = false;
+    walkCamera();
+    camera.position.copy(targetEye);
+    currentLook.copy(viewLook);
+    camera.up.copy(state.normal);
+    camera.lookAt(currentLook);
+  } else {
+    camera.lookAt(zero);
+    orbit.update();
+  }
   pet.group.position.copy(
     new THREE.Vector3(-0.1, 1, 0.12).normalize().multiplyScalar(RADIUS),
   );

@@ -70,4 +70,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(view, />\s*Despegar\s*</);
   assert.match(scene, /chooseLandingNormal\(layout\)/);
   assert.match(scene, /dockedShip\.scale\.setScalar\(1\.12\)/);
+  assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
+  assert.match(scene, /if \(landed && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
+  assert.match(scene, /if \(landed\) \{\s*orbit\.enabled = false;\s*walkCamera\(\);\s*camera\.position\.copy\(targetEye\)/);
 });
