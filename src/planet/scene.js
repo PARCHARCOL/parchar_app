@@ -1,7 +1,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RADIUS, PLAYER_RADIUS, PALETTES } from "./spec";
-import { createLayout, obstaclesFor, chooseLandingNormal } from "./layout";
+import {
+  createLayout,
+  obstaclesFor,
+  chooseLandingNormal,
+  landingShipObstacle,
+} from "./layout";
 import { createSpaceSky } from "./space-sky";
 import { createWalker } from "./physics";
 import { createTextures } from "./textures";
@@ -14,7 +19,7 @@ import { createCareActions } from "./care-actions";
 import { stellarExposure } from "./astronomy";
 import { bubblePlacement } from "./avatar-bubble";
 import { createWorldObjects } from "./world-objects";
-import { createTravelShip } from "./ship-model.js";
+import { createTravelShip, SHIP_SURFACE_OFFSET } from "./ship-model.js";
 
 export function createPlanet(
   host,
@@ -114,13 +119,16 @@ export function createPlanet(
     textures = createTextures(),
     layout = createLayout(world.seed, style),
     stage = makeStage(scene, textures, layout, { ground: style.ground }, style),
-    walker = createWalker(obstaclesFor(layout)),
     avatar = makeExplorer(),
     pet = makeCompanion(),
     dockedShip = landed ? createTravelShip() : null,
     dockNormal = landed
       ? chooseLandingNormal(layout)
       : new THREE.Vector3(0, 1, 0),
+    walker = createWalker([
+      ...obstaclesFor(layout),
+      ...(dockedShip ? [landingShipObstacle(dockNormal)] : []),
+    ]),
     dockForward = new THREE.Vector3(0, 0, -1)
       .projectOnPlane(dockNormal)
       .normalize(),
@@ -129,7 +137,9 @@ export function createPlanet(
   scene.add(avatar.group, pet.group);
   if (dockedShip) {
     dockBasis.makeBasis(dockRight, dockNormal, dockForward);
-    dockedShip.position.copy(dockNormal).multiplyScalar(RADIUS + 0.04);
+    dockedShip.position
+      .copy(dockNormal)
+      .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
     dockedShip.scale.setScalar(1.12);
     scene.add(dockedShip);
@@ -667,7 +677,7 @@ export function createPlanet(
       const eased = progress * progress * (3 - 2 * progress);
       dockedShip.position
         .copy(dockNormal)
-        .multiplyScalar(RADIUS + 0.04 + eased * 30);
+        .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET + eased * 30);
       dockedShip.rotateY(dt * 0.9);
       dockedShip.userData.setEnginePower(0.7 + eased * 0.3);
       host.dataset.shipPhase = "takeoff";

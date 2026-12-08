@@ -43,7 +43,7 @@ export function createComets(scene, halo) {
     LIMIT * SEGMENTS,
   );
   const ship = createTravelShip();
-  ship.scale.setScalar(3.4);
+  ship.scale.setScalar(5.5);
   ship.visible = false;
   scene.add(ship);
   const temp = new THREE.Object3D(),

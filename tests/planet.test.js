@@ -24,7 +24,7 @@ function load(file, globals = {}) {
   return context.module.exports;
 }
 const { createWalker } = load("physics.js"),
-  { createLayout, obstaclesFor, chooseLandingNormal } = load("layout.js"),
+  { createLayout, obstaclesFor, chooseLandingNormal, landingShipObstacle } = load("layout.js"),
   { getEnvironment } = load("environment.js");
 const {
   HOME_WORLD,
@@ -289,12 +289,29 @@ test("landed rockets use a clear upper-surface site away from the house and play
       spawn = new (require("three").Vector3)(0, 1, 0);
     assert.ok(Math.abs(landing.length() - 1) < 1e-8);
     assert.ok(landing.y > 0.42);
-    assert.ok(landing.distanceTo(spawn) * 18 >= 4.5);
+    const spawnDistance = landing.distanceTo(spawn) * 18;
+    assert.ok(spawnDistance > 4.5);
     for (const landmark of layout.landmarks)
       assert.ok(landing.distanceTo(landmark.normal) * 18 >= landmark.radius + 2.1);
     for (const tree of layout.trees)
       assert.ok(landing.distanceTo(tree.normal) * 18 >= tree.scale * 0.24 + 1.8);
   }
+});
+test("a landed rocket is a solid obstacle for the walking avatar", () => {
+  const THREE = require("three"),
+    normal = new THREE.Vector3(0, Math.cos(0.25), -Math.sin(0.25)),
+    obstacle = landingShipObstacle(normal),
+    walker = createWalker([obstacle]);
+  assert.equal(obstacle.radius, 1.4);
+  assert.equal(obstacle.height, 1.1);
+  normal.normalize();
+  const center = normal.clone().multiplyScalar(18 + obstacle.height);
+  let closest = Infinity;
+  for (let i = 0; i < 240; i++) {
+    const state = walker.step(1 / 60, { x: 0, y: 1 });
+    closest = Math.min(closest, state.position.distanceTo(center));
+  }
+  assert.ok(closest >= obstacle.radius + 0.46 - 0.12, `distance=${closest}`);
 });
 test("the planet is a separate lazy module; ownership is not stored as a browser flag", () => {
   const sw = fs.readFileSync(

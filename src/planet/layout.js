@@ -99,24 +99,33 @@ export function obstaclesFor(layout) {
   ];
 }
 
+export function landingShipObstacle(normal) {
+  return {
+    normal: normal.toArray(),
+    height: 1.1,
+    radius: 1.4,
+  };
+}
+
 export function chooseLandingNormal(layout) {
+  const samples = 7200;
   const spawn = unit(0, 1, 0),
     axis = new Vector3(0, 1, 0),
     rotation = layout.rotation || 0,
     preferred = unit(0.1, 0.968, -0.23).applyAxisAngle(axis, rotation);
   let best = null,
-    fallback = null,
-    bestScore = -Infinity,
-    bestClearance = -Infinity;
-  for (let i = 0; i < 720; i++) {
-    const y = 0.42 + ((0.998 - 0.42) * (i + 0.5)) / 720,
+    bestScore = -Infinity;
+  for (let i = 0; i < samples; i++) {
+    const y = 0.42 + ((0.998 - 0.42) * (i + 0.5)) / samples,
       angle = i * 2.399963229728653,
       radial = Math.sqrt(1 - y * y),
       normal = unit(radial * Math.cos(angle), y, radial * Math.sin(angle)).applyAxisAngle(
         axis,
         rotation,
       ),
-      spawnClearance = normal.distanceTo(spawn) * RADIUS - 4.5;
+      spawnDistance = normal.distanceTo(spawn) * RADIUS;
+    if (spawnDistance <= 4.5 || spawnDistance > 5.0) continue;
+    const spawnClearance = spawnDistance - 4.5;
     let clearance = spawnClearance;
     for (const landmark of layout.landmarks)
       clearance = Math.min(
@@ -128,10 +137,6 @@ export function chooseLandingNormal(layout) {
         clearance,
         normal.distanceTo(tree.normal) * RADIUS - tree.scale * 0.24 - 1.8,
       );
-    if (clearance > bestClearance) {
-      fallback = normal;
-      bestClearance = clearance;
-    }
     if (clearance <= 0) continue;
     const score = clearance - normal.distanceTo(preferred) * RADIUS * 0.08;
     if (score > bestScore) {
@@ -139,5 +144,5 @@ export function chooseLandingNormal(layout) {
       bestScore = score;
     }
   }
-  return (best || fallback || preferred).clone();
+  return (best || preferred).clone();
 }

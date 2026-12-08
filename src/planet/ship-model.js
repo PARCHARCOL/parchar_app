@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+export const SHIP_SURFACE_OFFSET = 0.66;
+
 export function createTravelShip() {
   const group = new THREE.Group();
   group.name = "parchar-rocket-ship";
