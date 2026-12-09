@@ -32,6 +32,11 @@ test("travel ship is an orange spherical capsule with circular pods and comet ex
   assert.ok(names.includes("rear-entry-hatch"));
   assert.ok(names.includes("left-arm-ceramic-shield"));
   assert.ok(names.includes("right-arm-ceramic-shield"));
+  assert.ok(names.includes("left-deployable-wing"));
+  assert.ok(names.includes("right-deployable-wing"));
+  assert.ok(names.includes("cockpit-outer-carbon-armor"));
+  assert.ok(names.includes("left-cockpit-cyan-lamp"));
+  assert.ok(names.includes("right-cockpit-cyan-lamp"));
   assert.ok(names.includes("left-side-pod-housing"));
   assert.ok(names.includes("right-side-pod-housing"));
   assert.ok(names.includes("cockpit-amber-light"));
@@ -41,6 +46,7 @@ test("travel ship is an orange spherical capsule with circular pods and comet ex
   assert.ok(!names.includes("right-side-pod-glass"));
   assert.ok(!names.some((name) => name.startsWith("white-armor-panel-")));
   const hull = ship.getObjectByName("capsule-pressure-shell"),
+    cockpit = ship.getObjectByName("cockpit-black-glass"),
     leftPod = ship.getObjectByName("left-side-pod-housing"),
     rightPod = ship.getObjectByName("right-side-pod-housing"),
     normalZ = (arm) => {
@@ -50,6 +56,7 @@ test("travel ship is an orange spherical capsule with circular pods and comet ex
     leftNormalZ = normalZ(ship.getObjectByName("left-deployable-arm")),
     rightNormalZ = normalZ(ship.getObjectByName("right-deployable-arm"));
   assert.ok(hull.material.map);
+  assert.ok(cockpit.scale.x > 0.9);
   assert.ok(hull.material.map.image.data[0] > 200);
   assert.ok(hull.material.map.image.data[1] > 70);
   assert.ok(leftPod.material.color.r > leftPod.material.color.b);

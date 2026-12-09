@@ -14,8 +14,6 @@ import {
   makeStage,
   makeExplorer,
   makeCompanion,
-  loadAstronautAsset,
-  upgradeExplorer,
 } from "./models";
 import { getEnvironment } from "./environment";
 import { BIOMES, HOME_WORLD, systemForWorld } from "./worlds";
@@ -263,7 +261,6 @@ export function createPlanet(
   const remoteActors = new Map(),
     pendingSpeech = new Map(),
     remoteSuits = ["#287f91", "#638d47", "#ad5d72", "#a27035", "#5f67a8", "#32816f"];
-  let astronautAsset = null;
   const localSpeechRecord = { group: avatar.group, speech: null, speechUntil: 0 };
   let selfPresenceId = "";
   let fit = 60;
@@ -422,7 +419,6 @@ export function createPlanet(
           speech: null,
           nameTag: null,
         };
-        if (astronautAsset) upgradeExplorer(model, astronautAsset);
         scene.add(record.group);
         record.nameTag = makeNameTag(item.alias);
         record.nameTag.userData.label = item.alias;
@@ -477,23 +473,7 @@ export function createPlanet(
     if (localSpeechRecord.speech && performance.now() >= localSpeechRecord.speechUntil)
       removeSpeech(localSpeechRecord);
   }
-  if (!software) {
-    loadAstronautAsset(renderer)
-      .then((asset) => {
-        if (disposed) return;
-        astronautAsset = asset;
-        upgradeExplorer(avatar, asset, () => care.rebindAvatar());
-        for (const record of remoteActors.values())
-          upgradeExplorer(record.model, asset);
-        host.dataset.avatarModel = "eva-detailed";
-        renderOnce();
-      })
-      .catch(() => {
-        host.dataset.avatarModel = "lightweight";
-      });
-  } else {
-    host.dataset.avatarModel = "lightweight";
-  }
+  host.dataset.avatarModel = "terrestrial-eva";
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight;

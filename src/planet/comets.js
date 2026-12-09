@@ -3,7 +3,7 @@ import { SECTOR_SIZE } from "./worlds";
 import { pointOnJourney } from "./travel-path";
 import { createTravelShip } from "./ship-model.js";
 const LIMIT = 33,
-  SEGMENTS = 9;
+  SEGMENTS = 18;
 export function createComets(scene, halo) {
   const pool = (geometry, material, count) => {
     const mesh = new THREE.InstancedMesh(geometry, material, count);
@@ -60,7 +60,10 @@ export function createComets(scene, halo) {
     shipNewer = new THREE.Vector3(),
     scratch = {};
   const palette = ["#89e9ff", "#ffd795", "#b9aaff", "#9cf1c4"],
-    tint = new THREE.Color();
+    tint = new THREE.Color(),
+    trailTint = new THREE.Color(),
+    warmTrail = new THREE.Color("#ff9f38"),
+    whiteCore = new THREE.Color("#fff2d1");
   const local = (journey, p, sx, sz, out) => {
     pointOnJourney(journey.from, journey.to, p, scratch, orbitTime, true);
     return out.set(
@@ -107,31 +110,35 @@ export function createComets(scene, halo) {
           ship.quaternion.setFromRotationMatrix(shipBasis);
           ship.userData.setEnginePower(0.7 + Math.sin(now * 0.025) * 0.18);
           ship.visible = true;
-          continue;
         }
         if (!own && pos.distanceToSquared(camera.position) > 2800 * 2800)
           continue;
-        const hash = [...journey.id].reduce((h, c) => h + c.charCodeAt(0), 0);
-        tint.set(palette[hash % palette.length]);
+        const hash = own ? 0 : [...journey.id].reduce((h, c) => h + c.charCodeAt(0), 0);
+        tint.set(own ? "#fff2d1" : palette[hash % palette.length]);
         const fade = Math.min(1, progress / 0.025, (1 - progress) / 0.07);
         tint.multiplyScalar(Math.max(0, fade));
-        const radius = 3.2;
-        temp.position.copy(pos);
-        temp.quaternion.identity();
-        temp.scale.setScalar(radius);
-        temp.updateMatrix();
-        core.setMatrixAt(count, temp.matrix);
-        core.setColorAt(count, tint);
-        temp.quaternion.copy(camera.quaternion);
-        temp.scale.setScalar(radius * 8);
-        temp.updateMatrix();
-        glow.setMatrixAt(count, temp.matrix);
-        glow.setColorAt(count, tint);
+        const radius = own ? 7.2 : 3.2;
+        if (!own) {
+          temp.position.copy(pos);
+          temp.quaternion.identity();
+          temp.scale.setScalar(radius);
+          temp.updateMatrix();
+          core.setMatrixAt(count, temp.matrix);
+          core.setColorAt(count, tint);
+          temp.quaternion.copy(camera.quaternion);
+          temp.scale.setScalar(radius * 8);
+          temp.updateMatrix();
+          glow.setMatrixAt(count, temp.matrix);
+          glow.setColorAt(count, tint);
+          count++;
+        }
         const distance = Math.hypot(
           journey.to.x - journey.from.x,
           journey.to.z - journey.from.z,
         );
-        const span = Math.min(0.22, 130 / Math.max(1, distance));
+        const span = own
+          ? Math.min(0.32, 260 / Math.max(1, distance))
+          : Math.min(0.22, 130 / Math.max(1, distance));
         local(journey, progress, sx, sz, newer);
         for (let i = 0; i < SEGMENTS; i++) {
           local(
@@ -149,19 +156,19 @@ export function createComets(scene, halo) {
               up,
               direction.multiplyScalar(1 / length),
             );
-            const width = radius * (1 - i / SEGMENTS) * 0.72;
+            const age = i / SEGMENTS,
+              width = radius * Math.pow(1 - age, 1.2) * (own ? 0.8 : 0.72);
             temp.scale.set(width, length, width);
             temp.updateMatrix();
             trail.setMatrixAt(tails, temp.matrix);
-            trail.setColorAt(
-              tails,
-              tint.clone().multiplyScalar(1 - (i / SEGMENTS) * 0.85),
-            );
+            trailTint.copy(tint);
+            if (own) trailTint.lerp(warmTrail, age * 0.88);
+            trailTint.lerp(whiteCore, age * (own ? 0.12 : 0));
+            trail.setColorAt(tails, trailTint.multiplyScalar(1 - age * 0.72));
             tails++;
           }
           newer.copy(older);
         }
-        count++;
       }
       for (const [mesh, n] of [
         [core, count],

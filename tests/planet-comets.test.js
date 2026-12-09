@@ -89,10 +89,14 @@ test("a local journey uses the ship while remote comets share bounded instanced 
     ).normalize();
   assert.ok(shipNose.dot(routeDirection) > 0.98);
   assert.equal(draws.length, 3);
-  assert.ok(draws.every((mesh) => mesh.count <= 32 * 9));
+  assert.ok(draws[0].count <= 32);
+  assert.ok(draws[1].count <= 32);
+  assert.ok(draws[2].count <= 33 * 18);
+  assert.ok(draws[2].visible);
+  assert.ok(draws[2].count >= 18);
   assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 33);
   assert.equal(ship.visible, false);
-  assert.ok(draws.every((mesh) => mesh.count <= 33 * 9));
+  assert.ok(draws.every((mesh) => mesh.count <= 33 * 18));
   assert.equal(comets.update(items, 7000, 0, 0, camera, "0"), 0);
   assert.equal(ship.visible, false);
   assert.ok(draws.every((mesh) => !mesh.visible && mesh.count === 0));

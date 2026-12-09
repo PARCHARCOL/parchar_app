@@ -167,43 +167,55 @@ export function createTravelShip() {
   ring(ship, "upper-hull-panel-seam", 1.39, 0.01, panelSeam, [0, 0, 0], [0.85, 0, 0]);
   ring(ship, "lower-hull-panel-seam", 1.39, 0.01, panelSeam, [0, 0, 0], [-0.85, 0, 0]);
 
-  const cockpitX = -0.39,
-    cockpitY = 0.2;
+  const cockpitX = 0,
+    cockpitY = 0.12;
   add(
     ship,
     "cockpit-black-glass",
     new THREE.SphereGeometry(1, 48, 32),
     glass,
-    [cockpitX, cockpitY, 1.4],
-    [0.78, 0.82, 0.25],
+    [cockpitX, cockpitY, 1.42],
+    [0.96, 0.96, 0.3],
   );
-  ring(ship, "cockpit-rim", 0.76, 0.105, carbon, [cockpitX, cockpitY, 1.45]);
-  ring(ship, "cockpit-titanium-seal", 0.66, 0.035, titanium, [cockpitX, cockpitY, 1.52]);
-  ring(ship, "cockpit-amber-light", 0.82, 0.025, amber, [cockpitX, cockpitY, 1.48]);
+  ring(ship, "cockpit-outer-carbon-armor", 1.15, 0.13, carbon, [cockpitX, cockpitY, 1.43]);
+  ring(ship, "cockpit-titanium-seal", 1.04, 0.045, titanium, [cockpitX, cockpitY, 1.5]);
+  ring(ship, "cockpit-rim", 0.96, 0.04, carbon, [cockpitX, cockpitY, 1.53]);
+  ring(ship, "cockpit-amber-light", 1.09, 0.018, amber, [cockpitX, cockpitY, 1.49]);
   add(
     ship,
     "cockpit-inner-console",
     new THREE.BoxGeometry(0.24, 0.018, 0.018),
     carbon,
-    [cockpitX, cockpitY - 0.33, 1.63],
+    [cockpitX, cockpitY - 0.42, 1.66],
   );
   add(
     ship,
     "cockpit-console-status",
     new THREE.BoxGeometry(0.09, 0.008, 0.01),
     cyan,
-    [cockpitX + 0.02, cockpitY - 0.33, 1.65],
+    [cockpitX + 0.02, cockpitY - 0.42, 1.68],
   ).castShadow = false;
-  for (let i = 0; i < 12; i++) {
-    const angle = (i / 12) * Math.PI * 2,
+  for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2,
       fastener = add(
         ship,
         `cockpit-fastener-${i + 1}`,
-        new THREE.CylinderGeometry(0.018, 0.018, 0.014, 12),
+        new THREE.CylinderGeometry(0.022, 0.022, 0.018, 12),
         titanium,
-        [cockpitX + Math.cos(angle) * 0.72, cockpitY + Math.sin(angle) * 0.76, 1.48],
+        [cockpitX + Math.cos(angle) * 1.14, cockpitY + Math.sin(angle) * 1.14, 1.48],
       );
     fastener.rotation.x = Math.PI / 2;
+  }
+
+  for (const side of [-1, 1]) {
+    add(
+      ship,
+      side < 0 ? "left-cockpit-cyan-lamp" : "right-cockpit-cyan-lamp",
+      new THREE.SphereGeometry(0.055, 16, 12),
+      cyan,
+      [side * 0.32, cockpitY - 0.03, 1.67],
+      [1.5, 0.55, 0.35],
+    ).castShadow = false;
   }
 
   const sideArms = [];
@@ -255,6 +267,37 @@ export function createTravelShip() {
       [side * -0.28, -0.08, 0.02],
       [Math.PI / 2, 0, 0],
     );
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, -0.18);
+    wingShape.lineTo(side * 0.17, -0.37);
+    wingShape.lineTo(side * 0.92, -0.24);
+    wingShape.lineTo(side * 1.22, 0.02);
+    wingShape.lineTo(side * 0.98, 0.29);
+    wingShape.lineTo(side * 0.22, 0.39);
+    wingShape.lineTo(0, 0.16);
+    wingShape.closePath();
+    const wing = add(
+      arm,
+      side < 0 ? "left-deployable-wing" : "right-deployable-wing",
+      new THREE.ExtrudeGeometry(wingShape, {
+        depth: 0.09,
+        bevelEnabled: true,
+        bevelSegments: 2,
+        steps: 1,
+        bevelSize: 0.035,
+        bevelThickness: 0.025,
+      }),
+      orangeLight,
+      [side * 0.24, -0.02, -0.17],
+    );
+    wing.rotation.y = side * -0.12;
+    add(
+      arm,
+      side < 0 ? "left-wing-carbon-inlay" : "right-wing-carbon-inlay",
+      new THREE.BoxGeometry(0.62, 0.035, 0.018),
+      carbon,
+      [side * 0.68, -0.01, -0.04],
+    ).rotation.z = side * -0.14;
     sideArms.push({ group: arm, side, baseOrientation: arm.quaternion.clone() });
   }
 
@@ -336,7 +379,7 @@ export function createTravelShip() {
       deploy = t * t * (3 - 2 * t);
     sideArms.forEach(({ group, side, baseOrientation }) => {
       const deployRotation = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(0, side * deploy * 0.52, -side * deploy * 0.3),
+        new THREE.Euler(0, side * deploy * 0.92, -side * deploy * 0.38),
       );
       group.quaternion.copy(baseOrientation).multiply(deployRotation);
       group.userData.deployment = deploy;

@@ -695,15 +695,6 @@ export function makeExplorer({
   };
 }
 
-let astronautRuntimePromise, astronautRuntime;
-export async function loadAstronautAsset(renderer) {
-  astronautRuntime ||= await (astronautRuntimePromise ||= import("./astronaut-runtime.js"));
-  return astronautRuntime.loadAstronautAsset(renderer);
-}
-export function upgradeExplorer(...args) {
-  return astronautRuntime?.upgradeExplorer(...args) || false;
-}
-
 function titaniumMaterial() {
   return material("#a9b2b7", { roughness: 0.3, metalness: 0.72 });
 }
