@@ -18,7 +18,7 @@ export function createWalker(obstacles = []) {
     collisionFilterMask: 4,
   });
   world.addBody(planet);
-  for (const obstacle of obstacles) {
+  function addObstacle(obstacle) {
     const normal = new Vector3(...obstacle.normal).normalize(),
       center = normal.clone().multiplyScalar(RADIUS + (obstacle.height || 0));
     const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), normal);
@@ -34,7 +34,10 @@ export function createWalker(obstacles = []) {
       collisionFilterMask: 4,
     });
     world.addBody(body);
+    obstacles.push({ ...obstacle, normal: normal.toArray() });
+    return body;
   }
+  for (const obstacle of [...obstacles]) addObstacle(obstacle);
   const body = new CANNON.Body({
     mass: 60,
     shape: new CANNON.Sphere(PLAYER_RADIUS),
@@ -175,6 +178,7 @@ export function createWalker(obstacles = []) {
     turn,
     reset,
     locate,
+    addObstacle,
     cameraPosition,
     world,
     body,

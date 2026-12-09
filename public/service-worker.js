@@ -1,4 +1,4 @@
-const CACHE_NAME = "parchar-shell-v263";
+const CACHE_NAME = "parchar-shell-v264";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [
@@ -39,6 +39,7 @@ const CORE_ASSETS = [
   "/social.js",
   "/manifest.webmanifest",
   "/assets/parchar-logo.png",
+  "/assets/spacecraft-orange-spherical.webp",
   "/assets/parchar-logo-home.png",
   "/assets/icons/parchar-pin.png",
   "/assets/icons/icon-192.png",

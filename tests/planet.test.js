@@ -306,9 +306,10 @@ test("a landed rocket is a solid obstacle for the walking avatar", () => {
   const THREE = require("three"),
     normal = new THREE.Vector3(0, Math.cos(0.25), -Math.sin(0.25)),
     obstacle = landingShipObstacle(normal),
-    walker = createWalker([obstacle]);
+    walker = createWalker();
   assert.equal(obstacle.radius, 2.5);
   assert.equal(obstacle.height, 2.42);
+  walker.addObstacle(obstacle);
   normal.normalize();
   const center = normal.clone().multiplyScalar(18 + obstacle.height);
   let closest = Infinity;

@@ -131,26 +131,24 @@ export function createPlanet(
     dockNormal = landed
       ? chooseLandingNormal(layout)
       : new THREE.Vector3(0, 1, 0),
-    walker = createWalker([
-      ...obstaclesFor(layout),
-      ...(dockedShip ? [landingShipObstacle(dockNormal)] : []),
-    ]),
+    walker = createWalker(obstaclesFor(layout)),
     dockForward = new THREE.Vector3(0, 0, -1)
       .projectOnPlane(dockNormal)
       .normalize(),
     dockRight = new THREE.Vector3().crossVectors(dockNormal, dockForward).normalize(),
     dockBasis = new THREE.Matrix4();
+  let shipNormal = dockNormal.clone();
   scene.add(avatar.group, pet.group);
   if (dockedShip) {
     dockBasis.makeBasis(dockRight, dockNormal, dockForward);
     dockedShip.position
-      .copy(dockNormal)
+      .copy(shipNormal)
       .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
-    dockedShip.scale.setScalar(1.12);
+    dockedShip.scale.setScalar(small ? 0.46 : 0.92);
     dockedShip.visible = true;
     dockedShip.traverse((part) => {
-      if (part.isMesh) part.frustumCulled = false;
+      if (part.isMesh || part.isSprite) part.frustumCulled = false;
     });
     scene.add(dockedShip);
     host.dataset.dockedShip = "true";
@@ -250,12 +248,28 @@ export function createPlanet(
     currentLook = new THREE.Vector3();
   if (landed && walker.locate(dockNormal.toArray())) {
     state = walker.step(1 / 60, { x: 0, y: 0 }, false);
-    dockForward
+    const avatarTangent = state.normal
+      .clone()
+      .addScaledVector(dockNormal, -state.normal.dot(dockNormal))
+      .normalize(),
+      shipTangent = new THREE.Vector3()
+        .crossVectors(dockNormal, avatarTangent)
+        .normalize();
+    shipNormal
       .copy(dockNormal)
-      .addScaledVector(state.normal, -dockNormal.dot(state.normal))
+      .multiplyScalar(Math.cos(small ? 0.07 : 0.28))
+      .addScaledVector(shipTangent, Math.sin(small ? 0.07 : 0.28))
       .normalize();
-    dockRight.crossVectors(dockNormal, dockForward).normalize();
-    dockBasis.makeBasis(dockRight, dockNormal, dockForward);
+    walker.addObstacle(landingShipObstacle(shipNormal));
+    dockForward
+      .copy(state.normal)
+      .addScaledVector(shipNormal, -state.normal.dot(shipNormal))
+      .normalize();
+    dockRight.crossVectors(shipNormal, dockForward).normalize();
+    dockBasis.makeBasis(dockRight, shipNormal, dockForward);
+    dockedShip.position
+      .copy(shipNormal)
+      .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
   }
   const remoteActors = new Map(),
@@ -596,15 +610,15 @@ export function createPlanet(
     onMode(next);
   }
   function focusShip() {
-    if (!dockedShip || shipDeparture || !walker.locate(dockNormal.toArray()))
+    if (!dockedShip || shipDeparture || !walker.locate(shipNormal.toArray()))
       return false;
     state = walker.step(1 / 60, { x: 0, y: 0 }, false);
-    const towardsShip = dockNormal
+    const towardsShip = shipNormal
       .clone()
-      .addScaledVector(state.normal, -dockNormal.dot(state.normal));
+      .addScaledVector(state.normal, -shipNormal.dot(state.normal));
     if (towardsShip.lengthSq() > 0.001)
       state.forward.copy(towardsShip.normalize());
-    focusedSite = dockNormal.clone().multiplyScalar(RADIUS + 0.6);
+    focusedSite = shipNormal.clone().multiplyScalar(RADIUS + 0.6);
     if (mode !== "walk") switchMode("walk");
     transition = null;
     orbit.enabled = false;
@@ -618,7 +632,7 @@ export function createPlanet(
   }
   function boardShip() {
     if (!dockedShip || shipDeparture) return false;
-    if (state.normal.distanceTo(dockNormal) * RADIUS > 5.2) return false;
+    if (state.normal.distanceTo(shipNormal) * RADIUS > 9.2) return false;
     if (mode !== "walk") switchMode("walk");
     input.x = input.y = 0;
     keys.clear();
@@ -643,8 +657,8 @@ export function createPlanet(
     dockedShip.visible = true;
     host.dataset.shipAboard = "false";
     if (mode !== "orbit") switchMode("orbit");
-    const liftRight = new THREE.Vector3().crossVectors(dockForward, dockNormal).normalize(),
-      liftBasis = new THREE.Matrix4().makeBasis(liftRight, dockForward, dockNormal);
+    const liftRight = new THREE.Vector3().crossVectors(dockForward, shipNormal).normalize(),
+      liftBasis = new THREE.Matrix4().makeBasis(liftRight, dockForward, shipNormal);
     shipDeparture = {
       started: performance.now(),
       duration: 2800,
@@ -703,7 +717,7 @@ export function createPlanet(
       );
       const eased = progress * progress * (3 - 2 * progress);
       dockedShip.position
-        .copy(dockNormal)
+        .copy(shipNormal)
         .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET + eased * 56);
       dockedShip.quaternion.slerpQuaternions(
         shipDeparture.from,

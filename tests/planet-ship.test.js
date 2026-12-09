@@ -20,66 +20,36 @@ function loadModule(file) {
   return ctx.module.exports;
 }
 
-test("travel ship is an orange spherical capsule with circular pods and comet exhaust", () => {
-  const { createTravelShip } = loadModule("ship-model.js");
-  const ship = createTravelShip(),
-    names = [];
-  ship.traverse((item) => names.push(item.name));
+test("travel ship uses the approved orange spherical craft artwork", () => {
+  const { createTravelShip } = loadModule("ship-model.js"),
+    ship = createTravelShip(),
+    sprite = ship.getObjectByName("spacecraft-reference-sprite");
   assert.equal(ship.name, "parchar-rocket-ship");
-  assert.ok(names.includes("capsule-pressure-shell"));
-  assert.ok(names.includes("cockpit-black-glass"));
-  assert.ok(names.includes("cockpit-rim"));
-  assert.ok(names.includes("rear-entry-hatch"));
-  assert.ok(names.includes("left-arm-ceramic-shield"));
-  assert.ok(names.includes("right-arm-ceramic-shield"));
-  assert.ok(names.includes("left-deployable-wing"));
-  assert.ok(names.includes("right-deployable-wing"));
-  assert.ok(names.includes("cockpit-outer-carbon-armor"));
-  assert.ok(names.includes("left-cockpit-cyan-lamp"));
-  assert.ok(names.includes("right-cockpit-cyan-lamp"));
-  assert.ok(names.includes("left-side-pod-housing"));
-  assert.ok(names.includes("right-side-pod-housing"));
-  assert.ok(names.includes("cockpit-amber-light"));
-  assert.ok(names.includes("left-pod-service-inset"));
-  assert.ok(names.includes("right-pod-service-inset"));
-  assert.ok(!names.includes("left-side-pod-glass"));
-  assert.ok(!names.includes("right-side-pod-glass"));
-  assert.ok(!names.some((name) => name.startsWith("white-armor-panel-")));
-  const hull = ship.getObjectByName("capsule-pressure-shell"),
-    cockpit = ship.getObjectByName("cockpit-black-glass"),
-    leftPod = ship.getObjectByName("left-side-pod-housing"),
-    rightPod = ship.getObjectByName("right-side-pod-housing"),
-    normalZ = (arm) => {
-      const { x, y } = arm.quaternion;
-      return 1 - 2 * (x * x + y * y);
-    },
-    leftNormalZ = normalZ(ship.getObjectByName("left-deployable-arm")),
-    rightNormalZ = normalZ(ship.getObjectByName("right-deployable-arm"));
-  assert.ok(hull.material.map);
-  assert.ok(cockpit.scale.x > 0.9);
-  assert.ok(hull.material.map.image.data[0] > 200);
-  assert.ok(hull.material.map.image.data[1] > 70);
-  assert.ok(leftPod.material.color.r > leftPod.material.color.b);
-  assert.ok(rightPod.material.color.r > rightPod.material.color.b);
-  assert.ok(Math.abs(leftNormalZ) < 0.3);
-  assert.ok(Math.abs(rightNormalZ) < 0.3);
-  assert.ok(names.includes("main-engine-nozzle"));
-  assert.ok(names.includes("main-engine-flame"));
-  const leftArm = ship.getObjectByName("left-deployable-arm"),
-    rightArm = ship.getObjectByName("right-deployable-arm"),
-    leftBaseOrientation = leftArm.quaternion.clone(),
-    rightBaseOrientation = rightArm.quaternion.clone();
-  assert.equal(leftArm.userData.deployment, 0);
-  assert.equal(rightArm.userData.deployment, 0);
-  assert.equal(ship.getObjectByName("main-engine-flame").visible, false);
+  assert.ok(sprite?.isSprite);
+  assert.equal(sprite.name, "spacecraft-reference-sprite");
+  assert.ok(sprite.material.map);
+  assert.equal(sprite.material.transparent, true);
+  assert.equal(sprite.material.depthWrite, false);
+  assert.equal(sprite.frustumCulled, false);
+  assert.equal(sprite.scale.x, 3.9);
+  assert.equal(sprite.scale.y, 3.9);
   assert.doesNotThrow(() => ship.userData.setEnginePower(1));
-  assert.ok(leftArm.quaternion.angleTo(leftBaseOrientation) > 0.5);
-  assert.ok(rightArm.quaternion.angleTo(rightBaseOrientation) > 0.5);
-  assert.equal(leftArm.userData.deployment, 1);
-  assert.equal(rightArm.userData.deployment, 1);
-  assert.equal(ship.getObjectByName("main-engine-flame").visible, true);
-  assert.ok(ship.getObjectByName("main-engine-flame").scale.y > 2.5);
-  assert.ok(ship.getObjectByName("main-engine-core").material.opacity > 0.8);
+  assert.equal(ship.userData.enginePower, 1);
+});
+
+test("approved ship artwork is cached and keeps its transparent cutout", async () => {
+  const sharp = require("sharp"),
+    file = path.join(__dirname, "../public/assets/spacecraft-orange-spherical.webp"),
+    model = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8"),
+    metadata = await sharp(file).metadata(),
+    alpha = (await sharp(file).extractChannel("alpha").stats()).channels[0];
+  assert.match(model, /\/assets\/spacecraft-orange-spherical\.webp/);
+  assert.equal(metadata.format, "webp");
+  assert.equal(metadata.width, 512);
+  assert.equal(metadata.height, 512);
+  assert.equal(metadata.hasAlpha, true);
+  assert.equal(alpha.min, 0);
+  assert.equal(alpha.max, 255);
 });
 
 test("takeoff leaves a bounded glowing trail along the ship path", () => {
@@ -142,12 +112,14 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(view, />\s*Bajar\s*</);
   assert.match(view, />\s*Despegar\s*</);
   assert.match(scene, /chooseLandingNormal\(layout\)/);
-  assert.match(scene, /dockedShip\.scale\.setScalar\(1\.12\)/);
-  assert.match(scene, /part\.frustumCulled = false/);
+  assert.match(scene, /dockedShip\.scale\.setScalar\(small \? 0\.46 : 0\.92\)/);
+  assert.match(scene, /part\.isMesh \|\| part\.isSprite/);
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
   assert.match(scene, /if \(landed && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
   assert.match(scene, /if \(landed\) \{\s*orbit\.enabled = false;\s*walkCamera\(\);\s*camera\.position\.copy\(targetEye\)/);
-  assert.match(scene, /liftBasis = new THREE\.Matrix4\(\)\.makeBasis\(liftRight, dockForward, dockNormal\)/);
+  assert.match(scene, /liftBasis = new THREE\.Matrix4\(\)\.makeBasis\(liftRight, dockForward, shipNormal\)/);
+  assert.match(scene, /walker\.addObstacle\(landingShipObstacle\(shipNormal\)\)/);
+  assert.match(scene, /state\.normal\.distanceTo\(shipNormal\) \* RADIUS > 9\.2/);
   assert.match(scene, /duration: 2800/);
   assert.match(scene, /eased \* 56/);
   assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position, now\)/);
