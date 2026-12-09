@@ -20,14 +20,18 @@ function loadModule(file) {
   return ctx.module.exports;
 }
 
-test("travel ship matches the segmented white saucer reference and leaves a comet trail", () => {
+test("travel ship is a detailed capsule with a rear hatch, opening arms and comet exhaust", () => {
   const { createTravelShip } = loadModule("ship-model.js");
   const ship = createTravelShip(),
     names = [];
   ship.traverse((item) => names.push(item.name));
   assert.equal(ship.name, "parchar-rocket-ship");
-  assert.ok(names.includes("saucer-core"));
+  assert.ok(names.includes("capsule-pressure-shell"));
+  assert.ok(names.includes("cockpit-black-glass"));
   assert.ok(names.includes("cockpit-rim"));
+  assert.ok(names.includes("rear-entry-hatch"));
+  assert.ok(names.includes("left-arm-ceramic-shield"));
+  assert.ok(names.includes("right-arm-ceramic-shield"));
   assert.equal(names.filter((name) => name.startsWith("white-armor-panel-")).length, 8);
   assert.ok(names.includes("blue-cockpit-light-1"));
   assert.ok(names.includes("blue-cockpit-light-2"));
@@ -35,8 +39,14 @@ test("travel ship matches the segmented white saucer reference and leaves a come
   assert.ok(!names.includes("left-blue-fin"));
   assert.ok(names.includes("main-engine-nozzle"));
   assert.ok(names.includes("main-engine-flame"));
+  const leftArm = ship.getObjectByName("left-deployable-arm"),
+    rightArm = ship.getObjectByName("right-deployable-arm");
+  assert.ok(leftArm.rotation.z > 0.7 && leftArm.rotation.z < 0.75);
+  assert.ok(rightArm.rotation.z < -0.7 && rightArm.rotation.z > -0.75);
   assert.equal(ship.getObjectByName("main-engine-flame").visible, false);
   assert.doesNotThrow(() => ship.userData.setEnginePower(1));
+  assert.ok(leftArm.rotation.z > 1.35);
+  assert.ok(rightArm.rotation.z < -1.35);
   assert.equal(ship.getObjectByName("main-engine-flame").visible, true);
   assert.ok(ship.getObjectByName("main-engine-flame").scale.z > 2.5);
   assert.ok(ship.getObjectByName("main-engine-core").material.opacity > 0.8);
@@ -73,8 +83,10 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(view, />\s*Despegar\s*</);
   assert.match(scene, /chooseLandingNormal\(layout\)/);
   assert.match(scene, /dockedShip\.scale\.setScalar\(1\.12\)/);
+  assert.match(scene, /part\.frustumCulled = false/);
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
   assert.match(scene, /if \(landed && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
   assert.match(scene, /if \(landed\) \{\s*orbit\.enabled = false;\s*walkCamera\(\);\s*camera\.position\.copy\(targetEye\)/);
   assert.match(scene, /liftBasis = new THREE\.Matrix4\(\)\.makeBasis\(liftRight, dockForward, dockNormal\)/);
+  assert.match(scene, /setEnginePower\(0\.1 \+ eased \* 0\.9\)/);
 });

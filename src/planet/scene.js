@@ -142,6 +142,10 @@ export function createPlanet(
       .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
     dockedShip.scale.setScalar(1.12);
+    dockedShip.visible = true;
+    dockedShip.traverse((part) => {
+      if (part.isMesh) part.frustumCulled = false;
+    });
     scene.add(dockedShip);
     host.dataset.dockedShip = "true";
     host.dataset.shipPhase = "landed";
@@ -697,7 +701,7 @@ export function createPlanet(
         shipDeparture.to,
         eased,
       );
-      dockedShip.userData.setEnginePower(0.7 + eased * 0.3);
+      dockedShip.userData.setEnginePower(0.1 + eased * 0.9);
       host.dataset.shipPhase = "takeoff";
       if (progress >= 1) {
         const finish = shipDeparture.onFinish;
