@@ -70,14 +70,17 @@ export function upgradeExplorer(avatar, asset, onRigReady = () => {}) {
     walkAction = walk ? mixer.clipAction(walk) : null;
   idleAction?.setEffectiveWeight(1).play();
   walkAction?.setEffectiveWeight(0).play();
-  let previousTime = 0;
+  let previousTime = 0,
+    walkWeight = 0;
   avatar.animate = (time, speed) => {
     const delta = Math.max(0, Math.min(0.1, time - previousTime));
     previousTime = time;
+    const movement = THREE.MathUtils.clamp((Number(speed) || 0) / 2.8, 0, 1);
+    walkWeight += (movement - walkWeight) * (1 - Math.exp(-delta * 7));
+    idleAction?.setEffectiveWeight(1 - walkWeight);
+    walkAction?.setEffectiveTimeScale(0.62 + movement * 0.2);
+    walkAction?.setEffectiveWeight(walkWeight);
     mixer.update(delta);
-    const movement = THREE.MathUtils.clamp((Number(speed) || 0) / 3, 0, 1);
-    idleAction?.setEffectiveWeight(1 - movement);
-    walkAction?.setEffectiveWeight(movement);
   };
   avatar.mixer = mixer;
   return true;

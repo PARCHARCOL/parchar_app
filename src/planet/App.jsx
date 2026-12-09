@@ -11,7 +11,7 @@ const fromHash = () =>
 export default function App() {
   const [world, setWorld] = useState(fromHash),
     [journey, setJourney] = useState(null),
-    [landedWorldId, setLandedWorldId] = useState(null),
+    [landedWorldId, setLandedWorldId] = useState(() => fromHash()?.id || null),
     [sharingFailed, setSharingFailed] = useState(false),
     lastWorld = useRef(world),
     activeJourney = useRef(null),
@@ -26,6 +26,7 @@ export default function App() {
       setJourney(null);
       const next = fromHash();
       if (next) lastWorld.current = next;
+      setLandedWorldId(next?.id || null);
       setWorld(next);
     };
     window.addEventListener("popstate", back);
@@ -44,6 +45,7 @@ export default function App() {
       `${location.pathname}${location.search}#world=${encodeURIComponent(next.id)}`,
     );
     lastWorld.current = next;
+    setLandedWorldId(next.id);
     setWorld(next);
   }
   function visit(next) {
@@ -82,7 +84,6 @@ export default function App() {
     report.current = null;
     activeJourney.current = null;
     setJourney(null);
-    setLandedWorldId(trip.to.id);
     commit(trip.to, trip.route);
   }
   function cancelJourney(id) {
@@ -99,6 +100,7 @@ export default function App() {
       history.back();
     else {
       history.replaceState(null, "", `${location.pathname}${location.search}`);
+      setLandedWorldId(null);
       setWorld(null);
     }
   }

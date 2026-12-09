@@ -111,6 +111,17 @@ test("planet avatars use a terrestrial white astronaut suit with a clear dark vi
   assert.ok(avatar.group.children.length < 32);
 });
 
+test("lightweight astronaut gait bends the knees and moves at a softer cadence", () => {
+  const { makeExplorer } = loadModule("models.js"),
+    avatar = makeExplorer(),
+    left = avatar.group.getObjectByName("astronaut-knee-left"),
+    right = avatar.group.getObjectByName("astronaut-knee-right");
+  assert.ok(left && right);
+  avatar.animate(0.2, 3.2);
+  assert.notEqual(left.rotation.x, 0);
+  assert.ok(Math.abs(avatar.arms[0].rotation.x) < 0.2);
+});
+
 test("landing controls keep the vessel visible and support board, disembark and takeoff", () => {
   const scene = fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"),
     view = fs.readFileSync(path.join(__dirname, "../src/planet/PlanetView.jsx"), "utf8");
@@ -135,4 +146,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position, now\)/);
   assert.match(scene, /takeoffTrail\?\.clear\(\)/);
   assert.match(scene, /setEnginePower\(0\.1 \+ eased \* 0\.9\)/);
+  const app = fs.readFileSync(path.join(__dirname, "../src/planet/App.jsx"), "utf8");
+  assert.match(app, /setLandedWorldId\(next\.id\)/);
+  assert.match(app, /useState\(\(\) => fromHash\(\)\?\.id \|\| null\)/);
 });

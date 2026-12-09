@@ -649,12 +649,17 @@ export function makeExplorer({
   const legs = [],
     arms = [];
   for (const side of [-1, 1]) {
-    const leg = new THREE.Group();
+    const leg = new THREE.Group(),
+      knee = new THREE.Group();
     leg.position.set(side * 0.145, 0.76, 0);
     add(leg, new THREE.CapsuleGeometry(0.12, 0.28, 7, 16), suit, 0, -0.18, 0);
-    add(leg, new THREE.SphereGeometry(0.118, 24, 16), trim, 0, -0.39, -0.07).scale.set(1, 0.72, 0.55);
-    add(leg, new THREE.CapsuleGeometry(0.105, 0.22, 7, 16), suit, 0, -0.52, 0.01);
-    add(leg, rounded(0.225, 0.16, 0.34, 0.045), boots, 0, -0.65, -0.075);
+    knee.name = side < 0 ? "astronaut-knee-left" : "astronaut-knee-right";
+    knee.position.y = -0.39;
+    add(knee, new THREE.SphereGeometry(0.118, 24, 16), trim, 0, 0, -0.07).scale.set(1, 0.72, 0.55);
+    add(knee, new THREE.CapsuleGeometry(0.105, 0.22, 7, 16), suit, 0, -0.13, 0.01);
+    add(knee, rounded(0.225, 0.16, 0.34, 0.045), boots, 0, -0.26, -0.075);
+    leg.add(knee);
+    leg.userData.knee = knee;
     group.add(leg);
     legs.push(leg);
     const arm = new THREE.Group();
@@ -673,16 +678,19 @@ export function makeExplorer({
     arms,
     fallbackChildren: group.children.slice(),
     animate: (t, speed) => {
-      const stride = Math.min(1, speed / 3);
+      const stride = THREE.MathUtils.clamp(speed / 2.8, 0, 1),
+        phase = t * (4.4 + stride * 2.1);
       legs.forEach(
-        (l, i) =>
-          (l.rotation.x = Math.sin(t * 8 + i * Math.PI) * 0.65 * stride),
+        (l, i) => {
+          const step = phase + i * Math.PI;
+          l.rotation.x = Math.sin(step) * 0.3 * stride;
+          l.userData.knee.rotation.x = -Math.max(0, Math.cos(step)) * 0.34 * stride;
+        },
       );
       arms.forEach(
         (a, i) =>
-          (a.rotation.x = -Math.sin(t * 8 + i * Math.PI) * 0.45 * stride),
+          (a.rotation.x = -Math.sin(phase + i * Math.PI) * 0.19 * stride),
       );
-      belt.rotation.y = t * 0.02;
     },
   };
 }
