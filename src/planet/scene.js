@@ -26,6 +26,7 @@ import { stellarExposure } from "./astronomy";
 import { bubblePlacement } from "./avatar-bubble";
 import { createWorldObjects } from "./world-objects";
 import { createTravelShip, SHIP_SURFACE_OFFSET } from "./ship-model.js";
+import { createTakeoffTrail } from "./takeoff-trail";
 
 export function createPlanet(
   host,
@@ -67,6 +68,7 @@ export function createPlanet(
   host.append(renderer.domElement);
   const scene = new THREE.Scene();
   const worldObjects = createWorldObjects(scene);
+  const takeoffTrail = landed ? createTakeoffTrail(scene) : null;
   scene.background = new THREE.Color(PALETTES.jardin.sky);
   const camera = new THREE.PerspectiveCamera(55, 1, 0.06, 600),
     orbit = new OrbitControls(camera, renderer.domElement);
@@ -665,7 +667,7 @@ export function createPlanet(
       liftBasis = new THREE.Matrix4().makeBasis(liftRight, dockForward, dockNormal);
     shipDeparture = {
       started: performance.now(),
-      duration: 1500,
+      duration: 2800,
       onFinish,
       from: dockedShip.quaternion.clone(),
       to: new THREE.Quaternion().setFromRotationMatrix(liftBasis),
@@ -722,17 +724,19 @@ export function createPlanet(
       const eased = progress * progress * (3 - 2 * progress);
       dockedShip.position
         .copy(dockNormal)
-        .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET + eased * 30);
+        .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET + eased * 56);
       dockedShip.quaternion.slerpQuaternions(
         shipDeparture.from,
         shipDeparture.to,
         eased,
       );
       dockedShip.userData.setEnginePower(0.1 + eased * 0.9);
+      takeoffTrail?.update(dockedShip.position, now);
       host.dataset.shipPhase = "takeoff";
       if (progress >= 1) {
         const finish = shipDeparture.onFinish;
         shipDeparture = null;
+        takeoffTrail?.clear();
         host.dataset.shipPhase = "departed";
         dockedShip.visible = false;
         finish?.();

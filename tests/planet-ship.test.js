@@ -75,6 +75,22 @@ test("travel ship is an orange spherical capsule with circular pods and comet ex
   assert.ok(ship.getObjectByName("main-engine-core").material.opacity > 0.8);
 });
 
+test("takeoff leaves a bounded glowing trail along the ship path", () => {
+  const THREE = require("three"),
+    { createTakeoffTrail } = loadModule("takeoff-trail.js"),
+    scene = new THREE.Scene(),
+    trail = createTakeoffTrail(scene);
+  assert.equal(trail.mesh.visible, false);
+  for (let i = 0; i < 33; i++)
+    trail.update(new THREE.Vector3(0, i * 3, 0), i * 100);
+  assert.equal(trail.mesh.visible, true);
+  assert.equal(trail.mesh.count, 28);
+  assert.equal(trail.mesh.frustumCulled, false);
+  trail.clear();
+  assert.equal(trail.mesh.visible, false);
+  assert.equal(trail.mesh.count, 0);
+});
+
 test("planet avatars use a terrestrial white astronaut suit with a clear dark visor", () => {
   const { makeExplorer } = loadModule("models.js"),
     avatar = makeExplorer(),
@@ -114,5 +130,9 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /if \(landed && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
   assert.match(scene, /if \(landed\) \{\s*orbit\.enabled = false;\s*walkCamera\(\);\s*camera\.position\.copy\(targetEye\)/);
   assert.match(scene, /liftBasis = new THREE\.Matrix4\(\)\.makeBasis\(liftRight, dockForward, dockNormal\)/);
+  assert.match(scene, /duration: 2800/);
+  assert.match(scene, /eased \* 56/);
+  assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position, now\)/);
+  assert.match(scene, /takeoffTrail\?\.clear\(\)/);
   assert.match(scene, /setEnginePower\(0\.1 \+ eased \* 0\.9\)/);
 });
