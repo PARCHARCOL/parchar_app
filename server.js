@@ -11642,7 +11642,7 @@ const server =
             readPublicPath(
               pathname
             );
-          if (pathname === "/creative-world-3d.module.js" || pathname === "/spatial-wall.bundle.js" || pathname === "/planet.bundle.js") {
+          if (pathname === "/creative-world-3d.module.js" || pathname === "/spatial-wall.bundle.js" || pathname === "/planet.bundle.js" || pathname.startsWith("/planet-chunks/")) {
             require("./lib/creative-bundle").sendCreativeBundle(req, res, publicPath);
             return;
           }

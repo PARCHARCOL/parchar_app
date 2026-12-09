@@ -12,6 +12,8 @@ export const CARE_TASKS = {
 export function createCareActions(avatar, scene) {
   const root = new THREE.Group(),
     tools = {};
+  root.name = "care-action-effects";
+  root.userData.keepOnModelSwap = true;
   root.position.y = 0.08;
   avatar.group.add(root);
   root.visible = false;
@@ -37,6 +39,7 @@ export function createCareActions(avatar, scene) {
   }
   for (const kind of Object.keys(CARE_TASKS)) {
     const tool = new THREE.Group();
+    tool.name = `care-tool-${kind}`;
     tool.visible = false;
     avatar.arms[1].add(tool);
     tool.position.set(0, -0.34, -0.05);
@@ -200,6 +203,13 @@ export function createCareActions(avatar, scene) {
     },
     get kind() {
       return action?.kind || "";
+    },
+    rebindAvatar() {
+      if (!avatar.toolAnchor) return;
+      Object.values(tools).forEach((tool) => {
+        avatar.toolAnchor.add(tool);
+        tool.position.set(0, -0.04, 0.02);
+      });
     },
     setSites(values) {
       const valid = values

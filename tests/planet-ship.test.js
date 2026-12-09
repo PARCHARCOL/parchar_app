@@ -20,7 +20,7 @@ function loadModule(file) {
   return ctx.module.exports;
 }
 
-test("travel ship is a detailed capsule with a rear hatch, opening arms and comet exhaust", () => {
+test("travel ship is an orange spherical capsule with circular pods and comet exhaust", () => {
   const { createTravelShip } = loadModule("ship-model.js");
   const ship = createTravelShip(),
     names = [];
@@ -32,27 +32,50 @@ test("travel ship is a detailed capsule with a rear hatch, opening arms and come
   assert.ok(names.includes("rear-entry-hatch"));
   assert.ok(names.includes("left-arm-ceramic-shield"));
   assert.ok(names.includes("right-arm-ceramic-shield"));
-  assert.equal(names.filter((name) => name.startsWith("white-armor-panel-")).length, 8);
-  assert.ok(names.includes("blue-cockpit-light-1"));
-  assert.ok(names.includes("blue-cockpit-light-2"));
-  assert.ok(!names.includes("blue-nose-cone"));
-  assert.ok(!names.includes("left-blue-fin"));
+  assert.ok(names.includes("left-side-pod-housing"));
+  assert.ok(names.includes("right-side-pod-housing"));
+  assert.ok(names.includes("cockpit-amber-light"));
+  assert.ok(names.includes("left-pod-service-inset"));
+  assert.ok(names.includes("right-pod-service-inset"));
+  assert.ok(!names.includes("left-side-pod-glass"));
+  assert.ok(!names.includes("right-side-pod-glass"));
+  assert.ok(!names.some((name) => name.startsWith("white-armor-panel-")));
+  const hull = ship.getObjectByName("capsule-pressure-shell"),
+    leftPod = ship.getObjectByName("left-side-pod-housing"),
+    rightPod = ship.getObjectByName("right-side-pod-housing"),
+    normalZ = (arm) => {
+      const { x, y } = arm.quaternion;
+      return 1 - 2 * (x * x + y * y);
+    },
+    leftNormalZ = normalZ(ship.getObjectByName("left-deployable-arm")),
+    rightNormalZ = normalZ(ship.getObjectByName("right-deployable-arm"));
+  assert.ok(hull.material.map);
+  assert.ok(hull.material.map.image.data[0] > 200);
+  assert.ok(hull.material.map.image.data[1] > 70);
+  assert.ok(leftPod.material.color.r > leftPod.material.color.b);
+  assert.ok(rightPod.material.color.r > rightPod.material.color.b);
+  assert.ok(Math.abs(leftNormalZ) < 0.3);
+  assert.ok(Math.abs(rightNormalZ) < 0.3);
   assert.ok(names.includes("main-engine-nozzle"));
   assert.ok(names.includes("main-engine-flame"));
   const leftArm = ship.getObjectByName("left-deployable-arm"),
-    rightArm = ship.getObjectByName("right-deployable-arm");
-  assert.ok(leftArm.rotation.z > 0.7 && leftArm.rotation.z < 0.75);
-  assert.ok(rightArm.rotation.z < -0.7 && rightArm.rotation.z > -0.75);
+    rightArm = ship.getObjectByName("right-deployable-arm"),
+    leftBaseOrientation = leftArm.quaternion.clone(),
+    rightBaseOrientation = rightArm.quaternion.clone();
+  assert.equal(leftArm.userData.deployment, 0);
+  assert.equal(rightArm.userData.deployment, 0);
   assert.equal(ship.getObjectByName("main-engine-flame").visible, false);
   assert.doesNotThrow(() => ship.userData.setEnginePower(1));
-  assert.ok(leftArm.rotation.z > 1.35);
-  assert.ok(rightArm.rotation.z < -1.35);
+  assert.ok(leftArm.quaternion.angleTo(leftBaseOrientation) > 0.5);
+  assert.ok(rightArm.quaternion.angleTo(rightBaseOrientation) > 0.5);
+  assert.equal(leftArm.userData.deployment, 1);
+  assert.equal(rightArm.userData.deployment, 1);
   assert.equal(ship.getObjectByName("main-engine-flame").visible, true);
-  assert.ok(ship.getObjectByName("main-engine-flame").scale.z > 2.5);
+  assert.ok(ship.getObjectByName("main-engine-flame").scale.y > 2.5);
   assert.ok(ship.getObjectByName("main-engine-core").material.opacity > 0.8);
 });
 
-test("planet avatars use a chibi astronaut suit with visor, chest insignia and bounded geometry", () => {
+test("planet avatars use a terrestrial white astronaut suit with a clear dark visor", () => {
   const { makeExplorer } = loadModule("models.js"),
     avatar = makeExplorer(),
     names = [];
@@ -60,13 +83,16 @@ test("planet avatars use a chibi astronaut suit with visor, chest insignia and b
   assert.ok(names.includes("astronaut-helmet"));
   assert.ok(names.includes("helmet-visor"));
   assert.ok(names.includes("helmet-reflection"));
+  assert.ok(names.includes("helmet-neck-seal"));
   assert.ok(names.includes("life-support-pack"));
   assert.ok(names.includes("oxygen-tank-left"));
   assert.ok(names.includes("suit-control-panel"));
   assert.ok(names.includes("chest-blue-insignia"));
   assert.ok(avatar.group.getObjectByName("astronaut-helmet").scale.x > 0.9);
   assert.ok(avatar.group.getObjectByName("helmet-visor").material.color.getHex() < 0x302040);
-  assert.ok(avatar.group.children.length < 20);
+  assert.ok(avatar.group.getObjectByName("astronaut-helmet").material.color.getHex() > 0xd0d0d0);
+  assert.ok(avatar.group.getObjectByName("helmet-visor").position.z < 0);
+  assert.ok(avatar.group.children.length < 32);
 });
 
 test("landing controls keep the vessel visible and support board, disembark and takeoff", () => {
