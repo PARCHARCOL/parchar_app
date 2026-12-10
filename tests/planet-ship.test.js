@@ -96,6 +96,15 @@ test("planet avatars use an articulated silver humanoid robot with cyan optics",
   assert.equal(avatar.group.name, "parchar-humanoid-robot");
   assert.ok(names.includes("robot-head"));
   assert.ok(names.includes("robot-chest-plate"));
+  assert.ok(names.includes("parchar-uniform-patch-backing"));
+  const patch = avatar.group.getObjectByName("parchar-uniform-patch");
+  assert.ok(patch?.isMesh);
+  assert.equal(patch.userData.textureUrl, "/assets/parchar-uniform-patch.webp");
+  assert.equal(patch.rotation.y, Math.PI);
+  assert.ok(patch.geometry.parameters.radius > 0.07);
+  assert.ok(patch.position.x < 0 && patch.position.y > 0);
+  const worker = fs.readFileSync(path.join(__dirname, "../public/service-worker.js"), "utf8");
+  assert.match(worker, /parchar-uniform-patch\.webp/);
   assert.ok(names.includes("robot-elbow-left"));
   assert.ok(names.includes("robot-knee-right"));
   assert.ok(names.includes("robot-hand-right"));

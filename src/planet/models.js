@@ -18,6 +18,17 @@ function add(parent, geometry, mat, x = 0, y = 0, z = 0) {
   return mesh;
 }
 const rounded = (x, y, z, r = 0.06) => new RoundedBoxGeometry(x, y, z, 2, r);
+const UNIFORM_PATCH_TEXTURE_URL = "/assets/parchar-uniform-patch.webp";
+let uniformPatchTexture = null;
+
+function getUniformPatchTexture() {
+  if (uniformPatchTexture || typeof document === "undefined")
+    return uniformPatchTexture;
+  uniformPatchTexture = new THREE.TextureLoader().load(UNIFORM_PATCH_TEXTURE_URL);
+  uniformPatchTexture.colorSpace = THREE.SRGBColorSpace;
+  return uniformPatchTexture;
+}
+
 export function anchor(group, normal, height = 0) {
   group.position.copy(normal).multiplyScalar(RADIUS + height);
   group.quaternion.setFromUnitVectors(Y, normal);
@@ -521,6 +532,35 @@ export function makeExplorer({ suitColor = "#37d8f2" } = {}) {
   );
   chestPlate.name = "robot-chest-plate";
   add(torso, rounded(0.23, 0.12, 0.025, 0.018), darkScreen, 0, 0.15, -0.208);
+  const patchBacking = add(
+    torso,
+    new THREE.CircleGeometry(0.084, 48),
+    material("#13213a", { roughness: 0.92 }),
+    -0.18,
+    0.25,
+    -0.203,
+  );
+  patchBacking.name = "parchar-uniform-patch-backing";
+  patchBacking.rotation.y = Math.PI;
+  const patch = add(
+    torso,
+    new THREE.CircleGeometry(0.079, 64),
+    new THREE.MeshStandardMaterial({
+      color: "#ffffff",
+      map: getUniformPatchTexture(),
+      transparent: true,
+      roughness: 0.9,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    -0.18,
+    0.25,
+    -0.207,
+  );
+  patch.name = "parchar-uniform-patch";
+  patch.rotation.y = Math.PI;
+  patch.userData.textureUrl = UNIFORM_PATCH_TEXTURE_URL;
+  patch.renderOrder = 1;
   for (const x of [-0.065, 0.065])
     add(torso, rounded(0.045, 0.018, 0.012, 0.005), accent, x, 0.15, -0.225);
   for (const side of [-1, 1]) {
