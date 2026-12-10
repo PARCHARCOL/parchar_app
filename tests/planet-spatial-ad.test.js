@@ -74,10 +74,10 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(css, /data-spatial-ad="true"\] > \.ad-banner\s*\{\s*display: none/);
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
   assert.match(css, /@media \(min-width: 1100px\) \{ \.pl-universe \.pl-navigation-modes \{ top: 12px; \} \}/);
-  assert.match(html, /planet\.bundle\.js\?v=51/);
+  assert.match(html, /planet\.bundle\.js\?v=52/);
   assert.match(html, /planeta\.css\?v=20/);
   assert.match(html, /ads\.js\?v=121/);
-  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v270/);
+  assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v271/);
 });
 
 test("los paneles se anclan a las estrellas y el encuadre evita recortar la pauta", () => {
@@ -94,6 +94,9 @@ test("los paneles se anclan a las estrellas y el encuadre evita recortar la paut
   }
   assert.match(scene, /panel\.absolutePosition = new THREE\.Vector3\(star\.x, star\.y, star\.z\)/);
   assert.match(scene, /panel\.starRadius \+ scale \* 0\.34 \+ 8/);
+  assert.match(scene, /panel\.routeCenterY = flightPoint\.y/);
+  assert.match(scene, /placeSpatialAdPanel\(panel, adAnchor, panel\.routeCenterY\)/);
+  assert.match(scene, /if \(Number\.isFinite\(routeCenterY\)\) panel\.group\.position\.y = routeCenterY/);
   assert.match(draw, /ctx\.fillText\("ANUNCIO"/);
   assert.doesNotMatch(draw, /advertiserName|VER PAUTA|Descubre esta marca|ctx\.font = "800/);
 });

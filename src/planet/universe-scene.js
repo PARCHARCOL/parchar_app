@@ -286,7 +286,7 @@ export function createUniverse(
     adTexture.needsUpdate = true;
   }
 
-  function placeSpatialAdPanel(panel, anchor) {
+  function placeSpatialAdPanel(panel, anchor, routeCenterY = null) {
     const distance = camera.position.distanceTo(anchor),
       scale = spatialAdScale(distance, camera.fov, camera.aspect, panel.baseScale);
     panel.group.scale.setScalar(scale);
@@ -294,6 +294,7 @@ export function createUniverse(
     panel.group.position
       .copy(anchor)
       .addScaledVector(adUp, panel.starRadius + scale * 0.34 + 8);
+    if (Number.isFinite(routeCenterY)) panel.group.position.y = routeCenterY;
     panel.group.quaternion.copy(camera.quaternion);
   }
 
@@ -934,7 +935,7 @@ export function createUniverse(
         panel.absolutePosition.y,
         panel.absolutePosition.z - sz * SECTOR_SIZE,
       );
-      placeSpatialAdPanel(panel, adAnchor);
+      placeSpatialAdPanel(panel, adAnchor, panel.routeCenterY);
       spatialAdVisible = true;
     }
     syncSpatialAdPlayback();
@@ -1204,6 +1205,7 @@ export function createUniverse(
       const placedSystems = new Set();
       routeAds.forEach((panel) => {
         panel.absolutePosition = null;
+        panel.routeCenterY = null;
         panel.group.visible = false;
       });
       let routeIndex = 0;
@@ -1216,6 +1218,7 @@ export function createUniverse(
           flightPoint,
           orbitTime,
           true,
+          flight.lane,
         );
         const star = systemAt(
           Math.round(flightPoint.x / SECTOR_SIZE),
@@ -1226,6 +1229,7 @@ export function createUniverse(
         const panel = routeAds[routeIndex],
           side = routeIndex % 2 ? -1 : 1;
         panel.absolutePosition = new THREE.Vector3(star.x, star.y, star.z);
+        panel.routeCenterY = flightPoint.y;
         panel.starRadius = star.star.radius;
         panel.group.visible = Boolean(adBanner?.enabled);
         routeIndex++;
@@ -1244,6 +1248,7 @@ export function createUniverse(
       cometJourneys = travelers;
       routeAds.forEach((panel) => {
         panel.absolutePosition = null;
+        panel.routeCenterY = null;
         panel.group.visible = false;
       });
       host.dataset.travelAdPanels = "0";

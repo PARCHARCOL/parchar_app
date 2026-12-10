@@ -74,13 +74,17 @@ test("takeoff leaves a bounded glowing trail along the ship path", () => {
     scene = new THREE.Scene(),
     trail = createTakeoffTrail(scene);
   assert.equal(trail.mesh.visible, false);
+  assert.equal(trail.head.visible, false);
   for (let i = 0; i < 33; i++)
     trail.update(new THREE.Vector3(0, i * 3, 0), i * 100);
   assert.equal(trail.mesh.visible, true);
+  assert.equal(trail.head.visible, true);
+  assert.equal(trail.head.name, "ship-takeoff-comet-head");
   assert.equal(trail.mesh.count, 28);
   assert.equal(trail.mesh.frustumCulled, false);
   trail.clear();
   assert.equal(trail.mesh.visible, false);
+  assert.equal(trail.head.visible, false);
   assert.equal(trail.mesh.count, 0);
 });
 
@@ -126,6 +130,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /function disembarkShip\(\)/);
   assert.match(scene, /function departShip\(onFinish\)/);
   assert.match(scene, /dockedShip\.visible = true/);
+  assert.match(scene, /function departShip\(onFinish\)[\s\S]*?dockedShip\.visible = false/);
   assert.match(view, /aria-label="Nave aterrizada"/);
   assert.match(view, />\s*Subir\s*</);
   assert.match(view, />\s*Bajar\s*</);

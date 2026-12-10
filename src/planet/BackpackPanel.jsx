@@ -64,9 +64,15 @@ export default function BackpackPanel({
         </button>
       </header>
       {bag && (
-        <p>
-          {bag.water} agua · {bag.seeds} semillas · {bag.materials} materiales
-        </p>
+        <>
+          <p>
+            {bag.water} agua · {bag.seeds} semillas · {bag.materials} materiales
+          </p>
+          <small>
+            Cada día recibes 8 de agua, 6 semillas y 1 material. Las
+            recompensas por ayudar se suman.
+          </small>
+        </>
       )}
       <nav className="pl-bag-tabs" aria-label="Contenido de la mochila">
         {[

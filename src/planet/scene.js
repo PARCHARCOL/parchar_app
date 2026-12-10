@@ -671,7 +671,7 @@ export function createPlanet(
   function departShip(onFinish) {
     if (!dockedShip || !shipAboard || shipDeparture) return false;
     shipAboard = false;
-    dockedShip.visible = true;
+    dockedShip.visible = false;
     host.dataset.shipAboard = "false";
     if (mode !== "orbit") switchMode("orbit");
     const liftRight = new THREE.Vector3().crossVectors(dockForward, shipNormal).normalize(),

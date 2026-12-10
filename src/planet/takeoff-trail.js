@@ -21,9 +21,31 @@ export function createTakeoffTrail(scene) {
       SEGMENTS,
     ),
     helper = new THREE.Object3D(),
+    head = new THREE.Group(),
     up = new THREE.Vector3(0, 1, 0),
     direction = new THREE.Vector3(),
     samples = [];
+  head.name = "ship-takeoff-comet-head";
+  const corona = new THREE.Mesh(
+      new THREE.SphereGeometry(0.48, 16, 12),
+      new THREE.MeshBasicMaterial({
+        color: "#ff873c",
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        toneMapped: false,
+      }),
+    ),
+    nucleus = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 12),
+      new THREE.MeshBasicMaterial({ color: "#fff8e9", toneMapped: false }),
+    );
+  corona.name = "ship-takeoff-comet-corona";
+  nucleus.name = "ship-takeoff-comet-nucleus";
+  head.add(corona, nucleus);
+  head.visible = false;
+  scene.add(head);
   trail.name = "ship-takeoff-comet-trail";
   trail.count = 0;
   trail.visible = false;
@@ -36,6 +58,9 @@ export function createTakeoffTrail(scene) {
     if (now - lastSampleAt < SAMPLE_INTERVAL_MS) return trail.count;
     lastSampleAt = now;
     samples.push(position.clone());
+    head.position.copy(position);
+    head.scale.setScalar(0.9 + Math.sin(now * 0.018) * 0.08);
+    head.visible = true;
     if (samples.length > MAX_POINTS) samples.shift();
     let count = 0;
     for (let i = samples.length - 1; i > 0; i--) {
@@ -64,9 +89,10 @@ export function createTakeoffTrail(scene) {
   function clear() {
     samples.length = 0;
     lastSampleAt = -Infinity;
+    head.visible = false;
     trail.count = 0;
     trail.visible = false;
   }
 
-  return { update, clear, mesh: trail };
+  return { update, clear, mesh: trail, head };
 }

@@ -101,7 +101,7 @@ test("remote clocks use server timestamps, not the viewer's timezone or wall clo
   assert.equal(remoteJourney({ ...row, endsAt: 100000 }, 102000, 500), null);
   assert.equal(remoteJourney({ ...row, toId: "evil" }, 102000, 500), null);
 });
-test("a local journey uses the ship while remote comets share bounded instanced draws", async () => {
+test("every journey, including the local one, is rendered only as a bounded comet", async () => {
   const THREE = await import("three"),
     { createComets } = load("comets.js"),
     scene = new THREE.Scene(),
@@ -121,47 +121,23 @@ test("a local journey uses the ship while remote comets share bounded instanced 
   }));
   assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 33);
   const ship = scene.children.find((item) => item.name === "parchar-twin-engine-shuttle"),
-    flame = ship.getObjectByName("comet-fire-tail"),
-    flameCore = ship.getObjectByName("comet-fire-core"),
     draws = scene.children.filter((item) => item.isInstancedMesh);
-  assert.ok(ship?.visible);
-  assert.ok(flame?.isMesh && flame.parent.visible);
-  assert.ok(flameCore?.isMesh && flameCore.parent === flame.parent);
-  assert.ok(flame.geometry.getAttribute("color"));
-  assert.ok(flame.parent.position.z < -2);
-  assert.ok(ship.getObjectByName("spacecraft-main-fuselage")?.isMesh);
-  const shipNose = new THREE.Vector3(0, 0, 1).applyQuaternion(ship.quaternion),
-    older = pointOnJourney(from, to, 0.497, {}, null, true),
-    newer = pointOnJourney(from, to, 0.503, {}, null, true),
-    routeDirection = new THREE.Vector3(
-      newer.x - older.x,
-      newer.y - older.y,
-      newer.z - older.z,
-    ).normalize();
-  assert.ok(shipNose.dot(routeDirection) > 0.98);
+  assert.equal(ship, undefined);
   assert.equal(draws.length, 3);
-  assert.ok(draws[0].count <= 32);
-  assert.ok(draws[1].count <= 32);
+  assert.equal(draws[0].count, 33);
+  assert.equal(draws[1].count, 33);
   assert.ok(draws[2].count <= 33 * 18);
   assert.ok(draws[2].visible);
-  assert.ok(draws[2].count >= 18);
+  assert.equal(draws[2].count, 33 * 18);
   assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 33);
-  assert.equal(ship.visible, false);
-  assert.equal(flame.parent.visible, false);
   assert.ok(draws.every((mesh) => mesh.count <= 33 * 18));
   assert.equal(comets.update(items, 7000, 0, 0, camera, "0"), 0);
-  assert.equal(ship.visible, false);
   assert.ok(draws.every((mesh) => !mesh.visible && mesh.count === 0));
   for (const mesh of draws) {
     mesh.geometry.dispose();
     mesh.material.dispose();
     mesh.dispose();
   }
-  ship.traverse((item) => {
-    item.geometry?.dispose();
-    if (Array.isArray(item.material)) item.material.forEach((material) => material.dispose());
-    else item.material?.dispose();
-  });
 });
 test("the old fixed galaxy overlays are absent from both world views", () => {
   for (const name of ["celestial.js", "scene.js", "universe-scene.js"])
