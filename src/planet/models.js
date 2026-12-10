@@ -678,18 +678,27 @@ export function makeExplorer({
     arms,
     fallbackChildren: group.children.slice(),
     animate: (t, speed) => {
-      const stride = THREE.MathUtils.clamp(speed / 2.8, 0, 1),
-        phase = t * (4.4 + stride * 2.1);
+      const stride = THREE.MathUtils.clamp(speed / 3.2, 0, 1),
+        phase = t * (3.7 + stride * 1.8),
+        breathe = Math.sin(phase * 0.5) * stride;
+      torso.rotation.z = breathe * 0.035;
+      torso.position.y = 1.22 + Math.abs(breathe) * 0.018;
+      helmet.rotation.z = -breathe * 0.045;
       legs.forEach(
         (l, i) => {
           const step = phase + i * Math.PI;
-          l.rotation.x = Math.sin(step) * 0.3 * stride;
-          l.userData.knee.rotation.x = -Math.max(0, Math.cos(step)) * 0.34 * stride;
+          l.rotation.x = Math.sin(step) * 0.25 * stride;
+          l.rotation.z = Math.sin(step) * 0.025 * stride;
+          l.userData.knee.rotation.x =
+            -Math.pow(Math.max(0, Math.cos(step)), 1.35) * 0.29 * stride;
         },
       );
       arms.forEach(
-        (a, i) =>
-          (a.rotation.x = -Math.sin(phase + i * Math.PI) * 0.19 * stride),
+        (a, i) => {
+          const swing = Math.sin(phase + i * Math.PI);
+          a.rotation.x = -swing * 0.14 * stride;
+          a.rotation.z = (i === 0 ? -1 : 1) * (0.035 + Math.max(0, swing) * 0.025) * stride;
+        },
       );
     },
   };

@@ -42,7 +42,7 @@ export function createTravelShip(textureOverride = null) {
         map: texture,
         color: "#ffffff",
         transparent: true,
-        alphaTest: 0.025,
+        alphaTest: 0.002,
         depthWrite: false,
         toneMapped: false,
       }),

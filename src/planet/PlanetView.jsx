@@ -341,7 +341,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
       return;
     }
     if (engine.current?.focusShip())
-      setShipNotice("Nave localizada. Ya puedes subir.");
+      setShipNotice("Te acercamos a la nave. Pulsa Subir otra vez para abordarla.");
     else setShipNotice("No pudimos localizar la nave.");
   };
   const takeOff = () => {

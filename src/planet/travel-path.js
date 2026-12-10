@@ -8,6 +8,7 @@ export function pointOnJourney(
   out = {},
   orbitTime = null,
   scenic = false,
+  lane = null,
 ) {
   const fromRadius = from.radius || 18,
     toRadius = to.radius || 18;
@@ -41,14 +42,50 @@ export function pointOnJourney(
     out.z = endpoint.z;
     return out;
   }
-  const distance = Math.hypot(to.x - from.x, to.z - from.z);
+  const distance = Math.hypot(to.x - from.x, to.z - from.z) || 1;
   out.x = from.x + (to.x - from.x) * p;
   out.z = from.z + (to.z - from.z) * p;
   out.y =
     from.y +
     (to.y - from.y) * p +
     Math.sin(Math.PI * p) * Math.min(160, Math.max(45, distance * 0.22));
+  if (lane) {
+    const offset = Math.sin(Math.PI * p),
+      side = Number.isFinite(lane.side) ? lane.side : 0,
+      height = Number.isFinite(lane.height) ? lane.height : 0;
+    out.x -= ((to.z - from.z) / distance) * side * offset;
+    out.z += ((to.x - from.x) / distance) * side * offset;
+    out.y += height * offset;
+  }
   return out;
+}
+
+export function assignJourneyLanes(journeys) {
+  const routes = new Map(),
+    lanes = new Map();
+  for (const journey of journeys || []) {
+    if (!journey?.id || !journey.from?.id || !journey.to?.id) continue;
+    const endpoints = [journey.from.id, journey.to.id].sort(),
+      key = endpoints.join("|");
+    if (!routes.has(key)) routes.set(key, []);
+    routes.get(key).push(journey);
+  }
+  for (const group of routes.values()) {
+    group.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const rows = Math.ceil(group.length / 9);
+    for (let index = 0; index < group.length; index++) {
+      const journey = group[index],
+        row = Math.floor(index / 9),
+        rowLength = Math.min(9, group.length - row * 9),
+        column = index % 9,
+        direction = journey.from.id.localeCompare(journey.to.id) <= 0 ? 1 : -1;
+      lanes.set(journey.id, {
+        side: (column - (rowLength - 1) / 2) * 22 * direction,
+        height: (row - (rows - 1) / 2) * 24,
+      });
+    }
+  }
+  return lanes;
 }
 export function remoteJourney(row, serverNow, receivedAt, latency = 0) {
   if (

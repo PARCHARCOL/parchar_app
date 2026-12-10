@@ -307,7 +307,7 @@ test("a landed rocket is a solid obstacle for the walking avatar", () => {
     normal = new THREE.Vector3(0, Math.cos(0.25), -Math.sin(0.25)),
     obstacle = landingShipObstacle(normal),
     walker = createWalker();
-  assert.equal(obstacle.radius, 2.5);
+  assert.equal(obstacle.radius, 1.9);
   assert.equal(obstacle.height, 2.42);
   walker.addObstacle(obstacle);
   normal.normalize();

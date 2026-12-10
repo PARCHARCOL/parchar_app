@@ -632,7 +632,7 @@ export function createPlanet(
   }
   function boardShip() {
     if (!dockedShip || shipDeparture) return false;
-    if (state.normal.distanceTo(shipNormal) * RADIUS > 9.2) return false;
+    if (state.normal.distanceTo(shipNormal) * RADIUS > 3.5) return false;
     if (mode !== "walk") switchMode("walk");
     input.x = input.y = 0;
     keys.clear();

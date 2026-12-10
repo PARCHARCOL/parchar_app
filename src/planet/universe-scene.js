@@ -1346,6 +1346,7 @@ export function createUniverse(
     },
     dispose() {
       spaceSky.dispose();
+      comets.dispose();
       disposed = true;
       stopSpatialAdVideo();
       if (!flight) onSave(snapshot());

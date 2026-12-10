@@ -91,11 +91,14 @@ test("planet avatars use a terrestrial white astronaut suit with a clear dark vi
 test("lightweight astronaut gait bends the knees and moves at a softer cadence", () => {
   const { makeExplorer } = loadModule("models.js"),
     avatar = makeExplorer(),
+    torso = avatar.group.getObjectByName("astronaut-suit"),
     left = avatar.group.getObjectByName("astronaut-knee-left"),
     right = avatar.group.getObjectByName("astronaut-knee-right");
   assert.ok(left && right);
   avatar.animate(0.2, 3.2);
   assert.notEqual(left.rotation.x, 0);
+  assert.notEqual(torso.rotation.z, 0);
+  assert.ok(Math.abs(torso.rotation.z) < 0.04);
   assert.ok(Math.abs(avatar.arms[0].rotation.x) < 0.2);
 });
 
@@ -119,7 +122,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /if \(landed\) \{\s*orbit\.enabled = false;\s*walkCamera\(\);\s*camera\.position\.copy\(targetEye\)/);
   assert.match(scene, /liftBasis = new THREE\.Matrix4\(\)\.makeBasis\(liftRight, dockForward, shipNormal\)/);
   assert.match(scene, /walker\.addObstacle\(landingShipObstacle\(shipNormal\)\)/);
-  assert.match(scene, /state\.normal\.distanceTo\(shipNormal\) \* RADIUS > 9\.2/);
+  assert.match(scene, /state\.normal\.distanceTo\(shipNormal\) \* RADIUS > 3\.5/);
   assert.match(scene, /duration: 2800/);
   assert.match(scene, /eased \* 56/);
   assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position, now\)/);
@@ -128,4 +131,6 @@ test("landing controls keep the vessel visible and support board, disembark and 
   const app = fs.readFileSync(path.join(__dirname, "../src/planet/App.jsx"), "utf8");
   assert.match(app, /setLandedWorldId\(next\.id\)/);
   assert.match(app, /useState\(\(\) => fromHash\(\)\?\.id \|\| null\)/);
+  const css = fs.readFileSync(path.join(__dirname, "../public/planeta.css"), "utf8");
+  assert.match(css, /@media \(max-width: 700px\) \{[\s\S]*?\.pl-modes \{\s*left: auto;\s*right: 10px;\s*top: 50%;\s*transform: translateY\(-50%\);\s*flex-direction: column;/);
 });

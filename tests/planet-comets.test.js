@@ -18,7 +18,7 @@ function load(file) {
   );
   return ctx.module.exports;
 }
-const { pointOnJourney, remoteJourney } = load("travel-path.js"),
+const { assignJourneyLanes, pointOnJourney, remoteJourney } = load("travel-path.js"),
   { worldFromId } = load("worlds.js");
 test("comet paths are bounded, anchored to their planets and stable at distant negative coordinates", () => {
   for (const [a, b] of [
@@ -41,6 +41,23 @@ test("comet paths are bounded, anchored to their planets and stable at distant n
       assert.ok(p.y <= Math.max(from.y, to.y) + 161);
     }
   }
+});
+test("opposite and simultaneous trips get separate, deterministic comet lanes", () => {
+  const a = worldFromId("0:0:0"),
+    b = worldFromId("1:0:0"),
+    outbound = { id: "trip-a", from: a, to: b },
+    inbound = { id: "trip-b", from: b, to: a },
+    lanes = assignJourneyLanes([inbound, outbound]),
+    first = pointOnJourney(a, b, 0.5, {}, 1234, true, lanes.get(outbound.id)),
+    second = pointOnJourney(b, a, 0.5, {}, 1234, true, lanes.get(inbound.id)),
+    start = pointOnJourney(a, b, 0, {}, 1234, true, lanes.get(outbound.id)),
+    expected = pointOnJourney(a, b, 0, {}, 1234, true);
+  assert.ok(Math.hypot(first.x - second.x, first.y - second.y, first.z - second.z) >= 21);
+  assert.deepEqual([start.x, start.y, start.z], [expected.x, expected.y, expected.z]);
+  assert.deepEqual(
+    [...lanes.entries()],
+    [...assignJourneyLanes([outbound, inbound]).entries()],
+  );
 });
 test("remote clocks use server timestamps, not the viewer's timezone or wall clock", () => {
   const row = {
@@ -76,9 +93,25 @@ test("a local journey uses the ship while remote comets share bounded instanced 
   }));
   assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 33);
   const ship = scene.children.find((item) => item.name === "parchar-rocket-ship"),
+    flame = scene.children.find((item) => item.name === "comet-fire-tail"),
+    flameCore = scene.children.find((item) => item.name === "comet-fire-core"),
     draws = scene.children.filter((item) => item.isInstancedMesh);
   assert.ok(ship?.visible);
   assert.ok(ship.getObjectByName("spacecraft-reference-sprite")?.isSprite);
+  assert.ok(flame?.isSprite && flame.visible);
+  assert.ok(flameCore?.isSprite && flameCore.visible);
+  assert.equal(flame.material.map.image.width, 128);
+  assert.equal(flame.material.map.image.height, 256);
+  assert.equal(flame.renderOrder, 4);
+  assert.equal(flameCore.renderOrder, 4.5);
+  assert.equal(flameCore.material.map, flame.material.map);
+  assert.ok(flame.scale.x > 14, "the fire tail has enough body to read as flame");
+  assert.equal(ship.getObjectByName("spacecraft-reference-sprite").renderOrder, 5);
+  assert.ok(
+    flame.position.distanceTo(ship.position) - flame.scale.y / 2 <=
+      ship.getObjectByName("spacecraft-reference-sprite").scale.x * ship.scale.x / 2 - 3.5,
+    "the comet flame reaches the rear edge of the craft silhouette",
+  );
   const shipNose = new THREE.Vector3(0, 0, 1).applyQuaternion(ship.quaternion),
     older = pointOnJourney(from, to, 0.497, {}, null, true),
     newer = pointOnJourney(from, to, 0.503, {}, null, true),
@@ -96,6 +129,8 @@ test("a local journey uses the ship while remote comets share bounded instanced 
   assert.ok(draws[2].count >= 18);
   assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 33);
   assert.equal(ship.visible, false);
+  assert.equal(flame.visible, false);
+  assert.equal(flameCore.visible, false);
   assert.ok(draws.every((mesh) => mesh.count <= 33 * 18));
   assert.equal(comets.update(items, 7000, 0, 0, camera, "0"), 0);
   assert.equal(ship.visible, false);
@@ -105,6 +140,7 @@ test("a local journey uses the ship while remote comets share bounded instanced 
     mesh.material.dispose();
     mesh.dispose();
   }
+  comets.dispose();
   ship.traverse((item) => {
     item.geometry?.dispose();
     if (Array.isArray(item.material)) item.material.forEach((material) => material.dispose());

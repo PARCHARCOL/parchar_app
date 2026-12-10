@@ -1059,6 +1059,35 @@ body.planet-body[data-spatial-ad="true"] > .ad-banner {
   }
 }
 
+@media (max-width: 700px) {
+  .pl-ship-console {
+    top: 84px;
+    left: auto;
+    right: 10px;
+    transform: none;
+    flex-direction: column;
+    align-items: stretch;
+    width: min(220px, calc(100% - 20px));
+    gap: 6px;
+  }
+  .pl-ship-actions button { flex: 1; }
+  .pl-modes {
+    left: auto;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    flex-direction: column;
+    z-index: 5;
+  }
+  .pl-modes button {
+    justify-content: flex-start;
+    min-width: 104px;
+    min-height: 46px;
+    padding: 8px 9px;
+    font-size: 13px;
+  }
+}
+
 [data-guide-active="true"] {
   outline: 3px solid #ffda78;
   outline-offset: 3px;
