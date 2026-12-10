@@ -20,26 +20,36 @@ function loadModule(file) {
   return ctx.module.exports;
 }
 
-test("travel ship is a detailed 3D orange spherical craft with a working exhaust", () => {
+test("travel ship is a detailed white twin-engine shuttle with a working comet exhaust", () => {
   const { createTravelShip } = loadModule("ship-model.js"),
     ship = createTravelShip(),
     meshes = [],
     flame = ship.getObjectByName("comet-fire-tail"),
     core = ship.getObjectByName("comet-fire-core");
-  assert.equal(ship.name, "parchar-rocket-ship");
+  assert.equal(ship.name, "parchar-twin-engine-shuttle");
   ship.traverse((part) => {
     if (part.isMesh) meshes.push(part);
   });
-  assert.ok(meshes.length > 20);
+  assert.ok(meshes.length > 40);
+  assert.ok(ship.getObjectByName("spacecraft-main-fuselage").material.color.getHex() > 0xc0c0c0);
+  assert.ok(ship.getObjectByName("spacecraft-cockpit-glass").material.color.getHex() < 0x203040);
   assert.ok(!ship.getObjectByName("spacecraft-reference-sprite"));
   for (const name of [
-    "spacecraft-outer-shell",
-    "spacecraft-equator-ring",
-    "spacecraft-hatch-frame",
-    "spacecraft-hatch-glass",
-    "spacecraft-rear-nozzle",
-    "spacecraft-arm-left",
-    "spacecraft-arm-right",
+    "spacecraft-main-fuselage",
+    "spacecraft-armored-belly",
+    "spacecraft-cockpit-glass",
+    "spacecraft-cockpit-titanium-rim",
+    "spacecraft-wing-left",
+    "spacecraft-wing-right",
+    "spacecraft-engine-pod-left",
+    "spacecraft-engine-pod-right",
+    "spacecraft-rear-entry",
+    "spacecraft-boarding-ramp",
+    "spacecraft-engine-casing",
+    "spacecraft-engine-nozzle",
+    "spacecraft-landing-leg-left",
+    "spacecraft-landing-leg-right",
+    "spacecraft-landing-leg-rear",
   ])
     assert.ok(ship.getObjectByName(name), `missing 3D ship part ${name}`);
   assert.ok(flame?.isMesh && core?.isMesh);
@@ -47,12 +57,15 @@ test("travel ship is a detailed 3D orange spherical craft with a working exhaust
   assert.ok(flame.geometry.index.count > 1000);
   assert.equal(ship.userData.enginePower, 0);
   assert.equal(flame.parent.visible, false);
+  assert.equal(ship.getObjectByName("spacecraft-boarding-ramp").visible, true);
+  assert.equal(ship.getObjectByName("spacecraft-landing-leg-left").visible, true);
   ship.userData.setEnginePower(1);
   assert.equal(ship.userData.enginePower, 1);
   assert.equal(flame.parent.visible, true);
   assert.ok(flame.parent.scale.z > 1);
-  assert.ok(ship.getObjectByName("spacecraft-arm-left").rotation.y < 0);
-  assert.ok(ship.getObjectByName("spacecraft-arm-right").rotation.y > 0);
+  assert.equal(ship.getObjectByName("spacecraft-boarding-ramp").visible, false);
+  assert.equal(ship.getObjectByName("spacecraft-landing-leg-left").visible, false);
+  assert.ok(ship.getObjectByName("spacecraft-nozzle-igniter").material.opacity > 0);
 });
 
 test("takeoff leaves a bounded glowing trail along the ship path", () => {
@@ -71,34 +84,31 @@ test("takeoff leaves a bounded glowing trail along the ship path", () => {
   assert.equal(trail.mesh.count, 0);
 });
 
-test("planet avatars use a terrestrial white astronaut suit with a clear dark visor", () => {
+test("planet avatars use an articulated silver humanoid robot with cyan optics", () => {
   const { makeExplorer } = loadModule("models.js"),
     avatar = makeExplorer(),
     names = [];
   avatar.group.traverse((item) => names.push(item.name));
-  assert.ok(names.includes("astronaut-helmet"));
-  assert.ok(names.includes("helmet-visor"));
-  assert.ok(names.includes("helmet-reflection"));
-  assert.ok(names.includes("helmet-neck-seal"));
-  assert.ok(names.includes("life-support-pack"));
-  assert.ok(names.includes("oxygen-tank-left"));
-  assert.ok(names.includes("suit-control-panel"));
-  assert.ok(names.includes("chest-blue-insignia"));
-  assert.ok(avatar.group.getObjectByName("astronaut-helmet").scale.x > 0.9);
-  assert.ok(avatar.group.getObjectByName("helmet-visor").material.color.getHex() < 0x302040);
-  assert.ok(avatar.group.getObjectByName("astronaut-helmet").material.color.getHex() > 0xd0d0d0);
-  assert.ok(avatar.group.getObjectByName("helmet-visor").position.z < 0);
-  assert.ok(avatar.group.children.length < 32);
+  assert.equal(avatar.group.name, "parchar-humanoid-robot");
+  assert.ok(names.includes("robot-head"));
+  assert.ok(names.includes("robot-chest-plate"));
+  assert.ok(names.includes("robot-elbow-left"));
+  assert.ok(names.includes("robot-knee-right"));
+  assert.ok(names.includes("robot-hand-right"));
+  assert.ok(avatar.group.getObjectByName("robot-head").position.y > 1.7);
+  assert.ok(avatar.group.getObjectByName("robot-chest-plate").material.color.getHex() > 0xd0d0d0);
+  assert.equal(avatar.toolAnchor.name, "robot-hand-right");
+  assert.ok(avatar.group.children.length < 36);
 });
 
-test("lightweight astronaut gait bends the knees and moves at a softer cadence", () => {
+test("robot gait bends the knees and moves with a measured cadence", () => {
   const { makeExplorer } = loadModule("models.js"),
     avatar = makeExplorer(),
-    torso = avatar.group.getObjectByName("astronaut-suit"),
-    left = avatar.group.getObjectByName("astronaut-knee-left"),
-    right = avatar.group.getObjectByName("astronaut-knee-right"),
-    leftLeg = avatar.group.getObjectByName("astronaut-leg-left"),
-    leftArm = avatar.group.getObjectByName("astronaut-arm-left");
+    torso = avatar.group.getObjectByName("robot-torso"),
+    left = avatar.group.getObjectByName("robot-knee-left"),
+    right = avatar.group.getObjectByName("robot-knee-right"),
+    leftLeg = avatar.group.getObjectByName("robot-leg-left"),
+    leftArm = avatar.group.getObjectByName("robot-arm-left");
   assert.ok(left && right);
   avatar.animate(0.2, 3.2);
   assert.notEqual(left.rotation.x, 0);
@@ -121,13 +131,14 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(view, />\s*Bajar\s*</);
   assert.match(view, />\s*Despegar\s*</);
   assert.match(scene, /chooseLandingNormal\(layout\)/);
-  assert.match(scene, /dockedShip\.scale\.setScalar\(small \? 0\.46 : 0\.92\)/);
+  assert.match(scene, /dockedShip\.scale\.setScalar\(dockedShipScale\)/);
+  assert.match(scene, /dockedShipScale = small \? 0\.72 : 0\.92/);
   assert.match(scene, /part\.isMesh \|\| part\.isSprite/);
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
   assert.match(scene, /if \(landed && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
   assert.match(scene, /if \(landed\) \{\s*orbit\.enabled = false;\s*walkCamera\(\);\s*camera\.position\.copy\(targetEye\)/);
   assert.match(scene, /liftBasis = new THREE\.Matrix4\(\)\.makeBasis\(liftRight, dockForward, shipNormal\)/);
-  assert.match(scene, /walker\.addObstacle\(landingShipObstacle\(shipNormal\)\)/);
+  assert.match(scene, /walker\.addObstacle\(landingShipObstacle\(shipNormal, dockedShipScale\)\)/);
   assert.match(scene, /state\.normal\.distanceTo\(shipNormal\) \* RADIUS > 3\.5/);
   assert.match(scene, /shipApproach = true/);
   assert.match(scene, /approachDistance <= 3\.25/);
@@ -147,7 +158,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(css, /@media \(max-width: 700px\) \{[\s\S]*?\.pl-modes \{\s*left: auto;\s*right: 10px;\s*top: 50%;\s*transform: translateY\(-50%\);\s*flex-direction: column;/);
 });
 
-test("walker can place an astronaut at a clear custom distance from the ship", () => {
+test("walker can place the robot at a clear custom distance from the ship", () => {
   const THREE = require("three"),
     { createWalker } = loadModule("physics.js"),
     walker = createWalker(),

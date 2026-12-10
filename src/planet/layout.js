@@ -99,11 +99,11 @@ export function obstaclesFor(layout) {
   ];
 }
 
-export function landingShipObstacle(normal) {
+export function landingShipObstacle(normal, scale = 1) {
   return {
     normal: normal.toArray(),
-    height: 2.42,
-    radius: 1.9,
+    height: 1.1 * scale,
+    radius: 2.18 * scale,
   };
 }
 

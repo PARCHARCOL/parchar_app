@@ -41,6 +41,7 @@ export function createPlanet(
   },
 ) {
   const small = host.clientWidth < 700,
+    dockedShipScale = small ? 0.72 : 0.92,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({
     antialias: !small,
@@ -144,9 +145,9 @@ export function createPlanet(
     dockBasis.makeBasis(dockRight, dockNormal, dockForward);
     dockedShip.position
       .copy(shipNormal)
-      .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET);
+      .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET * dockedShipScale);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
-    dockedShip.scale.setScalar(small ? 0.46 : 0.92);
+    dockedShip.scale.setScalar(dockedShipScale);
     dockedShip.visible = true;
     dockedShip.traverse((part) => {
       if (part.isMesh || part.isSprite) part.frustumCulled = false;
@@ -263,7 +264,7 @@ export function createPlanet(
       .multiplyScalar(Math.cos(small ? 0.07 : 0.28))
       .addScaledVector(shipTangent, Math.sin(small ? 0.07 : 0.28))
       .normalize();
-    walker.addObstacle(landingShipObstacle(shipNormal));
+    walker.addObstacle(landingShipObstacle(shipNormal, dockedShipScale));
     dockForward
       .copy(state.normal)
       .addScaledVector(shipNormal, -state.normal.dot(shipNormal))
@@ -272,7 +273,7 @@ export function createPlanet(
     dockBasis.makeBasis(dockRight, shipNormal, dockForward);
     dockedShip.position
       .copy(shipNormal)
-      .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET);
+      .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET * dockedShipScale);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
     if (!walker.locate(shipNormal.toArray(), 0.46))
       walker.locate(dockNormal.toArray(), 0.58);
@@ -281,8 +282,9 @@ export function createPlanet(
       .copy(state.normal)
       .addScaledVector(shipNormal, -state.normal.dot(shipNormal))
       .normalize();
-    dockRight.crossVectors(shipNormal, dockForward).normalize();
-    dockBasis.makeBasis(dockRight, shipNormal, dockForward);
+    const rearApproach = dockForward.clone().negate();
+    dockRight.crossVectors(shipNormal, rearApproach).normalize();
+    dockBasis.makeBasis(dockRight, shipNormal, rearApproach);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
   }
   const remoteActors = new Map(),
@@ -500,7 +502,7 @@ export function createPlanet(
     if (localSpeechRecord.speech && performance.now() >= localSpeechRecord.speechUntil)
       removeSpeech(localSpeechRecord);
   }
-  host.dataset.avatarModel = "terrestrial-eva";
+  host.dataset.avatarModel = "humanoid-robot";
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight;

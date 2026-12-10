@@ -120,7 +120,7 @@ test("a local journey uses the ship while remote comets share bounded instanced 
     ends: 6000,
   }));
   assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 33);
-  const ship = scene.children.find((item) => item.name === "parchar-rocket-ship"),
+  const ship = scene.children.find((item) => item.name === "parchar-twin-engine-shuttle"),
     flame = ship.getObjectByName("comet-fire-tail"),
     flameCore = ship.getObjectByName("comet-fire-core"),
     draws = scene.children.filter((item) => item.isInstancedMesh);
@@ -129,7 +129,7 @@ test("a local journey uses the ship while remote comets share bounded instanced 
   assert.ok(flameCore?.isMesh && flameCore.parent === flame.parent);
   assert.ok(flame.geometry.getAttribute("color"));
   assert.ok(flame.parent.position.z < -2);
-  assert.ok(ship.getObjectByName("spacecraft-outer-shell")?.isMesh);
+  assert.ok(ship.getObjectByName("spacecraft-main-fuselage")?.isMesh);
   const shipNose = new THREE.Vector3(0, 0, 1).applyQuaternion(ship.quaternion),
     older = pointOnJourney(from, to, 0.497, {}, null, true),
     newer = pointOnJourney(from, to, 0.503, {}, null, true),
