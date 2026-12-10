@@ -35,11 +35,22 @@ export function pointOnJourney(
     progress = rules.travelEase(progress);
   }
   const p = Math.max(0, Math.min(1, progress));
+  const applyLane = (progress) => {
+    if (!lane) return;
+    const distance = Math.hypot(to.x - from.x, to.z - from.z) || 1,
+      envelope = 0.9 + 0.1 * Math.sin(Math.PI * progress),
+      side = Number.isFinite(lane.side) ? lane.side : 0,
+      height = Number.isFinite(lane.height) ? lane.height : 0;
+    out.x -= ((to.z - from.z) / distance) * side * envelope;
+    out.z += ((to.x - from.x) / distance) * side * envelope;
+    out.y += height * envelope;
+  };
   if (p === 0 || p === 1) {
     const endpoint = p === 0 ? from : to;
     out.x = endpoint.x;
     out.y = endpoint.y;
     out.z = endpoint.z;
+    applyLane(p);
     return out;
   }
   const distance = Math.hypot(to.x - from.x, to.z - from.z) || 1;
@@ -49,14 +60,7 @@ export function pointOnJourney(
     from.y +
     (to.y - from.y) * p +
     Math.sin(Math.PI * p) * Math.min(160, Math.max(45, distance * 0.22));
-  if (lane) {
-    const offset = Math.sin(Math.PI * p),
-      side = Number.isFinite(lane.side) ? lane.side : 0,
-      height = Number.isFinite(lane.height) ? lane.height : 0;
-    out.x -= ((to.z - from.z) / distance) * side * offset;
-    out.z += ((to.x - from.x) / distance) * side * offset;
-    out.y += height * offset;
-  }
+  applyLane(p);
   return out;
 }
 
@@ -80,8 +84,8 @@ export function assignJourneyLanes(journeys) {
         column = index % 9,
         direction = journey.from.id.localeCompare(journey.to.id) <= 0 ? 1 : -1;
       lanes.set(journey.id, {
-        side: (column - (rowLength - 1) / 2) * 22 * direction,
-        height: (row - (rows - 1) / 2) * 24,
+        side: (column - (rowLength - 1) / 2) * 38 * direction,
+        height: (row - (rows - 1) / 2) * 28,
       });
     }
   }

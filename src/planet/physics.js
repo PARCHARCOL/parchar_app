@@ -74,17 +74,21 @@ export function createWalker(obstacles = []) {
   function turn(angle) {
     forward.applyAxisAngle(normal, angle).projectOnPlane(normal).normalize();
   }
-  function locate(targetNormal) {
+  function locate(targetNormal, angularOffset = 0.25) {
     const target = new Vector3(...targetNormal).normalize(),
-      tangent = new Vector3(1, 0, 0).projectOnPlane(target);
+      tangent = new Vector3(1, 0, 0).projectOnPlane(target),
+      offset = Math.max(
+        0.08,
+        Math.min(0.75, Number.isFinite(angularOffset) ? angularOffset : 0.25),
+      );
     if (tangent.lengthSq() < 0.01) tangent.set(0, 0, 1).projectOnPlane(target);
     tangent.normalize();
     for (let i = 0; i < 16; i++) {
       const side = tangent.clone().applyAxisAngle(target, (i * Math.PI) / 8);
       const candidate = target
         .clone()
-        .multiplyScalar(Math.cos(0.25))
-        .addScaledVector(side, Math.sin(0.25))
+        .multiplyScalar(Math.cos(offset))
+        .addScaledVector(side, Math.sin(offset))
         .normalize();
       if (
         obstacles.some(

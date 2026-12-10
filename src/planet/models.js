@@ -651,18 +651,25 @@ export function makeExplorer({
   for (const side of [-1, 1]) {
     const leg = new THREE.Group(),
       knee = new THREE.Group();
+    leg.name = side < 0 ? "astronaut-leg-left" : "astronaut-leg-right";
     leg.position.set(side * 0.145, 0.76, 0);
     add(leg, new THREE.CapsuleGeometry(0.12, 0.28, 7, 16), suit, 0, -0.18, 0);
     knee.name = side < 0 ? "astronaut-knee-left" : "astronaut-knee-right";
     knee.position.y = -0.39;
     add(knee, new THREE.SphereGeometry(0.118, 24, 16), trim, 0, 0, -0.07).scale.set(1, 0.72, 0.55);
     add(knee, new THREE.CapsuleGeometry(0.105, 0.22, 7, 16), suit, 0, -0.13, 0.01);
-    add(knee, rounded(0.225, 0.16, 0.34, 0.045), boots, 0, -0.26, -0.075);
+    const ankle = new THREE.Group();
+    ankle.name = side < 0 ? "astronaut-ankle-left" : "astronaut-ankle-right";
+    ankle.position.y = -0.25;
+    add(ankle, rounded(0.225, 0.16, 0.34, 0.045), boots, 0, -0.01, -0.075);
+    knee.add(ankle);
     leg.add(knee);
     leg.userData.knee = knee;
+    leg.userData.ankle = ankle;
     group.add(leg);
     legs.push(leg);
     const arm = new THREE.Group();
+    arm.name = side < 0 ? "astronaut-arm-left" : "astronaut-arm-right";
     arm.position.set(side * 0.31, 1.48, 0);
     add(arm, new THREE.SphereGeometry(0.135, 24, 16), trim, 0, -0.015, 0);
     add(arm, new THREE.CapsuleGeometry(0.105, 0.24, 7, 16), suit, 0, -0.2, 0);
@@ -679,25 +686,33 @@ export function makeExplorer({
     fallbackChildren: group.children.slice(),
     animate: (t, speed) => {
       const stride = THREE.MathUtils.clamp(speed / 3.2, 0, 1),
-        phase = t * (3.7 + stride * 1.8),
-        breathe = Math.sin(phase * 0.5) * stride;
-      torso.rotation.z = breathe * 0.035;
-      torso.position.y = 1.22 + Math.abs(breathe) * 0.018;
-      helmet.rotation.z = -breathe * 0.045;
+        cadence = t * (3.2 + stride * 1.8) + Math.sin(t * 0.83) * 0.09,
+        sway = Math.sin(cadence) * stride,
+        weightShift = Math.cos(cadence * 2 - 0.35) * stride;
+      torso.rotation.x = 0.035 * stride + sway * 0.018;
+      torso.rotation.y = Math.sin(cadence * 0.5) * 0.012 * stride;
+      torso.rotation.z = sway * 0.035;
+      torso.position.x = weightShift * 0.018;
+      torso.position.y = 1.22 + Math.max(0, Math.cos(cadence * 2)) * 0.028 * stride;
+      helmet.rotation.y = -Math.sin(cadence * 0.5 + 0.3) * 0.018 * stride;
+      helmet.rotation.z = -sway * 0.032;
       legs.forEach(
         (l, i) => {
-          const step = phase + i * Math.PI;
-          l.rotation.x = Math.sin(step) * 0.25 * stride;
-          l.rotation.z = Math.sin(step) * 0.025 * stride;
+          const step = cadence + i * Math.PI,
+            lift = Math.max(0, Math.sin(step)),
+            plant = Math.max(0, -Math.sin(step));
+          l.rotation.x = (Math.sin(step) * 0.28 + lift * 0.035) * stride;
+          l.rotation.z = Math.sin(step) * 0.026 * stride;
           l.userData.knee.rotation.x =
-            -Math.pow(Math.max(0, Math.cos(step)), 1.35) * 0.29 * stride;
+            -Math.pow(lift, 1.2) * 0.4 * stride;
+          l.userData.ankle.rotation.x = (plant * 0.085 - lift * 0.12) * stride;
         },
       );
       arms.forEach(
         (a, i) => {
-          const swing = Math.sin(phase + i * Math.PI);
-          a.rotation.x = -swing * 0.14 * stride;
-          a.rotation.z = (i === 0 ? -1 : 1) * (0.035 + Math.max(0, swing) * 0.025) * stride;
+          const swing = Math.sin(cadence + i * Math.PI - 0.22);
+          a.rotation.x = -swing * 0.17 * stride;
+          a.rotation.z = (i === 0 ? -1 : 1) * (0.02 + Math.max(0, swing) * 0.03) * stride;
         },
       );
     },

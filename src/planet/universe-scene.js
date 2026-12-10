@@ -24,7 +24,7 @@ import {
   createPlanetPreviewMaterial,
 } from "./celestial";
 import { createComets } from "./comets";
-import { pointOnJourney } from "./travel-path";
+import { assignJourneyLanes, pointOnJourney } from "./travel-path";
 import { orbitalPosition } from "./orbits";
 import { createIncompleteHoneycomb } from "./spatial-ad-mesh.cjs";
 import { spatialAdScale } from "./spatial-ad-layout.cjs";
@@ -441,6 +441,7 @@ export function createUniverse(
     multi = false,
     flight = null,
     travelers = [],
+    cometJourneys = [],
     previousComets = 0,
     orbitTime = Date.now(),
     lastOrbitFrame = 0;
@@ -823,6 +824,7 @@ export function createUniverse(
         flightPoint,
         orbitTime,
         true,
+        flight.lane,
       );
       const target = new THREE.Vector3(
         flightPoint.x - sx * SECTOR_SIZE,
@@ -879,7 +881,7 @@ export function createUniverse(
     }
     refresh();
     const cometCount = comets.update(
-      flight ? [flight, ...travelers] : travelers,
+      cometJourneys,
       now,
       sx,
       sz,
@@ -1162,6 +1164,7 @@ export function createUniverse(
     sector: () => ({ sx, sz }),
     setTravels: (items) => {
       travelers = items.slice(0, 32);
+      cometJourneys = flight ? [flight, ...travelers] : travelers;
       dirty = true;
     },
     startJourney(journey, callbacks) {
@@ -1174,12 +1177,22 @@ export function createUniverse(
         started,
         ends: started + journey.duration,
       };
+      cometJourneys = [flight, ...travelers];
+      flight.lane = assignJourneyLanes(cometJourneys).get(flight.id) || null;
       controls.enabled = false;
       keys.clear();
       cancel();
       sx = journey.from.systemX;
       sz = journey.from.systemZ;
-      pointOnJourney(journey.from, journey.to, 0, flightPoint, orbitTime, true);
+      pointOnJourney(
+        journey.from,
+        journey.to,
+        0,
+        flightPoint,
+        orbitTime,
+        true,
+        flight.lane,
+      );
       controls.target.set(
         flightPoint.x - sx * SECTOR_SIZE,
         flightPoint.y,
@@ -1228,6 +1241,7 @@ export function createUniverse(
       if (!flight) return;
       const saved = flight.saved;
       flight = null;
+      cometJourneys = travelers;
       routeAds.forEach((panel) => {
         panel.absolutePosition = null;
         panel.group.visible = false;
@@ -1346,7 +1360,6 @@ export function createUniverse(
     },
     dispose() {
       spaceSky.dispose();
-      comets.dispose();
       disposed = true;
       stopSpatialAdVideo();
       if (!flight) onSave(snapshot());

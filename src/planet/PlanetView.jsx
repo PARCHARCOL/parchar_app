@@ -296,6 +296,15 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
             onError: setError,
             onMode: setMode,
             onNear: setNear,
+            onShipPhase: (phase) => {
+              setShipNotice(
+                phase === "approaching"
+                  ? "Caminando hacia la nave..."
+                  : phase === "nearby"
+                    ? "Ya estás junto a la nave. Pulsa Subir."
+                    : "",
+              );
+            },
             onQuality: () => {},
             onPostSelect: (id) => {
               guide?.complete("planet.wall");
@@ -341,7 +350,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
       return;
     }
     if (engine.current?.focusShip())
-      setShipNotice("Te acercamos a la nave. Pulsa Subir otra vez para abordarla.");
+      setShipNotice("Caminando hacia la nave...");
     else setShipNotice("No pudimos localizar la nave.");
   };
   const takeOff = () => {

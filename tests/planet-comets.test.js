@@ -52,8 +52,36 @@ test("opposite and simultaneous trips get separate, deterministic comet lanes", 
     second = pointOnJourney(b, a, 0.5, {}, 1234, true, lanes.get(inbound.id)),
     start = pointOnJourney(a, b, 0, {}, 1234, true, lanes.get(outbound.id)),
     expected = pointOnJourney(a, b, 0, {}, 1234, true);
-  assert.ok(Math.hypot(first.x - second.x, first.y - second.y, first.z - second.z) >= 21);
-  assert.deepEqual([start.x, start.y, start.z], [expected.x, expected.y, expected.z]);
+  assert.ok(Math.hypot(first.x - second.x, first.y - second.y, first.z - second.z) >= 37);
+  for (let progress = 0; progress <= 1; progress += 0.05) {
+    const outboundPoint = pointOnJourney(
+        a,
+        b,
+        progress,
+        {},
+        1234,
+        true,
+        lanes.get(outbound.id),
+      ),
+      inboundPoint = pointOnJourney(
+        b,
+        a,
+        1 - progress,
+        {},
+        1234,
+        true,
+        lanes.get(inbound.id),
+      );
+    assert.ok(
+      Math.hypot(
+        outboundPoint.x - inboundPoint.x,
+        outboundPoint.y - inboundPoint.y,
+        outboundPoint.z - inboundPoint.z,
+      ) >= 34,
+      `opposing ships stay apart at travel progress ${progress.toFixed(2)}`,
+    );
+  }
+  assert.ok(Math.hypot(start.x - expected.x, start.y - expected.y, start.z - expected.z) > 15);
   assert.deepEqual(
     [...lanes.entries()],
     [...assignJourneyLanes([outbound, inbound]).entries()],
@@ -93,25 +121,15 @@ test("a local journey uses the ship while remote comets share bounded instanced 
   }));
   assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 33);
   const ship = scene.children.find((item) => item.name === "parchar-rocket-ship"),
-    flame = scene.children.find((item) => item.name === "comet-fire-tail"),
-    flameCore = scene.children.find((item) => item.name === "comet-fire-core"),
+    flame = ship.getObjectByName("comet-fire-tail"),
+    flameCore = ship.getObjectByName("comet-fire-core"),
     draws = scene.children.filter((item) => item.isInstancedMesh);
   assert.ok(ship?.visible);
-  assert.ok(ship.getObjectByName("spacecraft-reference-sprite")?.isSprite);
-  assert.ok(flame?.isSprite && flame.visible);
-  assert.ok(flameCore?.isSprite && flameCore.visible);
-  assert.equal(flame.material.map.image.width, 128);
-  assert.equal(flame.material.map.image.height, 256);
-  assert.equal(flame.renderOrder, 4);
-  assert.equal(flameCore.renderOrder, 4.5);
-  assert.equal(flameCore.material.map, flame.material.map);
-  assert.ok(flame.scale.x > 14, "the fire tail has enough body to read as flame");
-  assert.equal(ship.getObjectByName("spacecraft-reference-sprite").renderOrder, 5);
-  assert.ok(
-    flame.position.distanceTo(ship.position) - flame.scale.y / 2 <=
-      ship.getObjectByName("spacecraft-reference-sprite").scale.x * ship.scale.x / 2 - 3.5,
-    "the comet flame reaches the rear edge of the craft silhouette",
-  );
+  assert.ok(flame?.isMesh && flame.parent.visible);
+  assert.ok(flameCore?.isMesh && flameCore.parent === flame.parent);
+  assert.ok(flame.geometry.getAttribute("color"));
+  assert.ok(flame.parent.position.z < -2);
+  assert.ok(ship.getObjectByName("spacecraft-outer-shell")?.isMesh);
   const shipNose = new THREE.Vector3(0, 0, 1).applyQuaternion(ship.quaternion),
     older = pointOnJourney(from, to, 0.497, {}, null, true),
     newer = pointOnJourney(from, to, 0.503, {}, null, true),
@@ -129,8 +147,7 @@ test("a local journey uses the ship while remote comets share bounded instanced 
   assert.ok(draws[2].count >= 18);
   assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 33);
   assert.equal(ship.visible, false);
-  assert.equal(flame.visible, false);
-  assert.equal(flameCore.visible, false);
+  assert.equal(flame.parent.visible, false);
   assert.ok(draws.every((mesh) => mesh.count <= 33 * 18));
   assert.equal(comets.update(items, 7000, 0, 0, camera, "0"), 0);
   assert.equal(ship.visible, false);
@@ -140,7 +157,6 @@ test("a local journey uses the ship while remote comets share bounded instanced 
     mesh.material.dispose();
     mesh.dispose();
   }
-  comets.dispose();
   ship.traverse((item) => {
     item.geometry?.dispose();
     if (Array.isArray(item.material)) item.material.forEach((material) => material.dispose());
