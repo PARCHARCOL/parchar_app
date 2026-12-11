@@ -4,6 +4,7 @@ import { SECTOR_SIZE } from "./worlds";
 import { assignJourneyLanes, pointOnJourney } from "./travel-path";
 
 const LIMIT = 33,
+  DUST_PER_COMET = 18,
   SEGMENTS = 56,
   RIBBON_SIDES = 5,
   RIBBON_VERTICES = (SEGMENTS + 1) * RIBBON_SIDES,
@@ -37,6 +38,35 @@ export function createComets(scene, halo) {
     }),
     LIMIT,
   );
+  const dustPositions = new Float32Array(LIMIT * DUST_PER_COMET * 3),
+    dustColors = new Float32Array(LIMIT * DUST_PER_COMET * 3),
+    dustGeometry = new THREE.BufferGeometry(),
+    dustPositionAttribute = new THREE.BufferAttribute(dustPositions, 3),
+    dustColorAttribute = new THREE.BufferAttribute(dustColors, 3);
+  dustPositionAttribute.setUsage(THREE.DynamicDrawUsage);
+  dustColorAttribute.setUsage(THREE.DynamicDrawUsage);
+  dustGeometry.setAttribute("position", dustPositionAttribute);
+  dustGeometry.setAttribute("color", dustColorAttribute);
+  dustGeometry.setDrawRange(0, 0);
+  const dust = new THREE.Points(
+    dustGeometry,
+    new THREE.PointsMaterial({
+      color: "#ffffff",
+      map: halo,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.82,
+      size: 4,
+      sizeAttenuation: false,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    }),
+  );
+  dust.name = "parchar-comet-dust";
+  dust.frustumCulled = false;
+  dust.renderOrder = 3;
+  scene.add(dust);
 
   const positions = new Float32Array(LIMIT * RIBBON_VERTICES * 3),
     colors = new Float32Array(LIMIT * RIBBON_VERTICES * 3),
@@ -72,7 +102,7 @@ export function createComets(scene, halo) {
       color: "#ffffff",
       vertexColors: true,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.82,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
@@ -84,11 +114,29 @@ export function createComets(scene, halo) {
   ribbon.renderOrder = 2;
   scene.add(ribbon);
 
-  const temp = new THREE.Object3D(),
+  const noise = (seed) => {
+      const value = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+      return value - Math.floor(value);
+    },
+    stableHash = (value) => {
+      let hash = 2166136261;
+      for (const char of String(value)) {
+        hash ^= char.charCodeAt(0);
+        hash = Math.imul(hash, 16777619);
+      }
+      return hash >>> 0;
+    },
+    temp = new THREE.Object3D(),
     pos = new THREE.Vector3(),
     direction = new THREE.Vector3(),
     towardCamera = new THREE.Vector3(),
     right = new THREE.Vector3(),
+    dustPosition = new THREE.Vector3(),
+    dustNear = new THREE.Vector3(),
+    dustFar = new THREE.Vector3(),
+    dustRight = new THREE.Vector3(),
+    dustUp = new THREE.Vector3(),
+    dustShade = new THREE.Color(),
     scratch = {},
     samples = Array.from({ length: SEGMENTS + 1 }, () => new THREE.Vector3()),
     palette = ["#89e9ff", "#ffd795", "#b9aaff", "#9cf1c4"],
@@ -96,9 +144,12 @@ export function createComets(scene, halo) {
     ribbonTint = new THREE.Color(),
     centerTint = new THREE.Color(),
     whiteCore = new THREE.Color("#fff5df"),
-    fireTint = new THREE.Color("#ff681c"),
+    fireTint = new THREE.Color("#ff8734"),
+    dustPalette = ["#fff0cf", "#ffd28e", "#ff9a58", "#e96c47"].map(
+      (color) => new THREE.Color(color),
+    ),
     lateral = [-1, -0.34, 0, 0.34, 1],
-    edgePower = [0.015, 0.62, 1, 0.62, 0.015];
+    edgePower = [0.045, 0.38, 0.82, 0.38, 0.045];
   const local = (journey, p, sx, sz, out) => {
     pointOnJourney(
       journey.from,
@@ -132,7 +183,8 @@ export function createComets(scene, halo) {
       const remoteLimit = LIMIT - Number(ownJourney);
       let count = 0,
         remoteCount = 0,
-        ribbonCount = 0;
+        ribbonCount = 0,
+        dustCount = 0;
 
       for (const journey of items) {
         if (now < journey.started || now >= journey.ends) continue;
@@ -144,9 +196,7 @@ export function createComets(scene, halo) {
         if (!own && pos.distanceToSquared(camera.position) > 2800 * 2800)
           continue;
 
-        const hash = own
-          ? 0
-          : [...journey.id].reduce((h, c) => h + c.charCodeAt(0), 0);
+        const hash = stableHash(journey.id);
         tint.set(own ? "#fff2d1" : palette[hash % palette.length]);
         const fade = Math.max(
           0,
@@ -170,7 +220,7 @@ export function createComets(scene, halo) {
 
         const span = own ? 0.28 : 0.2,
           vertexBase = ribbonCount * RIBBON_VERTICES,
-          colorTint = ribbonTint.copy(fireTint).lerp(tint, 0.16);
+          colorTint = ribbonTint.copy(fireTint).lerp(tint, 0.06);
         for (let i = 0; i <= SEGMENTS; i++) {
           local(
             journey,
@@ -186,7 +236,17 @@ export function createComets(scene, halo) {
             previous = samples[Math.max(0, i - 1)],
             next = samples[Math.min(SEGMENTS, i + 1)],
             age = i / SEGMENTS,
-            width = radius * 1.25 * Math.pow(1 - age, 1.45) + 0.002;
+            width =
+              radius *
+                (0.14 + 2.3 * Math.pow(age, 0.78)) *
+                (1 - age * 0.1) *
+                Math.min(1, (1 - age) / 0.18) +
+              0.002,
+            turbulence =
+              Math.sin(age * 13 + hash * 0.00001 + now * 0.0025) *
+              radius *
+              0.16 *
+              age;
           direction.copy(previous).sub(next);
           if (direction.lengthSq() < 1e-8) direction.set(0, 1, 0);
           else direction.normalize();
@@ -195,20 +255,63 @@ export function createComets(scene, halo) {
           if (right.lengthSq() < 1e-6)
             right.crossVectors(direction, camera.up);
           right.normalize();
-          centerTint.copy(whiteCore).lerp(colorTint, Math.min(1, age * 1.1));
-          const tailFade = Math.pow(1 - age, 1.45) * fade;
+          centerTint
+            .copy(colorTint)
+            .lerp(whiteCore, Math.max(0, 1 - age / 0.12));
+          const tailFade = Math.pow(1 - age, 0.72) * fade;
           for (let side = 0; side < RIBBON_SIDES; side++) {
             const vertex = vertexBase + i * RIBBON_SIDES + side,
               offset = vertex * 3;
-            positions[offset] = point.x + right.x * width * lateral[side];
-            positions[offset + 1] = point.y + right.y * width * lateral[side];
-            positions[offset + 2] = point.z + right.z * width * lateral[side];
+            positions[offset] =
+              point.x + right.x * (width * lateral[side] + turbulence);
+            positions[offset + 1] =
+              point.y + right.y * (width * lateral[side] + turbulence);
+            positions[offset + 2] =
+              point.z + right.z * (width * lateral[side] + turbulence);
             const shade = edgePower[side] * tailFade,
               color = side === 2 ? centerTint : colorTint;
             colors[offset] = color.r * shade;
             colors[offset + 1] = color.g * shade;
             colors[offset + 2] = color.b * shade;
           }
+        }
+
+        for (let particle = 0; particle < DUST_PER_COMET; particle++) {
+          const age = (particle + 0.5) / DUST_PER_COMET,
+            particleSeed = hash + particle * 19.19,
+            angle = noise(particleSeed) * Math.PI * 2,
+            spread =
+              radius *
+              (0.07 + age * 0.48) *
+              (0.35 + noise(particleSeed + 4.7) * 0.7);
+          const sampleIndex = Math.round(age * SEGMENTS);
+          dustPosition.copy(samples[sampleIndex]);
+          dustNear.copy(samples[Math.max(0, sampleIndex - 1)]);
+          dustFar.copy(samples[Math.min(SEGMENTS, sampleIndex + 1)]);
+          direction.copy(dustNear).sub(dustFar).normalize();
+          towardCamera.copy(camera.position).sub(dustPosition).normalize();
+          dustRight.crossVectors(direction, towardCamera);
+          if (dustRight.lengthSq() < 1e-6)
+            dustRight.crossVectors(direction, camera.up);
+          dustRight.normalize();
+          dustUp.crossVectors(dustRight, direction).normalize();
+          dustPosition
+            .addScaledVector(dustRight, Math.cos(angle) * spread)
+            .addScaledVector(dustUp, Math.sin(angle) * spread * 0.72);
+          temp.position.copy(dustPosition);
+          temp.quaternion.copy(camera.quaternion);
+          const dustOffset = dustCount * 3;
+          dustShade
+            .copy(dustPalette[Math.floor(noise(particleSeed + 2.1) * dustPalette.length)])
+            .lerp(tint, 0.12)
+            .multiplyScalar(fade * (1 - age * 0.42));
+          dustPositions[dustOffset] = dustPosition.x;
+          dustPositions[dustOffset + 1] = dustPosition.y;
+          dustPositions[dustOffset + 2] = dustPosition.z;
+          dustColors[dustOffset] = dustShade.r;
+          dustColors[dustOffset + 1] = dustShade.g;
+          dustColors[dustOffset + 2] = dustShade.b;
+          dustCount++;
         }
         ribbonCount++;
       }
@@ -222,6 +325,10 @@ export function createComets(scene, halo) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
+      dustGeometry.setDrawRange(0, dustCount);
+      dust.visible = dustCount > 0;
+      dustPositionAttribute.needsUpdate = true;
+      dustColorAttribute.needsUpdate = true;
       ribbonGeometry.setDrawRange(0, ribbonCount * RIBBON_INDICES);
       ribbon.visible = ribbonCount > 0;
       positionAttribute.needsUpdate = true;
