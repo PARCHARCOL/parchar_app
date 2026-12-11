@@ -1,7 +1,18 @@
 const test = require("node:test"),
   assert = require("node:assert/strict"),
+  crypto = require("node:crypto"),
   fs = require("node:fs"),
   path = require("node:path");
+
+test("the approved human astronaut model stays byte-for-byte pinned", () => {
+  const model = fs.readFileSync(
+    path.resolve(__dirname, "../public/models/parchar-astronaut.glb"),
+  );
+  assert.equal(
+    crypto.createHash("sha256").update(model).digest("hex"),
+    "05b9c286917bb380cf5cb8bc305787e83aabf7d8f670a9c9e46f1680002b73bc",
+  );
+});
 
 test("the rigged astronaut loads before the planet is shown and is shared by visitors", () => {
   const root = path.resolve(__dirname, ".."),

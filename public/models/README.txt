@@ -10,6 +10,10 @@ astronaut with walk and run clips. The optimized asset is approximately 2.3 MB
 and 18,000 triangles. It is based on the CC0 model at
 https://grab3d.com/models/characters/astronaut-in-spacesuit/?anim=walk . Parchar
 applies its ochre suit palette and adds the Parchar patch to the uniform.
+The approved production file is pinned by SHA-256 in
+tests/planet-avatar-assets.test.js. Render runs that check before deployment;
+an accidental replacement or deletion will fail the build. Keep this file
+unchanged unless a new model version is deliberately reviewed and approved.
 
 The earlier `astronaut-lod1.glb` remains in this directory as an unused legacy
 asset. The procedural astronaut is retained only as a fallback if loading fails.

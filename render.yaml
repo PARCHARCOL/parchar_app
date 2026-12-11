@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     autoDeployTrigger: commit
-    buildCommand: npm install
+    buildCommand: "npm install && node --test tests/planet-avatar-assets.test.js"
     startCommand: node server.js
     healthCheckPath: /api/health
     envVars:
