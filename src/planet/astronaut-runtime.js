@@ -31,13 +31,16 @@ export function upgradeExplorer(avatar, asset, onRigReady = () => {}) {
   if (!avatar?.group || avatar.group.userData.realAstronaut || !asset?.scene)
     return false;
   const astronaut = cloneSkinnedModel(asset.scene),
-    bounds = new THREE.Box3().setFromObject(astronaut),
-    height = Math.max(0.01, bounds.getSize(new THREE.Vector3()).y),
-    scale = 2.08 / height;
+    armature = astronaut.getObjectByName("Armature"),
+    dimensions = String(armature?.userData?.dimensions_m || "")
+      .split("x")
+      .map(Number),
+    sourceHeight = dimensions[2] || 1.9,
+    scale = 2.08 / sourceHeight;
   astronaut.name = "realistic-eva-astronaut";
   astronaut.rotation.y = Math.PI;
   astronaut.scale.setScalar(scale);
-  astronaut.position.y = -bounds.min.y * scale;
+  astronaut.position.set(0, 0, 0);
   astronaut.traverse((object) => {
     if (!object.isMesh) return;
     object.castShadow = object.receiveShadow = true;

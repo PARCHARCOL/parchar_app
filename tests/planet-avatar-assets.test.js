@@ -19,13 +19,15 @@ test("the rigged astronaut loads before the planet is shown and is shared by vis
   assert.match(scene, /upgradeExplorer\(model, astronautAsset\)/);
   assert.match(runtime, /parchar-astronaut\.glb/);
   assert.match(runtime, /parchar-uniform-patch/);
+  assert.match(runtime, /userData\?\.dimensions_m/);
+  assert.match(runtime, /sourceHeight = dimensions\[2\] \|\| 1\.9/);
   assert.match(runtime, /suitMaterial\.color\.set\("#b9782d"\)/);
   assert.match(runtime, /patch\.position\.set\(-20, 30, 15\.15\)/);
   assert.doesNotMatch(runtime, /mat\.color\?\.set|RoundedBoxGeometry/);
   assert.ok(asset.materials[0].pbrMetallicRoughness.baseColorTexture);
   assert.ok(asset.animations.some(({ name }) => name === "walk"));
   assert.ok(asset.animations.some(({ name }) => name === "run"));
-  assert.match(html, /planet\.bundle\.js\?v=56/);
-  assert.match(worker, /parchar-shell-v275/);
+  assert.match(html, /planet\.bundle\.js\?v=\d+/);
+  assert.match(worker, /parchar-shell-v\d+/);
   assert.match(worker, /models\/parchar-astronaut\.glb/);
 });

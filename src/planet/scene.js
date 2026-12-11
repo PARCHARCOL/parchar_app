@@ -266,8 +266,8 @@ export async function createPlanet(
         .normalize();
     shipNormal
       .copy(dockNormal)
-      .multiplyScalar(Math.cos(small ? 0.07 : 0.28))
-      .addScaledVector(shipTangent, Math.sin(small ? 0.07 : 0.28))
+      .multiplyScalar(Math.cos(small ? 0.17 : 0.4))
+      .addScaledVector(shipTangent, Math.sin(small ? 0.17 : 0.4))
       .normalize();
     walker.addObstacle(landingShipObstacle(shipNormal, dockedShipScale));
     dockForward
@@ -570,8 +570,8 @@ export async function createPlanet(
     const side = new THREE.Vector3().crossVectors(state.forward, state.normal),
       petNormal = state.normal
         .clone()
-        .addScaledVector(state.forward, -0.06)
-        .addScaledVector(side, -0.035)
+        .addScaledVector(state.forward, -0.08)
+        .addScaledVector(side, -0.11)
         .normalize(),
       petTarget = petNormal.multiplyScalar(RADIUS + 0.01);
     pet.group.position.lerp(petTarget, 1 - Math.exp(-dt * 4));
@@ -584,26 +584,23 @@ export async function createPlanet(
     pet.animate(reduced ? 0 : t);
   }
   function walkCamera() {
+    const cameraSide = new THREE.Vector3().crossVectors(
+      state.forward,
+      state.normal,
+    );
     viewLook.copy(state.position).addScaledVector(state.normal, 0.75);
     targetEye
       .copy(viewLook)
       .addScaledVector(state.forward, -distance * Math.cos(pitch))
-      .addScaledVector(state.normal, distance * Math.sin(pitch) + 0.35);
+      .addScaledVector(state.normal, distance * Math.sin(pitch) + 0.35)
+      .addScaledVector(cameraSide, distance * 0.12);
     if (care.active) {
-      const side = new THREE.Vector3().crossVectors(
-        state.forward,
-        state.normal,
-      );
-      targetEye.addScaledVector(side, distance * 0.55);
+      targetEye.addScaledVector(cameraSide, distance * 0.55);
       viewLook.addScaledVector(state.forward, 0.45);
     }
     if (focusedSite && !care.active) {
       viewLook.copy(focusedSite).multiplyScalar(RADIUS + 0.7);
-      const side = new THREE.Vector3().crossVectors(
-        state.forward,
-        state.normal,
-      );
-      targetEye.addScaledVector(side, distance * 0.65);
+      targetEye.addScaledVector(cameraSide, distance * 0.65);
     }
     targetEye.copy(walker.cameraPosition(viewLook, targetEye));
   }
