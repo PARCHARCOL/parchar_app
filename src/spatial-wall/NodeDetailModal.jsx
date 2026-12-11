@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import React, { useState, useRef, useEffect } from "react";
 import {
   Lightbulb,

@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const SQRT3 = Math.sqrt(3);
 
 function noise(a, b, seed) {

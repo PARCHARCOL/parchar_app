@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const test = require("node:test"), assert = require("node:assert/strict"), http = require("node:http"), fs = require("node:fs"), path = require("node:path"), zlib = require("node:zlib");
 const { preferredEncoding, sendCreativeBundle } = require("../lib/creative-bundle");
 test("static world bundle honors encoding preferences and explicit exclusions", () => {

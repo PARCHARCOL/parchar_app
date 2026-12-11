@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const { createHash } = require("node:crypto");
 
 const OFFICIAL_LAYERS = [

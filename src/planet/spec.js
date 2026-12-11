@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 export const RADIUS = 18;
 export const PLAYER_RADIUS = 0.46;
 export const START = [0, 1, 0];

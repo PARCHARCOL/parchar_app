@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 ﻿const buttons = document.querySelectorAll(".action-btn");
 const statusEl = document.querySelector("#location-status");
 const menuButton = document.querySelector("#home-menu-btn");

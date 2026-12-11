@@ -7,6 +7,9 @@
     "start": "node server.js",
     "build:wall": "node scripts/build-spatial-wall.js",
     "build:planet": "node scripts/build-planet.js",
+    "authorship:stamp": "node scripts/project-governance.js --stamp",
+    "manual:update": "node scripts/project-governance.js --update",
+    "manual:check": "node scripts/project-governance.js --check",
     "test": "node --test tests/*.test.js"
   },
   "engines": {
@@ -29,7 +32,7 @@
     "url": "git+https://github.com/PARCHARCOL/parchar_app.git"
   },
   "keywords": [],
-  "author": "",
+  "author": "JOSIDA",
   "type": "commonjs",
   "bugs": {
     "url": "https://github.com/PARCHARCOL/parchar_app/issues"

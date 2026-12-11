@@ -1,3 +1,4 @@
+# Copyright (c) JOSIDA. Parchar source attribution.
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path

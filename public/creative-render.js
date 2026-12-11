@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 (() => {
   const colors = ["#18112c", "#ffffff", "#36e5d0", "#ffcc58", "#f252ae", "#57aaff"];
   const avatars = ["turquesa", "rosa", "dorado", "azul", "violeta"];

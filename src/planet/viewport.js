@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 export function bindPlanetViewport(target, view) {
   const viewport = view.visualViewport;
   const previous = target.style.getPropertyValue("--pl-viewport-height");

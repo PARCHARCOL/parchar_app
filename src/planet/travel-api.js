@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import { useEffect } from "react";
 import { planetApi, session } from "./community-api";
 import { remoteJourney } from "./travel-path";

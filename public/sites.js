@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const siteResultsEl = document.querySelector("#site-results");
 const siteSearchForm = document.querySelector("#site-search-form");
 const siteSearchInput = document.querySelector("#site-search");

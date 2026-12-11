@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 * { box-sizing: border-box; }
 html { min-height: 100%; overflow-y: auto; }
 body.wall-moderation { margin: 0; min-height: 100vh; height: auto; overflow: visible; color: #f8f6ff; background: #201039; font: 16px/1.5 system-ui, sans-serif; }

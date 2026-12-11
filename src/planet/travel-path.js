@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import { worldFromId } from "./worlds";
 import { orbitalPosition } from "./orbits";
 import rules from "../../lib/planet-travel-rules";

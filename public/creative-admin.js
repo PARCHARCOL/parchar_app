@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 (() => {
   const feedback = document.querySelector("#creative-admin-feedback"), list = document.querySelector("#creative-admin-list");
   let token = "";

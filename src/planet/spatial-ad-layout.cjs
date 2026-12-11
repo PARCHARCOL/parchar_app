@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const PANEL_WIDTH = 1.2;
 const PANEL_HEIGHT = 0.68;
 

@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const businessList = document.querySelector(
   "#admin-business-list"
 );

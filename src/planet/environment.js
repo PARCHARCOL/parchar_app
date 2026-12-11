@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import { Color } from "three";
 
 const NIGHT = {

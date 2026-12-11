@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const titleEl = document.querySelector(
   "#category-title"
 );

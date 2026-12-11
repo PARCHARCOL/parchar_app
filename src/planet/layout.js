@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import { Vector3 } from "three";
 import { RADIUS } from "./spec";
 export const unit = (x, y, z) => new Vector3(x, y, z).normalize();

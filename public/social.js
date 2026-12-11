@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const socialFeed = document.querySelector("#social-feed");
 const PARCHAR_VISITOR_KEY =
   "parchar_visitor_key";

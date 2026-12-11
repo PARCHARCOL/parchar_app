@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const CACHE_NAME = "parchar-shell-v276";
 const OFFLINE_URL = "/offline.html";
 

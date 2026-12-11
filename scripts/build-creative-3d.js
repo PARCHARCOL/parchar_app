@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { build } = require("esbuild");

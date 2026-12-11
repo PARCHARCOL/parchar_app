@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import React from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { CITIES } from "./domain";

@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const tabs = [...document.querySelectorAll(".bike-tab")];
 const typeSelect = document.querySelector("#bike-type");
 const difficultySelect = document.querySelector("#bike-difficulty");

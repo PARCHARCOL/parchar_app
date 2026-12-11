@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import React, { useEffect, useRef } from "react";
 import {
   ArrowUpRight,

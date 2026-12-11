@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import React, { useEffect, useRef, useState } from "react";
 import {
   Mic,

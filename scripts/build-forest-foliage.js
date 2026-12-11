@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const path = require("node:path"), fs = require("node:fs/promises"), sharp = require("sharp");
 async function main(source, materialSource) {
   const root = path.join(__dirname, "../public/assets/creative-world");

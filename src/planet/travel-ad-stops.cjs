@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const {
   MAX_TRAVEL_AD_STOPS,
   travelAdStopCount,

@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const path = require("node:path"),
   fs = require("node:fs/promises"),
   zlib = require("node:zlib"),

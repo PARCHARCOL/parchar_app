@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 const space = require("../public/creative-space");
 test("nearby reading works independently of facing direction and prioritizes undiscovered posts", () => {

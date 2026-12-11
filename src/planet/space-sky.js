@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import * as THREE from "three";
 import { random } from "./layout";
 

@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import * as CANNON from "cannon-es";
 import { Vector3, Quaternion } from "three";
 import { RADIUS, PLAYER_RADIUS, SPEED } from "./spec";

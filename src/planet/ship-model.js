@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 import * as THREE from "three";
 
 export const SHIP_SURFACE_OFFSET = 1.88;

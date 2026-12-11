@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 (() => {
   const VISITOR_KEY = "parchar-trend-visitor-v1";
   let fallbackVisitorKey = "";

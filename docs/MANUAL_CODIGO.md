@@ -1,0 +1,64 @@
+<!-- Copyright (c) JOSIDA. Parchar source attribution. -->
+# Manual de funcionamiento del codigo de Parchar
+
+Este manual explica como iniciar, comprobar, compilar y desplegar la aplicacion, y donde vive cada parte del sistema. Es una guia de mantenimiento del repositorio, no una garantia legal ni una firma digital.
+
+## Requisitos y comandos
+
+- Node.js `>=22.5` y npm, segun `package.json`.
+- Instala dependencias con `npm install`.
+- Inicia localmente con `npm start`; abre `http://localhost:8080` (o el puerto definido por `PORT`).
+- Ejecuta la suite con `npm test`.
+- Regenera los paquetes del planeta y del muro espacial con `npm run build:planet` y `npm run build:wall`.
+- Actualiza el manual y las huellas con `npm run manual:update`; valida firma y vigencia con `npm run manual:check`.
+
+## Arquitectura
+
+- `server.js` es el servidor HTTP Node. Expone la API, valida sesiones y permisos, procesa solicitudes y entrega los archivos de `public/`.
+- `lib/` contiene reglas de dominio reutilizables por el servidor: identidad y directorio de planetas, presencia, viajes, publicaciones, moderacion, eventos y muro espacial.
+- `public/` contiene las paginas web que recibe el navegador y sus scripts y estilos. `index.html` es el inicio; `planeta.html` y `creative.html` abren el universo/muro; `admin.html`, `admin-planetas.html` y `creative-admin.html` son herramientas internas.
+- `src/planet/` implementa escenas, orbita, movimiento, colisiones, viajes, publicaciones, conversacion y cuidados del universo. `src/spatial-wall/` implementa el lienzo social 2D. `src/creative-*.js` contiene logica del mundo creativo 2D/3D.
+- `bike-routes.js`, `recommendation-ranking.js` y `src/`/`lib/` complementan las funciones de movilidad, recomendaciones y experiencias interactivas.
+- `scripts/` construye bundles y recursos derivados. Los artefactos resultantes se guardan en `public/`; no se editan a mano: se modifica su fuente y se ejecuta el build correspondiente.
+- `tests/` contiene comprobaciones automatizadas. `docs/` conserva guias funcionales por modulo.
+
+## Flujo de una solicitud
+
+1. El navegador carga una pagina de `public/` y su CSS/JavaScript.
+2. Las interacciones usan la API de `server.js`; los modulos de `lib/` aplican reglas y permisos.
+3. Los datos se guardan en SQLite en desarrollo o PostgreSQL cuando se configura `DATABASE_URL`. Los archivos multimedia usan el controlador indicado por `STORAGE_DRIVER` (R2, Cloudinary o almacenamiento local de desarrollo).
+4. `/api/health` es la comprobacion de salud usada por Render.
+
+Consulta `docs/planet.md`, `docs/planet-care-and-astronomy.md`, `docs/creative-world.md`, `docs/creative-moderation.md`, `docs/spatial-wall.md` y `docs/event-agenda.md` para el comportamiento detallado de esas funciones.
+
+## Configuracion y despliegue
+
+- Render lee `render.yaml`, instala dependencias y ejecuta primero `npm run manual:check`; si una fuente no tiene firma o el manual/registro no coincide con el codigo, la compilacion falla antes de publicar.
+- El comando de inicio de Render es `node server.js`; el servicio revisa `/api/health`.
+- Configuracion principal: `DATABASE_MODE`, `DATABASE_URL`, `STORAGE_DRIVER`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` y `R2_PUBLIC_BASE_URL`. Las credenciales internas usan variables `PARCHAR_ADMIN_*` y `PARCHAR_ADVISOR_*` descritas en `README.md`.
+- Los secretos se configuran en el entorno del servicio, no se escriben en el codigo, este manual, los registros de hashes ni Git.
+- Para desplegar: revisar los cambios, actualizar el manual, ejecutar las pruebas y subir el commit. Render esta configurado para desplegar al recibir commits; la finalizacion se confirma en el panel del servicio y en `/api/health`.
+
+## Atribucion e integridad
+
+Las fuentes propias mantenidas llevan la declaracion `JOSIDA`. `docs/CODIGO_SHA256.txt` enumera sus huellas SHA-256 y las de `package.json`/`render.yaml`; permite detectar cambios respecto al manifiesto. No se firman librerias de terceros, dependencias, modelos, recursos visuales ni bundles generados: conservan sus licencias y atribuciones originales. El modelo de astronauta esta protegido adicionalmente por la prueba de hash existente.
+
+Una etiqueta de autoria y una huella SHA-256 no prueban por si solas quien escribio el codigo ni constituyen firma digital. No hay una clave criptografica privada de JOSIDA configurada en Git. Ademas, `package.json` declara la licencia MIT; esta atribucion no modifica sus permisos ni condiciones.
+
+## Actualizacion automatica del manual
+
+El hook `.githooks/pre-commit` regenera el registro y el manifiesto a partir de la version preparada para el commit, y los incluye en ese commit. La compilacion de Render verifica que ambas piezas esten sincronizadas, de modo que un cambio de codigo no pueda publicarse con este registro vencido. Despues de clonar el proyecto, activa el hook con `git config core.hooksPath .githooks`.
+
+Si se cambia el comportamiento de un modulo, describe tambien esa decision en esta guia o en el documento funcional del modulo; el automatismo actualiza inventario y huellas, no puede inferir cambios de producto leyendo el codigo.
+
+## Registro automatico
+
+<!-- BEGIN JOSIDA REGISTRY -->
+
+- Firma de atribucion declarada: **JOSIDA**. Fuentes marcadas: **177**.
+- Entradas con huella SHA-256 (fuentes y configuracion): **179**.
+- SHA-256 de CODIGO_SHA256.txt: 59b872c0eb7b2086e6b6c6d84e15cbb630d28859064676230367923005a3f833.
+- Referencia: version del repositorio que se esta verificando.
+- Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
+
+<!-- END JOSIDA REGISTRY -->

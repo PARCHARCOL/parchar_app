@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 const test = require("node:test"),
   assert = require("node:assert/strict"),
   { buildSync } = require("esbuild"),

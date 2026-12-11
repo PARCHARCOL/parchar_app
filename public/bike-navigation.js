@@ -1,3 +1,4 @@
+/* Copyright (c) JOSIDA. Parchar source attribution. */
 (function (root) {
   const METERS_PER_DEGREE = 111320;
 
