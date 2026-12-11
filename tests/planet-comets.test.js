@@ -121,23 +121,35 @@ test("every journey, including the local one, is rendered only as a bounded come
   }));
   assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 33);
   const ship = scene.children.find((item) => item.name === "parchar-twin-engine-shuttle"),
-    draws = scene.children.filter((item) => item.isInstancedMesh);
+    draws = scene.children.filter((item) => item.isInstancedMesh),
+    ribbon = scene.children.find((item) => item.name === "parchar-comet-ribbon");
   assert.equal(ship, undefined);
-  assert.equal(draws.length, 3);
+  assert.equal(draws.length, 2);
   assert.equal(draws[0].count, 33);
   assert.equal(draws[1].count, 33);
-  assert.ok(draws[2].count <= 33 * 18);
-  assert.ok(draws[2].visible);
-  assert.equal(draws[2].count, 33 * 18);
+  assert.ok(ribbon.visible);
+  assert.equal(ribbon.geometry.type, "BufferGeometry");
+  assert.equal(ribbon.geometry.drawRange.count, 33 * 56 * 4 * 6);
+  const vertices = ribbon.geometry.getAttribute("position"),
+    widthAt = (sample) =>
+      new THREE.Vector3().fromBufferAttribute(vertices, sample * 5).distanceTo(
+        new THREE.Vector3().fromBufferAttribute(vertices, sample * 5 + 4),
+      );
+  assert.ok(widthAt(0) > widthAt(56), "the continuous ribbon tapers to a point");
+  assert.equal(ribbon.material.vertexColors, true);
   assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 33);
-  assert.ok(draws.every((mesh) => mesh.count <= 33 * 18));
+  assert.ok(draws.every((mesh) => mesh.count <= 33));
   assert.equal(comets.update(items, 7000, 0, 0, camera, "0"), 0);
   assert.ok(draws.every((mesh) => !mesh.visible && mesh.count === 0));
+  assert.equal(ribbon.visible, false);
+  assert.equal(ribbon.geometry.drawRange.count, 0);
   for (const mesh of draws) {
     mesh.geometry.dispose();
     mesh.material.dispose();
     mesh.dispose();
   }
+  ribbon.geometry.dispose();
+  ribbon.material.dispose();
 });
 test("the old fixed galaxy overlays are absent from both world views", () => {
   for (const name of ["celestial.js", "scene.js", "universe-scene.js"])

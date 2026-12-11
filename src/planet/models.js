@@ -489,62 +489,112 @@ export function makeStage(scene, textures, layout, palette, style = {}) {
   };
 }
 
-export function makeExplorer({ suitColor = "#37d8f2" } = {}) {
+export function makeExplorer({ suitColor = "#d99234" } = {}) {
   const group = new THREE.Group(),
-    armor = new THREE.MeshPhysicalMaterial({
-      color: "#e6ecef",
-      metalness: 0.64,
-      roughness: 0.3,
-      clearcoat: 0.7,
-      clearcoatRoughness: 0.22,
+    suit = new THREE.MeshPhysicalMaterial({
+      color: "#b9782d",
+      roughness: 0.56,
+      metalness: 0.06,
+      clearcoat: 0.3,
+      clearcoatRoughness: 0.36,
     }),
-    armorLight = material("#f8fafb", { roughness: 0.26, metalness: 0.7 }),
-    titanium = material("#89979e", { roughness: 0.27, metalness: 0.82 }),
-    jointMaterial = material("#17242c", { roughness: 0.37, metalness: 0.72 }),
-    flexible = material("#28363d", { roughness: 0.64, metalness: 0.38 }),
-    accent = new THREE.MeshBasicMaterial({
+    suitLight = new THREE.MeshPhysicalMaterial({
+      color: "#dfa14b",
+      roughness: 0.47,
+      metalness: 0.05,
+      clearcoat: 0.28,
+    }),
+    fabric = material("#49392d", { roughness: 0.82 }),
+    rubber = material("#25282d", { roughness: 0.56, metalness: 0.14 }),
+    accent = new THREE.MeshStandardMaterial({
       color: suitColor,
-      toneMapped: false,
+      roughness: 0.42,
+      metalness: 0.16,
+      emissive: suitColor,
+      emissiveIntensity: 0.035,
     }),
-    face = new THREE.MeshPhysicalMaterial({
-      color: "#17232a",
-      roughness: 0.16,
-      metalness: 0.48,
+    blueDark = material("#35363a", { roughness: 0.48, metalness: 0.24 }),
+    gold = new THREE.MeshStandardMaterial({
+      color: "#a9a39a",
+      roughness: 0.3,
+      metalness: 0.68,
+    }),
+    visor = new THREE.MeshPhysicalMaterial({
+      color: "#3a2410",
+      roughness: 0.1,
+      metalness: 0.82,
       clearcoat: 1,
-    }),
-    darkScreen = material("#07151b", { roughness: 0.2, metalness: 0.55 });
-  group.name = "parchar-humanoid-robot";
+      clearcoatRoughness: 0.06,
+      emissive: "#4b2605",
+      emissiveIntensity: 0.16,
+    });
+  group.name = "parchar-astronaut";
 
-  const pelvis = add(group, rounded(0.43, 0.3, 0.3, 0.08), titanium, 0, 0.91, 0);
-  pelvis.name = "robot-pelvis";
   const torso = new THREE.Group();
-  torso.name = "robot-torso";
-  torso.position.set(0, 1.22, 0);
+  torso.name = "astronaut-torso";
+  torso.position.set(0, 1.13, 0);
   group.add(torso);
-  add(torso, rounded(0.53, 0.59, 0.32, 0.095), armor, 0, 0.06, 0);
-  const chestPlate = add(
-    torso,
-    rounded(0.42, 0.32, 0.055, 0.06),
-    armorLight,
-    0,
-    0.12,
-    -0.17,
+  const torsoShell = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.14, -0.43),
+      new THREE.Vector2(0.22, -0.37),
+      new THREE.Vector2(0.25, -0.2),
+      new THREE.Vector2(0.235, 0.02),
+      new THREE.Vector2(0.29, 0.21),
+      new THREE.Vector2(0.275, 0.36),
+      new THREE.Vector2(0.2, 0.47),
+      new THREE.Vector2(0, 0.49),
+    ],
+    36,
   );
-  chestPlate.name = "robot-chest-plate";
-  add(torso, rounded(0.23, 0.12, 0.025, 0.018), darkScreen, 0, 0.15, -0.208);
+  torsoShell.scale.z = 0.78;
+  add(torso, torsoShell, suit, 0, 0.025, 0).name = "astronaut-suit-shell";
+  add(torso, rounded(0.47, 0.25, 0.31, 0.11), suit, 0, -0.34, 0);
+  const backpack = add(torso, rounded(0.5, 0.56, 0.2, 0.075), blueDark, 0, 0.05, 0.25);
+  backpack.name = "astronaut-backpack-shell";
+  add(torso, rounded(0.43, 0.47, 0.13, 0.06), suitLight, 0, 0.05, 0.34);
+  add(torso, rounded(0.27, 0.17, 0.035, 0.018), fabric, 0, 0.19, 0.421).name = "astronaut-backpack-panel";
+  for (let i = 0; i < 4; i++)
+    add(torso, rounded(0.19, 0.018, 0.012, 0.005), gold, 0, 0.235 - i * 0.032, 0.444);
+  for (const side of [-1, 1]) {
+    add(torso, rounded(0.075, 0.25, 0.032, 0.014), fabric, side * 0.16, -0.03, 0.422);
+    add(torso, new THREE.CylinderGeometry(0.052, 0.052, 0.22, 16), blueDark, side * 0.16, -0.24, 0.32);
+  }
+  for (const side of [-1, 1]) {
+    const harness = add(torso, rounded(0.065, 0.52, 0.04, 0.02), fabric, side * 0.12, 0.055, -0.235);
+    harness.rotation.z = -side * 0.38;
+    const buckle = add(torso, rounded(0.09, 0.065, 0.028, 0.012), gold, side * 0.035, -0.015, -0.276);
+    buckle.rotation.z = -side * 0.38;
+  }
+  add(torso, rounded(0.13, 0.12, 0.06, 0.025), fabric, -0.275, -0.19, -0.12);
+  add(torso, rounded(0.13, 0.12, 0.06, 0.025), fabric, 0.275, -0.19, -0.12);
+  for (const side of [-1, 1]) {
+    add(torso, rounded(0.045, 0.18, 0.028, 0.012), blueDark, side * 0.22, -0.09, -0.16);
+  }
+  add(torso, rounded(0.26, 0.16, 0.025, 0.025), rubber, 0, 0.13, -0.282).name = "astronaut-chest-radio";
+  add(torso, rounded(0.17, 0.075, 0.02, 0.018), accent, 0, 0.13, -0.301);
+  for (const x of [-0.052, 0, 0.052])
+    add(torso, new THREE.SphereGeometry(0.014, 10, 8), gold, x, 0.13, -0.316);
+  add(torso, rounded(0.42, 0.065, 0.035, 0.025), blueDark, 0, -0.31, -0.16);
+  add(torso, rounded(0.36, 0.024, 0.02, 0.008), gold, 0, -0.31, -0.184);
+  for (const side of [-1, 1]) {
+    add(torso, rounded(0.075, 0.36, 0.055, 0.026), suitLight, side * 0.205, 0.03, -0.195).rotation.z = -side * 0.12;
+    add(torso, rounded(0.032, 0.31, 0.022, 0.01), blueDark, side * 0.218, 0.03, -0.228).rotation.z = -side * 0.12;
+  }
+
   const patchBacking = add(
     torso,
-    new THREE.CircleGeometry(0.084, 48),
-    material("#13213a", { roughness: 0.92 }),
-    -0.18,
-    0.25,
-    -0.203,
+    new THREE.CircleGeometry(0.081, 48),
+    blueDark,
+    -0.2,
+    0.235,
+    -0.251,
   );
   patchBacking.name = "parchar-uniform-patch-backing";
   patchBacking.rotation.y = Math.PI;
   const patch = add(
     torso,
-    new THREE.CircleGeometry(0.079, 64),
+    new THREE.CircleGeometry(0.076, 64),
     new THREE.MeshStandardMaterial({
       color: "#ffffff",
       map: getUniformPatchTexture(),
@@ -553,95 +603,128 @@ export function makeExplorer({ suitColor = "#37d8f2" } = {}) {
       metalness: 0.02,
       side: THREE.DoubleSide,
     }),
-    -0.18,
-    0.25,
-    -0.207,
+    -0.2,
+    0.235,
+    -0.256,
   );
   patch.name = "parchar-uniform-patch";
   patch.rotation.y = Math.PI;
   patch.userData.textureUrl = UNIFORM_PATCH_TEXTURE_URL;
   patch.renderOrder = 1;
-  for (const x of [-0.065, 0.065])
-    add(torso, rounded(0.045, 0.018, 0.012, 0.005), accent, x, 0.15, -0.225);
-  for (const side of [-1, 1]) {
-    add(torso, rounded(0.035, 0.24, 0.04, 0.012), titanium, side * 0.245, 0.02, -0.03);
-    add(torso, new THREE.SphereGeometry(0.12, 16, 12), accent, side * 0.27, 0.13, 0.02).scale.set(0.36, 1, 0.42);
-  }
-  add(group, rounded(0.32, 0.26, 0.23, 0.055), flexible, 0, 0.99, 0);
 
-  const neck = add(group, new THREE.CylinderGeometry(0.075, 0.095, 0.2, 16), titanium, 0, 1.62, 0);
-  neck.name = "robot-neck-actuator";
-  const head = new THREE.Group();
-  head.name = "robot-head";
-  head.position.set(0, 1.82, 0);
-  group.add(head);
-  const skull = add(head, new THREE.SphereGeometry(0.255, 28, 20), armor, 0, 0, 0);
-  skull.scale.set(0.88, 1.08, 0.82);
-  const facePanel = add(head, new THREE.SphereGeometry(0.19, 24, 16), face, 0, -0.005, -0.15);
-  facePanel.scale.set(0.93, 0.74, 0.28);
+  const antennaBase = add(group, new THREE.CylinderGeometry(0.025, 0.035, 0.08, 12), blueDark, 0.22, 2.2, 0.08);
+  antennaBase.name = "astronaut-antenna-base";
+  const antenna = add(group, new THREE.CylinderGeometry(0.008, 0.012, 0.17, 8), gold, 0.22, 2.325, 0.08);
+  antenna.name = "astronaut-antenna";
+  add(group, new THREE.SphereGeometry(0.018, 10, 8), accent, 0.22, 2.414, 0.08);
+
+  const hoseMaterial = material("#353a3d", { roughness: 0.58, metalness: 0.16 }),
+    hoseRib = material("#8e795a", { roughness: 0.45, metalness: 0.38 });
   for (const side of [-1, 1]) {
-    const eye = add(head, new THREE.SphereGeometry(0.035, 14, 10), accent, side * 0.07, 0.025, -0.205);
-    eye.scale.set(0.7, 1.08, 0.42);
-    const ear = add(head, new THREE.CylinderGeometry(0.072, 0.072, 0.045, 20), titanium, side * 0.226, 0, 0);
+    const hose = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.24, 1.57, 0.27),
+      new THREE.Vector3(side * 0.34, 1.69, 0.31),
+      new THREE.Vector3(side * 0.32, 1.8, 0.24),
+      new THREE.Vector3(side * 0.26, 1.87, 0.2),
+    ]);
+    add(group, new THREE.TubeGeometry(hose, 18, 0.025, 8, false), hoseMaterial);
+    for (const y of [1.62, 1.81]) {
+      const fitting = add(group, new THREE.CylinderGeometry(0.034, 0.034, 0.045, 12), hoseRib, side * (y < 1.7 ? 0.31 : 0.29), y, 0.28);
+      fitting.rotation.z = side * -0.3;
+    }
+  }
+
+  const pelvis = add(group, new THREE.CapsuleGeometry(0.235, 0.14, 6, 20), suit, 0, 0.81, 0);
+  pelvis.name = "astronaut-pelvis";
+  add(group, rounded(0.46, 0.1, 0.34, 0.04), blueDark, 0, 0.86, 0);
+  add(group, rounded(0.27, 0.105, 0.035, 0.02), gold, 0, 0.86, -0.185);
+
+  const helmet = new THREE.Group();
+  helmet.name = "astronaut-helmet";
+  helmet.position.set(0, 1.84, 0);
+  group.add(helmet);
+  const shell = add(helmet, new THREE.SphereGeometry(0.32, 40, 28), suitLight, 0, 0.015, 0);
+  shell.scale.set(1.03, 1.02, 0.94);
+  const visorRim = add(helmet, new THREE.TorusGeometry(0.235, 0.043, 14, 48), blueDark, 0, -0.005, -0.22);
+  visorRim.scale.set(1.04, 0.96, 1);
+  const visorGlass = add(helmet, new THREE.SphereGeometry(1, 40, 28), visor, 0, -0.012, -0.24);
+  visorGlass.name = "astronaut-visor";
+  visorGlass.scale.set(0.235, 0.205, 0.078);
+  add(helmet, new THREE.TorusGeometry(0.235, 0.014, 10, 48), gold, 0, -0.005, -0.23).scale.set(1.04, 0.96, 1);
+  const visorGlint = add(helmet, rounded(0.04, 0.085, 0.01, 0.02), suitLight, -0.1, 0.07, -0.313);
+  visorGlint.rotation.z = -0.38;
+  visorGlint.material = new THREE.MeshBasicMaterial({ color: "#ffd794", transparent: true, opacity: 0.64 });
+  const collar = add(helmet, new THREE.TorusGeometry(0.2, 0.045, 12, 36), rubber, 0, -0.255, 0);
+  collar.rotation.x = Math.PI / 2;
+  const collarTrim = add(helmet, new THREE.TorusGeometry(0.2, 0.014, 8, 36), gold, 0, -0.27, -0.004);
+  collarTrim.rotation.x = Math.PI / 2;
+  for (const side of [-1, 1]) {
+    const ear = add(helmet, new THREE.CylinderGeometry(0.069, 0.069, 0.07, 24), blueDark, side * 0.304, -0.04, 0.015);
     ear.rotation.z = Math.PI / 2;
-    add(head, new THREE.CylinderGeometry(0.038, 0.038, 0.05, 16), accent, side * 0.25, 0, 0).rotation.z = Math.PI / 2;
+    const earCap = add(helmet, new THREE.CylinderGeometry(0.045, 0.045, 0.078, 24), gold, side * 0.336, -0.04, 0.015);
+    earCap.rotation.z = Math.PI / 2;
+    const comm = add(helmet, new THREE.SphereGeometry(0.028, 16, 12), accent, side * 0.365, -0.04, 0.015);
+    comm.scale.set(0.42, 1, 1);
   }
-  const headBrow = add(head, rounded(0.28, 0.035, 0.04, 0.014), armorLight, 0, 0.165, -0.085);
-  headBrow.name = "robot-brow-armor";
 
-  const arms = [],
-    hands = [],
-    legs = [];
+  const arms = [], hands = [], legs = [];
   for (const side of [-1, 1]) {
-    const shoulderX = side * 0.33,
-      shoulder = new THREE.Group();
-    shoulder.name = side < 0 ? "robot-arm-left" : "robot-arm-right";
-    shoulder.position.set(shoulderX, 1.44, 0);
+    const shoulder = new THREE.Group();
+    shoulder.name = side < 0 ? "astronaut-arm-left" : "astronaut-arm-right";
+    shoulder.position.set(side * 0.31, 1.43, 0);
     group.add(shoulder);
-    const shoulderJoint = add(shoulder, new THREE.SphereGeometry(0.12, 18, 14), jointMaterial, 0, 0, 0);
-    shoulderJoint.scale.set(1.1, 1, 0.9);
-    add(shoulder, new THREE.SphereGeometry(0.14, 20, 16), armor, 0, -0.05, -0.005).scale.set(0.85, 1, 0.88);
-    add(shoulder, new THREE.CapsuleGeometry(0.088, 0.22, 5, 12), armorLight, 0, -0.22, 0);
+    add(shoulder, new THREE.SphereGeometry(0.145, 24, 18), suit, 0, -0.035, 0);
+    add(shoulder, new THREE.CapsuleGeometry(0.112, 0.27, 8, 18), suitLight, 0, -0.235, 0);
+    const upperBand = add(shoulder, new THREE.TorusGeometry(0.112, 0.019, 8, 24), gold, 0, -0.39, 0);
+    upperBand.rotation.x = Math.PI / 2;
     const elbow = new THREE.Group();
-    elbow.name = side < 0 ? "robot-elbow-left" : "robot-elbow-right";
-    elbow.position.y = -0.4;
+    elbow.name = side < 0 ? "astronaut-elbow-left" : "astronaut-elbow-right";
+    elbow.position.y = -0.41;
     shoulder.add(elbow);
     shoulder.userData.elbow = elbow;
-    add(elbow, new THREE.SphereGeometry(0.075, 16, 12), titanium);
-    const forearm = add(elbow, new THREE.CapsuleGeometry(0.078, 0.22, 5, 12), armor, 0, -0.18, 0);
-    forearm.rotation.z = side * -0.04;
-    add(elbow, rounded(0.13, 0.14, 0.16, 0.035), jointMaterial, 0, -0.37, -0.005);
-    add(elbow, rounded(0.045, 0.08, 0.026, 0.01), accent, side * 0.01, -0.2, -0.075);
-    const hand = new THREE.Group();
-    hand.name = side < 0 ? "robot-hand-left" : "robot-hand-right";
-    hand.position.set(0, -0.45, -0.01);
-    elbow.add(hand);
-    add(hand, rounded(0.13, 0.13, 0.075, 0.035), titanium, 0, -0.015, 0);
-    for (const finger of [-1, 0, 1])
-      add(hand, new THREE.CapsuleGeometry(0.018, 0.058, 3, 7), armorLight, finger * 0.036, -0.095, -0.005);
+    add(elbow, new THREE.SphereGeometry(0.105, 20, 16), fabric, 0, 0, 0);
+    add(elbow, new THREE.CapsuleGeometry(0.096, 0.29, 8, 18), suit, 0, -0.19, 0);
+    const foreBand = add(elbow, new THREE.TorusGeometry(0.094, 0.018, 8, 24), accent, 0, -0.35, 0);
+    foreBand.rotation.x = Math.PI / 2;
+    const glove = new THREE.Group();
+    glove.name = side < 0 ? "astronaut-hand-left" : "astronaut-hand-right";
+    glove.position.set(0, -0.43, -0.01);
+    elbow.add(glove);
+    add(glove, new THREE.CapsuleGeometry(0.08, 0.11, 6, 16), rubber, 0, -0.015, 0);
+    for (let finger = 0; finger < 4; finger++) {
+      const x = (finger - 1.5) * 0.038;
+      const digit = add(glove, new THREE.CapsuleGeometry(0.021, finger === 0 || finger === 3 ? 0.052 : 0.075, 5, 10), suitLight, x, -0.115, -0.018);
+      digit.rotation.z = (finger - 1.5) * -0.06;
+    }
+    const thumb = add(glove, new THREE.CapsuleGeometry(0.024, 0.07, 5, 10), suitLight, side * -0.095, -0.04, -0.01);
+    thumb.rotation.z = side * 0.8;
     arms.push(shoulder);
-    hands.push(hand);
+    hands.push(glove);
 
     const leg = new THREE.Group();
-    leg.name = side < 0 ? "robot-leg-left" : "robot-leg-right";
-    leg.position.set(side * 0.145, 0.82, 0);
+    leg.name = side < 0 ? "astronaut-leg-left" : "astronaut-leg-right";
+    leg.position.set(side * 0.14, 0.9, 0);
     group.add(leg);
-    add(leg, new THREE.SphereGeometry(0.09, 16, 12), jointMaterial);
-    add(leg, new THREE.CapsuleGeometry(0.095, 0.24, 5, 12), armor, 0, -0.2, 0);
+    add(leg, new THREE.CapsuleGeometry(0.13, 0.29, 8, 20), suit, 0, -0.18, 0);
+    const thighSeam = add(leg, new THREE.TorusGeometry(0.137, 0.018, 8, 24), blueDark, 0, -0.365, 0);
+    thighSeam.rotation.x = Math.PI / 2;
     const knee = new THREE.Group();
-    knee.name = side < 0 ? "robot-knee-left" : "robot-knee-right";
+    knee.name = side < 0 ? "astronaut-knee-left" : "astronaut-knee-right";
     knee.position.y = -0.36;
     leg.add(knee);
-    add(knee, new THREE.SphereGeometry(0.09, 18, 14), titanium);
-    add(knee, rounded(0.15, 0.14, 0.055, 0.025), armorLight, 0, 0, -0.04);
-    add(knee, new THREE.CapsuleGeometry(0.075, 0.24, 5, 12), armorLight, 0, -0.18, 0.005);
+    add(knee, new THREE.SphereGeometry(0.13, 20, 16), fabric, 0, 0, -0.008);
+    add(knee, new THREE.SphereGeometry(0.118, 20, 16), suitLight, 0, 0, -0.07).scale.set(1, 0.82, 0.38);
+    add(knee, new THREE.CapsuleGeometry(0.1, 0.28, 8, 18), suit, 0, -0.18, 0);
+    const shinStripe = add(knee, rounded(0.12, 0.19, 0.026, 0.012), blueDark, 0, -0.19, -0.102);
+    shinStripe.rotation.z = side * -0.12;
     const ankle = new THREE.Group();
-    ankle.name = side < 0 ? "robot-ankle-left" : "robot-ankle-right";
-    ankle.position.y = -0.38;
+    ankle.name = side < 0 ? "astronaut-ankle-left" : "astronaut-ankle-right";
+    ankle.position.set(0, -0.32, -0.015);
     knee.add(ankle);
-    add(ankle, new THREE.CylinderGeometry(0.05, 0.07, 0.12, 14), jointMaterial, 0, 0, 0);
-    add(ankle, rounded(0.22, 0.13, 0.32, 0.045), armor, 0, -0.045, -0.065);
-    add(ankle, rounded(0.17, 0.025, 0.035, 0.009), accent, 0, -0.11, -0.195);
+    add(ankle, new THREE.CylinderGeometry(0.102, 0.11, 0.11, 24), blueDark, 0, 0, 0);
+    add(ankle, new THREE.CapsuleGeometry(0.105, 0.12, 6, 16), suitLight, 0, -0.05, -0.02);
+    add(ankle, rounded(0.2, 0.13, 0.3, 0.05), rubber, 0, -0.105, -0.055);
+    add(ankle, rounded(0.17, 0.025, 0.23, 0.025), gold, 0, -0.174, -0.06);
     leg.userData.knee = knee;
     leg.userData.ankle = ankle;
     legs.push(leg);
@@ -653,29 +736,29 @@ export function makeExplorer({ suitColor = "#37d8f2" } = {}) {
     toolAnchor: hands[1],
     fallbackChildren: group.children.slice(),
     animate: (time, speed) => {
-      const stride = THREE.MathUtils.clamp((Number(speed) || 0) / 3.2, 0, 1),
-        cadence = time * (2.4 + stride * 1.25) + Math.sin(time * 0.7) * 0.06,
-        sway = Math.sin(cadence) * stride,
-        weight = Math.cos(cadence * 2 - 0.3) * stride;
-      torso.rotation.x = 0.022 * stride + sway * 0.012;
-      torso.rotation.z = sway * 0.018;
-      torso.position.x = weight * 0.012;
-      torso.position.y = 1.22 + Math.max(0, Math.cos(cadence * 2)) * 0.012 * stride;
-      head.rotation.y = -Math.sin(cadence * 0.5 + 0.25) * 0.025 * stride;
-      head.rotation.z = -sway * 0.018;
+      const stride = THREE.MathUtils.clamp((Number(speed) || 0) / 2.5, 0, 1),
+        cadence = time * (3.5 + stride * 1.7),
+        breath = Math.sin(time * 1.25) * 0.006,
+        sway = Math.sin(cadence) * stride;
+      torso.rotation.x = 0.012 + Math.sin(time * 0.8) * 0.012 - stride * 0.035;
+      torso.rotation.z = Math.sin(cadence * 0.5) * 0.018 * stride;
+      torso.position.y = 1.13 + breath + Math.max(0, Math.cos(cadence * 2)) * 0.018 * stride;
+      helmet.rotation.y = Math.sin(time * 0.47) * (0.035 + stride * 0.02);
+      helmet.rotation.z = Math.sin(time * 0.73) * 0.012 - sway * 0.012;
       legs.forEach((leg, index) => {
         const step = cadence + index * Math.PI,
-          lift = Math.max(0, Math.sin(step)),
-          plant = Math.max(0, -Math.sin(step));
-        leg.rotation.x = Math.sin(step) * 0.24 * stride;
-        leg.userData.knee.rotation.x = -Math.pow(lift, 1.2) * 0.38 * stride;
-        leg.userData.ankle.rotation.x = (plant * 0.08 - lift * 0.1) * stride;
+          swing = Math.sin(step),
+          lift = Math.max(0, swing);
+        leg.rotation.x = swing * 0.34 * stride;
+        leg.rotation.z = (index === 0 ? -1 : 1) * 0.018 * stride;
+        leg.userData.knee.rotation.x = -Math.pow(lift, 1.15) * 0.46 * stride;
+        leg.userData.ankle.rotation.x = (Math.max(0, -swing) * 0.1 - lift * 0.13) * stride;
       });
       arms.forEach((arm, index) => {
-        const swing = Math.sin(cadence + index * Math.PI - 0.2);
-        arm.rotation.x = -swing * 0.12 * stride;
-        arm.rotation.z = (index === 0 ? -1 : 1) * 0.018 * stride;
-        arm.userData.elbow.rotation.x = 0.06 + Math.max(0, swing) * 0.13 * stride;
+        const swing = Math.sin(cadence + index * Math.PI);
+        arm.rotation.x = -swing * 0.19 * stride;
+        arm.rotation.z = (index === 0 ? -1 : 1) * (0.23 + Math.cos(cadence) * 0.045 * stride);
+        arm.userData.elbow.rotation.x = 0.06 + Math.max(0, swing) * 0.16 * stride;
       });
     },
   };

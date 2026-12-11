@@ -286,13 +286,13 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
   useEffect(() => {
     let alive = true;
     import("./scene")
-      .then(({ createPlanet }) => {
+      .then(async ({ createPlanet }) => {
         if (!alive) return;
         try {
-          engine.current = createPlanet(host.current, {
+          const instance = await createPlanet(host.current, {
             world,
             landed,
-            onReady: () => setReady(true),
+            onReady: () => {},
             onError: setError,
             onMode: setMode,
             onNear: setNear,
@@ -314,6 +314,12 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
               setSocial(true);
             },
           });
+          if (!alive) {
+            instance.dispose();
+            return;
+          }
+          engine.current = instance;
+          setReady(true);
         } catch (e) {
           console.error(e);
           setError("No pudimos activar el 3D en este navegador.");

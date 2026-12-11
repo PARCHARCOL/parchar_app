@@ -25,8 +25,9 @@ import { bubblePlacement } from "./avatar-bubble";
 import { createWorldObjects } from "./world-objects";
 import { createTravelShip, SHIP_SURFACE_OFFSET } from "./ship-model.js";
 import { createTakeoffTrail } from "./takeoff-trail";
+import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
 
-export function createPlanet(
+export async function createPlanet(
   host,
   {
     onReady,
@@ -58,6 +59,7 @@ export function createPlanet(
     "Planeta de Parchar en tres dimensiones",
   );
   renderer.domElement.setAttribute("role", "img");
+  const astronautAsset = await loadAstronautAsset(renderer).catch(() => null);
   const gl = renderer.getContext(),
     debug = gl.getExtension("WEBGL_debug_renderer_info"),
     software =
@@ -139,6 +141,9 @@ export function createPlanet(
       .normalize(),
     dockRight = new THREE.Vector3().crossVectors(dockNormal, dockForward).normalize(),
     dockBasis = new THREE.Matrix4();
+  const astronautActive = Boolean(
+    astronautAsset && upgradeExplorer(avatar, astronautAsset),
+  );
   let shipNormal = dockNormal.clone();
   scene.add(avatar.group, pet.group);
   if (dockedShip) {
@@ -437,6 +442,7 @@ export function createPlanet(
       if (!record) {
         const colorIndex = Math.max(1, Math.min(6, Number(item.color) || 1)) - 1,
           model = makeExplorer({ suitColor: remoteSuits[colorIndex] });
+        if (astronautAsset) upgradeExplorer(model, astronautAsset);
         record = {
           group: model.group,
           model,
@@ -502,7 +508,9 @@ export function createPlanet(
     if (localSpeechRecord.speech && performance.now() >= localSpeechRecord.speechUntil)
       removeSpeech(localSpeechRecord);
   }
-  host.dataset.avatarModel = "humanoid-robot";
+  host.dataset.avatarModel = astronautActive
+    ? "parchar-astronaut"
+    : "fallback-astronaut";
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight;
@@ -1039,7 +1047,7 @@ export function createPlanet(
   renderOnce();
   host.dataset.ready = "true";
   host.dataset.mode = mode;
-  onReady();
+  onReady?.();
   frame = requestAnimationFrame(update);
   return {
     performCare: (kind, onProgress) => {

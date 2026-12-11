@@ -75,12 +75,12 @@ test("takeoff leaves a bounded glowing trail along the ship path", () => {
     trail = createTakeoffTrail(scene);
   assert.equal(trail.mesh.visible, false);
   assert.equal(trail.head.visible, false);
-  for (let i = 0; i < 33; i++)
+  for (let i = 0; i < 37; i++)
     trail.update(new THREE.Vector3(0, i * 3, 0), i * 100);
   assert.equal(trail.mesh.visible, true);
   assert.equal(trail.head.visible, true);
   assert.equal(trail.head.name, "ship-takeoff-comet-head");
-  assert.equal(trail.mesh.count, 28);
+  assert.equal(trail.mesh.count, 36);
   assert.equal(trail.mesh.frustumCulled, false);
   trail.clear();
   assert.equal(trail.mesh.visible, false);
@@ -88,14 +88,17 @@ test("takeoff leaves a bounded glowing trail along the ship path", () => {
   assert.equal(trail.mesh.count, 0);
 });
 
-test("planet avatars use an articulated silver humanoid robot with cyan optics", () => {
+test("planet avatars use the detailed orange astronaut suit from front and back", () => {
   const { makeExplorer } = loadModule("models.js"),
     avatar = makeExplorer(),
     names = [];
   avatar.group.traverse((item) => names.push(item.name));
-  assert.equal(avatar.group.name, "parchar-humanoid-robot");
-  assert.ok(names.includes("robot-head"));
-  assert.ok(names.includes("robot-chest-plate"));
+  assert.equal(avatar.group.name, "parchar-astronaut");
+  assert.ok(names.includes("astronaut-helmet"));
+  assert.ok(names.includes("astronaut-visor"));
+  assert.ok(names.includes("astronaut-backpack-shell"));
+  assert.ok(names.includes("astronaut-backpack-panel"));
+  assert.ok(names.includes("astronaut-antenna"));
   assert.ok(names.includes("parchar-uniform-patch-backing"));
   const patch = avatar.group.getObjectByName("parchar-uniform-patch");
   assert.ok(patch?.isMesh);
@@ -105,27 +108,27 @@ test("planet avatars use an articulated silver humanoid robot with cyan optics",
   assert.ok(patch.position.x < 0 && patch.position.y > 0);
   const worker = fs.readFileSync(path.join(__dirname, "../public/service-worker.js"), "utf8");
   assert.match(worker, /parchar-uniform-patch\.webp/);
-  assert.ok(names.includes("robot-elbow-left"));
-  assert.ok(names.includes("robot-knee-right"));
-  assert.ok(names.includes("robot-hand-right"));
-  assert.ok(avatar.group.getObjectByName("robot-head").position.y > 1.7);
-  assert.ok(avatar.group.getObjectByName("robot-chest-plate").material.color.getHex() > 0xd0d0d0);
-  assert.equal(avatar.toolAnchor.name, "robot-hand-right");
+  assert.ok(names.includes("astronaut-elbow-left"));
+  assert.ok(names.includes("astronaut-knee-right"));
+  assert.ok(names.includes("astronaut-hand-right"));
+  assert.ok(avatar.group.getObjectByName("astronaut-helmet").position.y > 1.7);
+  assert.ok(avatar.group.getObjectByName("astronaut-backpack-shell").material.color.getHex() < 0x606060);
+  assert.equal(avatar.toolAnchor.name, "astronaut-hand-right");
   assert.ok(avatar.group.children.length < 36);
 });
 
-test("robot gait bends the knees and moves with a measured cadence", () => {
+test("astronaut walk cycle uses measured human-like limb motion", () => {
   const { makeExplorer } = loadModule("models.js"),
     avatar = makeExplorer(),
-    torso = avatar.group.getObjectByName("robot-torso"),
-    left = avatar.group.getObjectByName("robot-knee-left"),
-    right = avatar.group.getObjectByName("robot-knee-right"),
-    leftLeg = avatar.group.getObjectByName("robot-leg-left"),
-    leftArm = avatar.group.getObjectByName("robot-arm-left");
+    torso = avatar.group.getObjectByName("astronaut-torso"),
+    left = avatar.group.getObjectByName("astronaut-knee-left"),
+    right = avatar.group.getObjectByName("astronaut-knee-right"),
+    leftLeg = avatar.group.getObjectByName("astronaut-leg-left"),
+    leftArm = avatar.group.getObjectByName("astronaut-arm-left");
   assert.ok(left && right);
   avatar.animate(0.2, 3.2);
-  assert.notEqual(left.rotation.x, 0);
-  assert.notEqual(torso.rotation.z, 0);
+  assert.notEqual(left.parent.rotation.x, 0);
+  assert.notEqual(torso.rotation.x, 0);
   assert.ok(Math.abs(torso.rotation.z) < 0.04);
   assert.ok(Math.abs(avatar.arms[0].rotation.x) < 0.2);
   assert.notEqual(Math.sign(leftLeg.rotation.x), Math.sign(leftArm.rotation.x));
@@ -172,7 +175,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(css, /@media \(max-width: 700px\) \{[\s\S]*?\.pl-modes \{\s*left: auto;\s*right: 10px;\s*top: 50%;\s*transform: translateY\(-50%\);\s*flex-direction: column;/);
 });
 
-test("walker can place the robot at a clear custom distance from the ship", () => {
+test("walker can place the astronaut at a clear custom distance from the ship", () => {
   const THREE = require("three"),
     { createWalker } = loadModule("physics.js"),
     walker = createWalker(),

@@ -1,19 +1,19 @@
 import * as THREE from "three";
 
-const SEGMENTS = 28,
+const SEGMENTS = 36,
   MAX_POINTS = SEGMENTS + 1,
-  SAMPLE_INTERVAL_MS = 100,
-  COLORS = ["#fff4d6", "#ffbf58", "#ff7138"].map(
+  SAMPLE_INTERVAL_MS = 70,
+  COLORS = ["#fff7e2", "#ffc05e", "#ff7b2e", "#c43c1e"].map(
     (color) => new THREE.Color(color),
   );
 
 export function createTakeoffTrail(scene) {
   const trail = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(1, 0.82, 1, 6, 1, true),
+      new THREE.CylinderGeometry(1, 0.01, 1, 12, 1, true),
       new THREE.MeshBasicMaterial({
         color: "#ffffff",
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.68,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         toneMapped: false,
@@ -70,7 +70,7 @@ export function createTakeoffTrail(scene) {
       const length = direction.length();
       if (length < 0.001) continue;
       const age = count / SEGMENTS,
-        width = 0.82 * Math.pow(1 - age, 1.45) + 0.035;
+        width = 0.95 * Math.pow(1 - age, 1.35) + 0.025;
       helper.position.copy(newer).add(older).multiplyScalar(0.5);
       helper.quaternion.setFromUnitVectors(up, direction.multiplyScalar(1 / length));
       helper.scale.set(width, length, width);
