@@ -9,16 +9,63 @@ export const SHIP_MODEL_LENGTH = 12.8;
 // Align the reconstruction's X-length axis with +Z; its aft end maps to -Z.
 const SHIP_SOURCE_ORIENTATION = new THREE.Matrix4().makeRotationY(Math.PI / 2);
 
+function createShipStudioEnvironment() {
+  const width = 256,
+    height = 128,
+    pixels = new Uint8Array(width * height * 4),
+    smooth = (value) => {
+      const t = THREE.MathUtils.clamp(value, 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+  for (let y = 0; y < height; y++) {
+    const v = y / height,
+      horizon = Math.exp(-Math.pow((v - 0.55) / 0.28, 2));
+    for (let x = 0; x < width; x++) {
+      const u = x / width,
+        du = (center) => Math.min(Math.abs(u - center), 1 - Math.abs(u - center)),
+        box = (centerU, centerV, halfU, halfV) =>
+          smooth(1 - du(centerU) / halfU) *
+          smooth(1 - Math.abs(v - centerV) / halfV),
+        coolPanel = Math.max(box(0.22, 0.48, 0.075, 0.38), box(0.77, 0.48, 0.06, 0.32)),
+        warmPanel = box(0.5, 0.52, 0.045, 0.24),
+        glow = Math.min(1, coolPanel * 0.9 + warmPanel * 0.82),
+        offset = (y * width + x) * 4;
+      pixels[offset] = Math.min(255, 40 + horizon * 42 + glow * (warmPanel ? 238 : 215));
+      pixels[offset + 1] = Math.min(255, 48 + horizon * 48 + glow * (warmPanel ? 190 : 222));
+      pixels[offset + 2] = Math.min(255, 60 + horizon * 54 + glow * (warmPanel ? 130 : 235));
+      pixels[offset + 3] = 255;
+    }
+  }
+
+  const environment = new THREE.DataTexture(pixels, width, height, THREE.RGBAFormat);
+  environment.mapping = THREE.EquirectangularReflectionMapping;
+  environment.colorSpace = THREE.SRGBColorSpace;
+  environment.minFilter = THREE.LinearFilter;
+  environment.magFilter = THREE.LinearFilter;
+  environment.needsUpdate = true;
+  return environment;
+}
+
 export function loadTravelShipAsset(renderer) {
   return new GLTFLoader().loadAsync(SHIP_MODEL_URL).then((asset) => {
     const anisotropy = Math.min(
       8,
       renderer?.capabilities?.getMaxAnisotropy?.() || 1,
-    );
+    ),
+      studioEnvironment = createShipStudioEnvironment();
     asset.scene.traverse((part) => {
       if (!part.isMesh) return;
       for (const material of [].concat(part.material || [])) {
-        material.metalness = Math.min(material.metalness, 0.12);
+        if (!material.userData.parcharMetalFinish) {
+          material.color.multiplyScalar(1.45);
+          material.userData.parcharMetalFinish = true;
+        }
+        material.metalness = 0.52;
+        material.roughness = 0.4;
+        material.envMap = studioEnvironment;
+        material.envMapIntensity = 1.25;
+        material.needsUpdate = true;
         for (const texture of new Set([
           material.map,
           material.metalnessMap,

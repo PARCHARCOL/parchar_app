@@ -113,7 +113,7 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v281/);
+  assert.match(worker, /parchar-shell-v283/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
   assert.match(worker, /cache\.put\(request, responseCopy\)/);
   assert.match(worker, /models\/parchar-spacecraft\.glb/);
@@ -133,7 +133,11 @@ test("ship scale stays larger than the walking astronaut and textures use anisot
       (bounds.max[0] - bounds.min[0]);
   assert.match(model, /SHIP_MODEL_LENGTH = 12\.8/);
   assert.match(model, /texture\.anisotropy = anisotropy/);
-  assert.match(model, /material\.metalness = Math\.min\(material\.metalness, 0\.12\)/);
+  assert.match(model, /material\.color\.multiplyScalar\(1\.45\)/);
+  assert.match(model, /material\.metalness = 0\.52/);
+  assert.match(model, /material\.roughness = 0\.4/);
+  assert.match(model, /createShipStudioEnvironment/);
+  assert.match(model, /material\.envMapIntensity = 1\.25/);
   assert.match(scene, /dockedShipScale = 1/);
   assert.match(scene, /quality === "low" \? 0\.65 : low \? 0\.95 : 1\.25/);
   assert.ok(scaledShipHeight > 2.08 * 1.5);
