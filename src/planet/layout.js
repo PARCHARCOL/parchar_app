@@ -103,8 +103,8 @@ export function obstaclesFor(layout) {
 export function landingShipObstacle(normal, scale = 1) {
   return {
     normal: normal.toArray(),
-    height: 1.1 * scale,
-    radius: 2.18 * scale,
+    height: 1.35 * scale,
+    radius: 2.9 * scale,
   };
 }
 
@@ -131,12 +131,12 @@ export function chooseLandingNormal(layout) {
     for (const landmark of layout.landmarks)
       clearance = Math.min(
         clearance,
-        normal.distanceTo(landmark.normal) * RADIUS - landmark.radius - 2.9,
+        normal.distanceTo(landmark.normal) * RADIUS - landmark.radius - 4.3,
       );
     for (const tree of layout.trees)
       clearance = Math.min(
         clearance,
-        normal.distanceTo(tree.normal) * RADIUS - tree.scale * 0.24 - 2.6,
+        normal.distanceTo(tree.normal) * RADIUS - tree.scale * 0.24 - 3.6,
       );
     if (clearance <= 0) continue;
     const score = clearance - normal.distanceTo(preferred) * RADIUS * 0.08;

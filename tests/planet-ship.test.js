@@ -59,6 +59,8 @@ test("travel ship uses the supplied spacecraft model unchanged with a comet exha
   assert.ok(Math.abs(ship.position.y) < 1e-6);
   assert.ok(Math.abs(SHIP_SURFACE_OFFSET - 1.3) < 1e-6);
   assert.ok(ship.userData.modelScale > 0);
+  ship.updateMatrixWorld(true);
+  assert.ok(new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).z >= 8.5);
   ship.userData.setEnginePower(1);
   assert.equal(ship.userData.enginePower, 1);
   assert.equal(flame.parent.visible, true);
@@ -95,7 +97,7 @@ test("approved spacecraft GLB keeps its geometry, materials and cached model nam
   assert.ok(asset.materials.length >= 2);
   assert.ok(asset.materials[0].pbrMetallicRoughness.baseColorTexture);
   assert.equal((asset.animations || []).length, 0);
-  assert.match(worker, /parchar-shell-v277/);
+  assert.match(worker, /parchar-shell-v278/);
   assert.match(worker, /models\/parchar-spacecraft\.glb/);
 });
 
@@ -181,19 +183,21 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(view, />\s*Despegar\s*</);
   assert.match(scene, /chooseLandingNormal\(layout\)/);
   assert.match(scene, /dockedShip\.scale\.setScalar\(dockedShipScale\)/);
-  assert.match(scene, /dockedShipScale = small \? 0\.72 : 0\.92/);
+  assert.match(scene, /dockedShipScale = small \? 0\.86 : 1/);
+  assert.match(scene, /distance = landed \? 6\.5 : 5\.4/);
   assert.match(scene, /part\.isMesh \|\| part\.isSprite/);
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
   assert.match(scene, /if \(landed && dockedShip && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
   assert.match(scene, /if \(landed\) \{\s*orbit\.enabled = false;\s*walkCamera\(\);\s*camera\.position\.copy\(targetEye\)/);
   assert.match(scene, /liftBasis = new THREE\.Matrix4\(\)\.makeBasis\(liftRight, dockForward, shipNormal\)/);
   assert.match(scene, /walker\.addObstacle\(landingShipObstacle\(shipNormal, dockedShipScale\)\)/);
-  assert.match(scene, /state\.normal\.distanceTo\(shipNormal\) \* RADIUS > 3\.5/);
+  assert.match(scene, /state\.normal\.distanceTo\(shipNormal\) \* RADIUS > 4\.2/);
   assert.match(scene, /shipApproach = true/);
-  assert.match(scene, /approachDistance <= 3\.25/);
+  assert.match(scene, /approachDistance <= 3\.9/);
   assert.match(scene, /move\.x = THREE\.MathUtils\.clamp\(-angle/);
   assert.match(scene, /onShipPhase\("nearby"\)/);
   assert.match(view, /Caminando hacia la nave/);
+  assert.match(scene, /shipNormal\.copy\(dockNormal\)/);
   assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.46\)/);
   assert.match(scene, /duration: 2800/);
   assert.match(scene, /SHIP_SURFACE_OFFSET \* dockedShipScale \+ eased \* 56/);

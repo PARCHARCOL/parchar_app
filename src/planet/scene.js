@@ -47,7 +47,7 @@ export async function createPlanet(
   },
 ) {
   const small = host.clientWidth < 700,
-    dockedShipScale = small ? 0.72 : 0.92,
+    dockedShipScale = small ? 0.86 : 1,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({
     antialias: !small,
@@ -247,7 +247,7 @@ export async function createPlanet(
     lastChatAnchor = 0,
     focusedSite = null,
     state = walker.step(1 / 60, input, false),
-    distance = 5.4,
+    distance = landed ? 6.5 : 5.4,
     pitch = 0.28,
     paused = false,
     disposed = false,
@@ -272,18 +272,7 @@ export async function createPlanet(
     approachCross = new THREE.Vector3();
   if (landed && dockedShip && walker.locate(dockNormal.toArray())) {
     state = walker.step(1 / 60, { x: 0, y: 0 }, false);
-    const avatarTangent = state.normal
-      .clone()
-      .addScaledVector(dockNormal, -state.normal.dot(dockNormal))
-      .normalize(),
-      shipTangent = new THREE.Vector3()
-        .crossVectors(dockNormal, avatarTangent)
-        .normalize();
-    shipNormal
-      .copy(dockNormal)
-      .multiplyScalar(Math.cos(small ? 0.17 : 0.4))
-      .addScaledVector(shipTangent, Math.sin(small ? 0.17 : 0.4))
-      .normalize();
+    shipNormal.copy(dockNormal);
     walker.addObstacle(landingShipObstacle(shipNormal, dockedShipScale));
     dockForward
       .copy(state.normal)
@@ -668,7 +657,7 @@ export async function createPlanet(
   }
   function boardShip() {
     if (!dockedShip || shipDeparture) return false;
-    if (state.normal.distanceTo(shipNormal) * RADIUS > 3.5 || shipApproach)
+    if (state.normal.distanceTo(shipNormal) * RADIUS > 4.2 || shipApproach)
       return false;
     if (mode !== "walk") switchMode("walk");
     input.x = input.y = 0;
@@ -793,7 +782,7 @@ export async function createPlanet(
           .clone()
           .addScaledVector(state.normal, -shipNormal.dot(state.normal)),
         approachDistance = state.normal.distanceTo(shipNormal) * RADIUS;
-      if (approachDistance <= 3.25) {
+      if (approachDistance <= 3.9) {
         shipApproach = false;
         move.x = move.y = 0;
         host.dataset.shipPhase = "nearby";

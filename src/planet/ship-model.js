@@ -5,7 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 export const SHIP_SURFACE_OFFSET = 1.3;
 
 const SHIP_MODEL_URL = "/models/parchar-spacecraft.glb";
-const SHIP_MODEL_LENGTH = 5.8;
+const SHIP_MODEL_LENGTH = 8.6;
 
 export function loadTravelShipAsset() {
   return new GLTFLoader().loadAsync(SHIP_MODEL_URL);
