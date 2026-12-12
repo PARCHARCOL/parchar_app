@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const EVENT_WEIGHTS = Object.freeze({
   view: 0.25,
   route: 5,

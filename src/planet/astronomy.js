@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 // Reference names and stellar classes; Parchar coordinates and planets are fictional.
 import catalog from "../../lib/planet-name-catalog.json";
 import identity from "../../lib/planet-identity";

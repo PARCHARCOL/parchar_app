@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RADIUS, PLAYER_RADIUS, PALETTES } from "./spec";
@@ -24,7 +24,11 @@ import { createCareActions } from "./care-actions";
 import { stellarExposure } from "./astronomy";
 import { bubblePlacement } from "./avatar-bubble";
 import { createWorldObjects } from "./world-objects";
-import { createTravelShip, SHIP_SURFACE_OFFSET } from "./ship-model.js";
+import {
+  createTravelShip,
+  loadTravelShipAsset,
+  SHIP_SURFACE_OFFSET,
+} from "./ship-model.js";
 import { createTakeoffTrail } from "./takeoff-trail";
 import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
 
@@ -60,7 +64,17 @@ export async function createPlanet(
     "Planeta de Parchar en tres dimensiones",
   );
   renderer.domElement.setAttribute("role", "img");
-  const astronautAsset = await loadAstronautAsset(renderer).catch(() => null);
+  const [astronautAsset, shipAsset] = await Promise.all([
+    loadAstronautAsset(renderer).catch(() => null),
+    landed
+      ? loadTravelShipAsset().catch((error) => {
+          console.error("Parchar spacecraft asset could not be loaded", error);
+          return null;
+        })
+      : Promise.resolve(null),
+  ]);
+  if (landed && !shipAsset)
+    onError("No se pudo cargar el modelo 3D de la nave. Revisa tu conexión e inténtalo de nuevo.");
   const gl = renderer.getContext(),
     debug = gl.getExtension("WEBGL_debug_renderer_info"),
     software =
@@ -132,7 +146,7 @@ export async function createPlanet(
     stage = makeStage(scene, textures, layout, { ground: style.ground }, style),
     avatar = makeExplorer(),
     pet = makeCompanion(),
-    dockedShip = landed ? createTravelShip() : null,
+    dockedShip = landed && shipAsset ? createTravelShip(shipAsset) : null,
     dockNormal = landed
       ? chooseLandingNormal(layout)
       : new THREE.Vector3(0, 1, 0),
@@ -256,7 +270,7 @@ export async function createPlanet(
     targetEye = new THREE.Vector3(),
     currentLook = new THREE.Vector3(),
     approachCross = new THREE.Vector3();
-  if (landed && walker.locate(dockNormal.toArray())) {
+  if (landed && dockedShip && walker.locate(dockNormal.toArray())) {
     state = walker.step(1 / 60, { x: 0, y: 0 }, false);
     const avatarTangent = state.normal
       .clone()
@@ -741,7 +755,7 @@ export async function createPlanet(
       const eased = progress * progress * (3 - 2 * progress);
       dockedShip.position
         .copy(shipNormal)
-        .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET + eased * 56);
+        .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET * dockedShipScale + eased * 56);
       dockedShip.quaternion.slerpQuaternions(
         shipDeparture.from,
         shipDeparture.to,

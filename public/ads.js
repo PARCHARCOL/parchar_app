@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const adBanner = document.querySelector(".ad-banner");
 adBanner?.classList.add("ad-compact");
 const publicFixedNav = document.querySelector(

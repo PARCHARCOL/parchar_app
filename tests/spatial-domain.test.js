@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const vm = require("node:vm");

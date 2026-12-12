@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import { Matrix4, Vector3, Color } from "three";
 import { RADIUS } from "./spec";
 export function createHorizonCuller(meshes, props, colorize) {

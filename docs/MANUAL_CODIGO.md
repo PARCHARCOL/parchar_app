@@ -1,4 +1,4 @@
-<!-- Copyright (c) JOSIDA. Parchar source attribution. -->
+<!-- Copyright (c) JOSIDIA. Parchar source attribution. -->
 # Manual de funcionamiento del codigo de Parchar
 
 Este manual explica como iniciar, comprobar, compilar y desplegar la aplicacion, y donde vive cada parte del sistema. Es una guia de mantenimiento del repositorio, no una garantia legal ni una firma digital.
@@ -41,9 +41,9 @@ Consulta `docs/planet.md`, `docs/planet-care-and-astronomy.md`, `docs/creative-w
 
 ## Atribucion e integridad
 
-Las fuentes propias mantenidas llevan la declaracion `JOSIDA`. `docs/CODIGO_SHA256.txt` enumera sus huellas SHA-256 y las de `package.json`/`render.yaml`; permite detectar cambios respecto al manifiesto. No se firman librerias de terceros, dependencias, modelos, recursos visuales ni bundles generados: conservan sus licencias y atribuciones originales. El modelo de astronauta esta protegido adicionalmente por la prueba de hash existente.
+Las fuentes propias mantenidas llevan la declaracion `JOSIDIA`. `docs/CODIGO_SHA256.txt` enumera sus huellas SHA-256 y las de `package.json`/`render.yaml`; permite detectar cambios respecto al manifiesto. No se firman librerias de terceros, dependencias, modelos, recursos visuales ni bundles generados: conservan sus licencias y atribuciones originales. El modelo de astronauta esta protegido adicionalmente por la prueba de hash existente.
 
-Una etiqueta de autoria y una huella SHA-256 no prueban por si solas quien escribio el codigo ni constituyen firma digital. No hay una clave criptografica privada de JOSIDA configurada en Git. Ademas, `package.json` declara la licencia MIT; esta atribucion no modifica sus permisos ni condiciones.
+Una etiqueta de autoria y una huella SHA-256 no prueban por si solas quien escribio el codigo ni constituyen firma digital. No hay una clave criptografica privada de JOSIDIA configurada en Git. Ademas, `package.json` declara la licencia MIT; esta atribucion no modifica sus permisos ni condiciones.
 
 ## Actualizacion automatica del manual
 
@@ -53,12 +53,12 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 ## Registro automatico
 
-<!-- BEGIN JOSIDA REGISTRY -->
+<!-- BEGIN JOSIDIA REGISTRY -->
 
-- Firma de atribucion declarada: **JOSIDA**. Fuentes marcadas: **177**.
+- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **177**.
 - Entradas con huella SHA-256 (fuentes y configuracion): **179**.
-- SHA-256 de CODIGO_SHA256.txt: a72097dac6ebfe7ca75d0fe51536aa33ceecd111f7b7ed03d07a755c29e1e915.
+- SHA-256 de CODIGO_SHA256.txt: d71afc8095de1665e8481366ba5f5a8ac07305b3c256eeb65e27c574979ee997.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 
-<!-- END JOSIDA REGISTRY -->
+<!-- END JOSIDIA REGISTRY -->

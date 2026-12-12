@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const PARCHAR_DEFAULT_LOGO =
   "/assets/parchar-logo.png";
 

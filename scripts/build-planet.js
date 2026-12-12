@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const path = require("node:path"),
   fs = require("node:fs/promises"),
   zlib = require("node:zlib"),

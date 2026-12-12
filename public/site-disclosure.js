@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const siteDisclosureText = "Parchar te ayuda a descubrir sitios. Su aparición en la app no implica una recomendación ni una certificación de seguridad o calidad. Los servicios, cuando se ofrecen, son prestados directamente por cada establecimiento.";
 
 window.renderSiteDisclosure = () => `

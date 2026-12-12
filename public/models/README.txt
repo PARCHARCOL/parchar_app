@@ -17,3 +17,13 @@ unchanged unless a new model version is deliberately reviewed and approved.
 
 The earlier `astronaut-lod1.glb` remains in this directory as an unused legacy
 asset. The procedural astronaut is retained only as a fallback if loading fails.
+
+Parchar spacecraft
+
+File: parchar-spacecraft.glb
+Source: supplied by the Parchar project owner and included unchanged.
+The planet scene loads this model for landed visits. Its imported mesh and PBR
+materials are preserved; Parchar adds only the exhaust effect and connects the
+existing landing, boarding, disembarking and takeoff controls.
+The approved file is pinned by SHA-256 in tests/planet-ship.test.js. Keep it
+unchanged unless a replacement is deliberately reviewed and approved.

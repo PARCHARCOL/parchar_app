@@ -1,4 +1,4 @@
-# Copyright (c) JOSIDA. Parchar source attribution.
+# Copyright (c) JOSIDIA. Parchar source attribution.
 $ErrorActionPreference = "SilentlyContinue"
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path

@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import rules from "../../lib/spatial-rules.js";
 export const { TOPICS, CITIES, LIFETIMES } = rules;
 export const BOARD = { width: 3040, height: 3700 };

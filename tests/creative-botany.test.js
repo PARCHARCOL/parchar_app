@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 test('foliage atlas has six textured transparent species in a bounded download',async()=>{
   const sharp=require('sharp'),file=path.join(__dirname,'../public/assets/creative-world/forest-foliage-v1.webp');

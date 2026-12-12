@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import { SECTOR_SIZE, ORBIT_RADII } from "./worlds";
 const EPOCH = Date.UTC(2026, 11, 1);
 // Shared clock and stable IDs: visual orbits do not move ownership coordinates.

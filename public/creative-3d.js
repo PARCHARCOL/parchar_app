@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 window.Creative3D = {
   create(viewport, callbacks) {
     let engine, failed = false, active = true, pending = [];

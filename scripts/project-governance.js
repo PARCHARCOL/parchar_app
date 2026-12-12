@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -7,9 +7,9 @@ const { execFileSync } = require("node:child_process");
 const root = path.resolve(__dirname, "..");
 const manualPath = "docs/MANUAL_CODIGO.md";
 const manifestPath = "docs/CODIGO_SHA256.txt";
-const marker = "Copyright (c) JOSIDA. Parchar source attribution.";
-const beginMarker = "<!-- BEGIN JOSIDA REGISTRY -->";
-const endMarker = "<!-- END JOSIDA REGISTRY -->";
+const marker = "Copyright (c) JOSIDIA. Parchar source attribution.";
+const beginMarker = "<!-- BEGIN JOSIDIA REGISTRY -->";
+const endMarker = "<!-- END JOSIDIA REGISTRY -->";
 const codeExtensions = new Set([
   ".js", ".jsx", ".cjs", ".mjs", ".ts", ".tsx", ".css", ".html",
   ".ps1", ".cmd", ".bat", ".sh",
@@ -73,7 +73,7 @@ function addHeader(file, source) {
     const doctype = text.match(/^\uFEFF?\s*<!doctype html[^>]*>\s*/i);
     if (doctype) return Buffer.from(text.slice(0, doctype[0].length) + `${header}\n` + text.slice(doctype[0].length));
   }
-  if ([".ps1", ".sh"].includes(extension)) {
+  if ([".ps1", ".sh"].includes(extension) || file === ".githooks/pre-commit") {
     const prefix = text.match(/^\uFEFF?#![^\r\n]*(?:\r?\n)?/);
     if (prefix) return Buffer.from(text.slice(0, prefix[0].length) + `${header}\n` + text.slice(prefix[0].length));
   }
@@ -129,7 +129,7 @@ function manualRegistry(manifest, stagedOnly) {
   return [
     beginMarker,
     "",
-    `- Firma de atribucion declarada: **JOSIDA**. Fuentes marcadas: **${manifest.codeCount}**.`,
+    `- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **${manifest.codeCount}**.`,
     `- Entradas con huella SHA-256 (fuentes y configuracion): **${manifest.entryCount}**.`,
     "- SHA-256 de CODIGO_SHA256.txt: " + manifestHash + ".",
     "- Referencia: version del repositorio que se esta verificando.",
@@ -141,11 +141,11 @@ function manualRegistry(manifest, stagedOnly) {
 
 function assertAttribution(files, stagedOnly) {
   const missing = files.filter((file) => isOwnedCode(file) && !getContents(file, stagedOnly).toString("utf8").includes(marker));
-  if (missing.length) throw new Error(`Falta la firma JOSIDA en:\n${missing.join("\n")}\nEjecuta npm run authorship:stamp y prepara los archivos.`);
+  if (missing.length) throw new Error(`Falta la firma JOSIDIA en:\n${missing.join("\n")}\nEjecuta npm run authorship:stamp y prepara los archivos.`);
   const packageJson = JSON.parse(getContents("package.json", stagedOnly).toString("utf8"));
-  if (packageJson.author !== "JOSIDA") throw new Error('package.json debe declarar "author": "JOSIDA".');
+  if (packageJson.author !== "JOSIDIA") throw new Error('package.json debe declarar "author": "JOSIDIA".');
   const render = getContents("render.yaml", stagedOnly).toString("utf8");
-  if (!render.includes(marker)) throw new Error("render.yaml no tiene la atribucion JOSIDA.");
+  if (!render.includes(marker)) throw new Error("render.yaml no tiene la atribucion JOSIDIA.");
 }
 
 function updateFiles(stagedOnly) {
@@ -159,7 +159,7 @@ function updateFiles(stagedOnly) {
   const current = fs.readFileSync(manualFile, "utf8");
   const start = current.indexOf(beginMarker);
   const end = current.indexOf(endMarker);
-  if (start < 0 || end < start) throw new Error(`${manualPath} debe contener los marcadores de registro JOSIDA.`);
+  if (start < 0 || end < start) throw new Error(`${manualPath} debe contener los marcadores de registro JOSIDIA.`);
   const block = manualRegistry(manifest, stagedOnly);
   const updated = current.slice(0, start) + block + current.slice(end + endMarker.length);
   fs.writeFileSync(manualFile, updated, "utf8");
@@ -178,7 +178,7 @@ function check() {
   if (start < 0 || end < start) throw new Error(`${manualPath} no contiene el registro generado.`);
   const actualBlock = manualOnDisk.slice(start, end + endMarker.length);
   if (actualBlock !== manualRegistry(expected, false)) throw new Error(`${manualPath} esta desactualizado. Ejecuta npm run manual:update.`);
-  console.log(`Gobernanza verificada: JOSIDA, ${expected.codeCount} fuentes firmadas, ${expected.entryCount} huellas sincronizadas.`);
+  console.log(`Gobernanza verificada: JOSIDIA, ${expected.codeCount} fuentes firmadas, ${expected.entryCount} huellas sincronizadas.`);
 }
 
 const mode = process.argv[2];

@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import React, { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,

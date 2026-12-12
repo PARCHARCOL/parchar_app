@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 ﻿const SESSION_KEY = "parchar_client_session";
 
 const registerForm = document.querySelector("#client-register-form");

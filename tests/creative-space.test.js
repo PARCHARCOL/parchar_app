@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs");
 const space = require("../public/creative-space");
 test("forest scale, bounded ground cover and a carved river remain coherent", () => {

@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import * as THREE from "three";
 import { SECTOR_SIZE } from "./worlds";
 import { assignJourneyLanes, pointOnJourney } from "./travel-path";

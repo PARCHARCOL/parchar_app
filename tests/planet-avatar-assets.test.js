@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const test = require("node:test"),
   assert = require("node:assert/strict"),
   crypto = require("node:crypto"),
@@ -27,7 +27,7 @@ test("the rigged astronaut loads before the planet is shown and is shared by vis
   assert.match(scene, /makeExplorer\(\)/);
   assert.match(scene, /host\.dataset\.avatarModel = astronautActive/);
   assert.match(scene, /astronautAsset && upgradeExplorer\(avatar, astronautAsset\)/);
-  assert.match(scene, /await loadAstronautAsset\(renderer\)/);
+  assert.match(scene, /loadAstronautAsset\(renderer\)\.catch/);
   assert.match(scene, /upgradeExplorer\(model, astronautAsset\)/);
   assert.match(runtime, /parchar-astronaut\.glb/);
   assert.match(runtime, /parchar-uniform-patch/);

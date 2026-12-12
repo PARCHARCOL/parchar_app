@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const toneStorageKey = "parchar-background-tone";
 const readingScaleStorageKey = "parchar-reading-scale-v1";
 const standardDesignStorageKey = "parchar-standard-design-v1";

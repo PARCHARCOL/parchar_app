@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import { session } from "../spatial-wall/domain";
 export { session };
 export async function planetApi(path, options = {}) {

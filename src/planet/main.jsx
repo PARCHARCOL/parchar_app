@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";

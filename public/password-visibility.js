@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 (() => {
   const fields = document.querySelectorAll('input[type="password"]');
   fields.forEach((input, index) => {

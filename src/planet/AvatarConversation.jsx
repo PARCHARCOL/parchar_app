@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import React, { useRef, useState, useCallback } from "react";
 import { LockKeyhole, Maximize2, X } from "lucide-react";
 import PrivateChat from "./PrivateChat";

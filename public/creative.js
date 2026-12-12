@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 (() => {
   const $ = (selector) => document.querySelector(selector);
   const renderer = window.CreativeRender;

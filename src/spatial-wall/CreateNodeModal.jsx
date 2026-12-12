@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import React, { useState } from "react";
 import { Send, Save, LogIn } from "lucide-react";
 import Modal from "./Modal";

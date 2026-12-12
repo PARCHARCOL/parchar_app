@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import { REFERENCE_STARS, galaxyForSector } from "./astronomy";
 import identity from "../../lib/planet-identity";
 const { worldHash: hash, planetName, planetReference, systemName } = identity;

@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const test = require("node:test"),
   assert = require("node:assert/strict"),
   { buildSync } = require("esbuild"),
@@ -21,52 +21,82 @@ function loadModule(file) {
   return ctx.module.exports;
 }
 
-test("travel ship is a detailed white twin-engine shuttle with a working comet exhaust", () => {
-  const { createTravelShip } = loadModule("ship-model.js"),
-    ship = createTravelShip(),
-    meshes = [],
+test("JOSIDIA attribution keeps the pre-commit interpreter line first", () => {
+  const root = path.resolve(__dirname, ".."),
+    hook = fs.readFileSync(path.join(root, ".githooks/pre-commit"), "utf8"),
+    governance = fs.readFileSync(path.join(root, "scripts/project-governance.js"), "utf8");
+  assert.match(hook, /^#!\/bin\/sh\r?\n# Copyright \(c\) JOSIDIA/);
+  assert.match(governance, /file === "\.githooks\/pre-commit"/);
+});
+
+test("travel ship uses the supplied spacecraft model unchanged with a comet exhaust", () => {
+  const THREE = require("three"),
+    { createTravelShip, SHIP_SURFACE_OFFSET } = loadModule("ship-model.js"),
+    source = new THREE.Group(),
+    sourceMaterial = new THREE.MeshStandardMaterial({ color: "#cc5522", roughness: 0.35 }),
+    hull = new THREE.Mesh(new THREE.BoxGeometry(8, 2, 10), sourceMaterial),
+    landingGear = new THREE.Group();
+  hull.name = "Fuselaje_Principal";
+  source.add(hull);
+  landingGear.name = "Tren_Aterrizaje_Trasero_Izquierdo";
+  landingGear.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.2), sourceMaterial));
+  source.add(landingGear);
+
+  const ship = createTravelShip({ scene: source }),
+    model = ship.getObjectByName("parchar-spacecraft-glb"),
     flame = ship.getObjectByName("comet-fire-tail"),
-    core = ship.getObjectByName("comet-fire-core");
-  assert.equal(ship.name, "parchar-twin-engine-shuttle");
-  ship.traverse((part) => {
-    if (part.isMesh) meshes.push(part);
-  });
-  assert.ok(meshes.length > 40);
-  assert.ok(ship.getObjectByName("spacecraft-main-fuselage").material.color.getHex() > 0xc0c0c0);
-  assert.ok(ship.getObjectByName("spacecraft-cockpit-glass").material.color.getHex() < 0x203040);
-  assert.ok(!ship.getObjectByName("spacecraft-reference-sprite"));
-  for (const name of [
-    "spacecraft-main-fuselage",
-    "spacecraft-armored-belly",
-    "spacecraft-cockpit-glass",
-    "spacecraft-cockpit-titanium-rim",
-    "spacecraft-wing-left",
-    "spacecraft-wing-right",
-    "spacecraft-engine-pod-left",
-    "spacecraft-engine-pod-right",
-    "spacecraft-rear-entry",
-    "spacecraft-boarding-ramp",
-    "spacecraft-engine-casing",
-    "spacecraft-engine-nozzle",
-    "spacecraft-landing-leg-left",
-    "spacecraft-landing-leg-right",
-    "spacecraft-landing-leg-rear",
-  ])
-    assert.ok(ship.getObjectByName(name), `missing 3D ship part ${name}`);
-  assert.ok(flame?.isMesh && core?.isMesh);
+    core = ship.getObjectByName("comet-fire-core"),
+    head = ship.getObjectByName("comet-fire-head");
+  assert.equal(ship.name, "parchar-user-spacecraft");
+  assert.ok(model && model !== source);
+  assert.ok(ship.getObjectByName("Fuselaje_Principal"));
+  assert.notEqual(ship.getObjectByName("Fuselaje_Principal").material.color.getHex(), 0xffffff);
+  assert.ok(flame?.isMesh && core?.isMesh && head?.isMesh);
   assert.ok(flame.geometry.getAttribute("color"));
   assert.ok(flame.geometry.index.count > 1000);
   assert.equal(ship.userData.enginePower, 0);
   assert.equal(flame.parent.visible, false);
-  assert.equal(ship.getObjectByName("spacecraft-boarding-ramp").visible, true);
-  assert.equal(ship.getObjectByName("spacecraft-landing-leg-left").visible, true);
+  assert.ok(Math.abs(ship.position.y) < 1e-6);
+  assert.ok(Math.abs(SHIP_SURFACE_OFFSET - 1.3) < 1e-6);
+  assert.ok(ship.userData.modelScale > 0);
   ship.userData.setEnginePower(1);
   assert.equal(ship.userData.enginePower, 1);
   assert.equal(flame.parent.visible, true);
   assert.ok(flame.parent.scale.z > 1);
-  assert.equal(ship.getObjectByName("spacecraft-boarding-ramp").visible, false);
-  assert.equal(ship.getObjectByName("spacecraft-landing-leg-left").visible, false);
-  assert.ok(ship.getObjectByName("spacecraft-nozzle-igniter").material.opacity > 0);
+  assert.equal(ship.getObjectByName("Tren_Aterrizaje_Trasero_Izquierdo").visible, false);
+  ship.userData.setEnginePower(0);
+  assert.equal(ship.getObjectByName("Tren_Aterrizaje_Trasero_Izquierdo").visible, true);
+});
+
+test("approved spacecraft GLB keeps its geometry, materials and cached model name", () => {
+  const root = path.resolve(__dirname, ".."),
+    model = fs.readFileSync(path.join(root, "public/models/parchar-spacecraft.glb")),
+    worker = fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"),
+    hash = require("node:crypto").createHash("sha256").update(model).digest("hex");
+  assert.equal(model.toString("utf8", 0, 4), "glTF");
+  assert.equal(model.readUInt32LE(4), 2);
+  assert.equal(model.readUInt32LE(8), model.length);
+  assert.equal(hash, "c30dcb844f1ea0a108a1d1cee483e4934aff95d513d6e8fea6a58c54b3d44d9e");
+  const jsonLength = model.readUInt32LE(12),
+    asset = JSON.parse(model.toString("utf8", 20, 20 + jsonLength)),
+    names = asset.nodes.map(({ name }) => name);
+  for (const name of [
+    "Caza_Estelar_Root",
+    "Fuselaje_Principal",
+    "Cupula_Cabina_Marco",
+    "Cupula_Cabina_Cristal",
+    "Motor_Izquierdo",
+    "Motor_Derecho",
+    "Ala_Izquierda",
+    "Ala_Derecha",
+    "Tren_Aterrizaje_Delantero",
+  ])
+    assert.ok(names.includes(name), `missing imported spacecraft node ${name}`);
+  assert.ok(asset.materials.length >= 2);
+  assert.ok(asset.materials[0].pbrMetallicRoughness.baseColorTexture);
+  assert.equal((asset.animations || []).length, 0);
+  assert.match(worker, /parchar-shell-v277/);
+  assert.match(worker, /models\/parchar-spacecraft\.glb/);
 });
 
 test("takeoff leaves a bounded glowing trail along the ship path", () => {
@@ -138,7 +168,8 @@ test("astronaut walk cycle uses measured human-like limb motion", () => {
 test("landing controls keep the vessel visible and support board, disembark and takeoff", () => {
   const scene = fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"),
     view = fs.readFileSync(path.join(__dirname, "../src/planet/PlanetView.jsx"), "utf8");
-  assert.match(scene, /landed \? createTravelShip\(\) : null/);
+  assert.match(scene, /landed && shipAsset \? createTravelShip\(shipAsset\) : null/);
+  assert.match(scene, /loadTravelShipAsset\(\)/);
   assert.match(scene, /function boardShip\(\)/);
   assert.match(scene, /function disembarkShip\(\)/);
   assert.match(scene, /function departShip\(onFinish\)/);
@@ -153,7 +184,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /dockedShipScale = small \? 0\.72 : 0\.92/);
   assert.match(scene, /part\.isMesh \|\| part\.isSprite/);
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
-  assert.match(scene, /if \(landed && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
+  assert.match(scene, /if \(landed && dockedShip && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
   assert.match(scene, /if \(landed\) \{\s*orbit\.enabled = false;\s*walkCamera\(\);\s*camera\.position\.copy\(targetEye\)/);
   assert.match(scene, /liftBasis = new THREE\.Matrix4\(\)\.makeBasis\(liftRight, dockForward, shipNormal\)/);
   assert.match(scene, /walker\.addObstacle\(landingShipObstacle\(shipNormal, dockedShipScale\)\)/);
@@ -165,7 +196,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(view, /Caminando hacia la nave/);
   assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.46\)/);
   assert.match(scene, /duration: 2800/);
-  assert.match(scene, /eased \* 56/);
+  assert.match(scene, /SHIP_SURFACE_OFFSET \* dockedShipScale \+ eased \* 56/);
   assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position, now\)/);
   assert.match(scene, /takeoffTrail\?\.clear\(\)/);
   assert.match(scene, /setEnginePower\(0\.1 \+ eased \* 0\.9\)/);

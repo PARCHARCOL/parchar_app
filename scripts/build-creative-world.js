@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const sharp = require("sharp");

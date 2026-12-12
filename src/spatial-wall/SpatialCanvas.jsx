@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import Panzoom from "@panzoom/panzoom";
 import {

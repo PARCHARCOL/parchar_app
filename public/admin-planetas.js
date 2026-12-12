@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 (() => {
   const form = document.querySelector("#planet-admin-form"),
     fields = document.querySelector("#planet-admin-fields"),

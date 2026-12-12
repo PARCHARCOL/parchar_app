@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copyright (c) JOSIDA. Parchar source attribution.
+# Copyright (c) JOSIDIA. Parchar source attribution.
 set -eu
 node scripts/project-governance.js --update-staged
 git add -- docs/MANUAL_CODIGO.md docs/CODIGO_SHA256.txt

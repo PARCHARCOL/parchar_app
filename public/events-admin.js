@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 (() => {
   const panel = document.querySelector("#admin-events-section");
   const form = document.querySelector("#events-admin-form");

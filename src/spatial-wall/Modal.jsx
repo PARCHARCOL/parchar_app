@@ -1,4 +1,4 @@
-/* Copyright (c) JOSIDA. Parchar source attribution. */
+/* Copyright (c) JOSIDIA. Parchar source attribution. */
 import React, { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 export default function Modal({ title, onClose, children, wide = false }) {
