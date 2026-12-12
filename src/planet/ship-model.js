@@ -5,12 +5,34 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 export const SHIP_SURFACE_OFFSET = 1.3;
 
 const SHIP_MODEL_URL = "/models/parchar-spacecraft-trellis.glb";
-const SHIP_MODEL_LENGTH = 8.6;
+export const SHIP_MODEL_LENGTH = 12.8;
 // Align the reconstruction's X-length axis with +Z; its aft end maps to -Z.
 const SHIP_SOURCE_ORIENTATION = new THREE.Matrix4().makeRotationY(Math.PI / 2);
 
-export function loadTravelShipAsset() {
-  return new GLTFLoader().loadAsync(SHIP_MODEL_URL);
+export function loadTravelShipAsset(renderer) {
+  return new GLTFLoader().loadAsync(SHIP_MODEL_URL).then((asset) => {
+    const anisotropy = Math.min(
+      8,
+      renderer?.capabilities?.getMaxAnisotropy?.() || 1,
+    );
+    asset.scene.traverse((part) => {
+      if (!part.isMesh) return;
+      for (const material of [].concat(part.material || [])) {
+        material.metalness = Math.min(material.metalness, 0.12);
+        for (const texture of new Set([
+          material.map,
+          material.metalnessMap,
+          material.roughnessMap,
+          material.normalMap,
+        ])) {
+          if (!texture) continue;
+          texture.anisotropy = anisotropy;
+          texture.needsUpdate = true;
+        }
+      }
+    });
+    return asset;
+  });
 }
 
 function makeCometPlume(length, radius, phase, paletteColors) {

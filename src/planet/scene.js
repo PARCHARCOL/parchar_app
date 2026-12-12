@@ -47,7 +47,7 @@ export async function createPlanet(
   },
 ) {
   const small = host.clientWidth < 700,
-    dockedShipScale = small ? 0.86 : 1,
+    dockedShipScale = 1,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({
     antialias: !small,
@@ -67,7 +67,7 @@ export async function createPlanet(
   const [astronautAsset, shipAsset] = await Promise.all([
     loadAstronautAsset(renderer).catch(() => null),
     landed
-      ? loadTravelShipAsset().catch((error) => {
+      ? loadTravelShipAsset(renderer).catch((error) => {
           console.error("Parchar spacecraft asset could not be loaded", error);
           return null;
         })
@@ -284,8 +284,8 @@ export async function createPlanet(
       .copy(shipNormal)
       .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET * dockedShipScale);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
-    if (!walker.locate(shipNormal.toArray(), 0.46))
-      walker.locate(dockNormal.toArray(), 0.58);
+    if (!walker.locate(shipNormal.toArray(), 0.25))
+      walker.locate(dockNormal.toArray(), 0.33);
     state = walker.step(1 / 60, { x: 0, y: 0 }, false);
     dockForward
       .copy(state.normal)
@@ -547,9 +547,9 @@ export async function createPlanet(
   function setQuality(value) {
     quality = ["auto", "low", "high"].includes(value) ? value : "auto";
     low = quality === "low" || (quality === "auto" && software);
-    renderer.setPixelRatio(
-      Math.min(devicePixelRatio || 1, low ? 0.65 : small ? 1 : 1.25),
-    );
+    const pixelRatio =
+      quality === "low" ? 0.65 : low ? 0.95 : 1.25;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatio));
     renderer.shadowMap.enabled = !low;
     onQuality(low ? "Ligero" : "Detalle adaptable");
     resize();
@@ -782,7 +782,7 @@ export async function createPlanet(
           .clone()
           .addScaledVector(state.normal, -shipNormal.dot(state.normal)),
         approachDistance = state.normal.distanceTo(shipNormal) * RADIUS;
-      if (approachDistance <= 3.9) {
+      if (approachDistance <= 4) {
         shipApproach = false;
         move.x = move.y = 0;
         host.dataset.shipPhase = "nearby";

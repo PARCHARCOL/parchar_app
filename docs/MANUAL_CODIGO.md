@@ -24,7 +24,7 @@ Este manual explica como iniciar, comprobar, compilar y desplegar la aplicacion,
 
 ## Nave del universo
 
-La escena carga `public/models/parchar-spacecraft-trellis.glb` desde `src/planet/ship-model.js`. Es una reconstruccion 3D gratuita a partir de una sola vista de referencia; no recupera detalles invisibles ni garantiza una copia exacta del diseño. El GLB original PG-0847 permanece en `public/models/parchar-spacecraft.glb` como respaldo. La nave activa se orienta, escala y conecta al efecto de cola de cometa y a los controles existentes de aterrizaje, abordaje y despegue. El archivo de 7,6 MB no se precarga al abrir la app: el service worker lo guarda despues de su primera descarga al visitar el planeta.
+La escena carga `public/models/parchar-spacecraft-trellis.glb` desde `src/planet/ship-model.js`. Es una reconstruccion 3D gratuita a partir de una sola vista de referencia; no recupera detalles invisibles ni garantiza una copia exacta del diseño. La nave conserva los mapas WebP originales de 2048 px, usa filtrado anisotropico y material pintado, y se configura a 12,8 m de largo para superar claramente al astronauta de 2,08 m, tambien en celular. Al aterrizar, el astronauta inicia a 4,5 m de la nave y el boton de aproximacion lo acerca antes de abordar. La calidad automatica conserva mas resolucion que el modo Ligero manual. El GLB original PG-0847 permanece en `public/models/parchar-spacecraft.glb` como respaldo. La nave activa se orienta y conecta al efecto de cola de cometa y a los controles existentes de aterrizaje, abordaje y despegue. El archivo de 8,6 MB no se precarga al abrir la app: el service worker lo guarda despues de su primera descarga al visitar el planeta.
 
 ## Flujo de una solicitud
 
@@ -61,7 +61,7 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 - Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **177**.
 - Entradas con huella SHA-256 (fuentes y configuracion): **179**.
-- SHA-256 de CODIGO_SHA256.txt: 031a74f490f77920d94a7898d514c9654c36a1efa3780c7d7f3150aa208f0e78.
+- SHA-256 de CODIGO_SHA256.txt: ee2c167e8919768ef9255a9e7c4f070dd376b615bbf73af7bf45800d553661f8.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

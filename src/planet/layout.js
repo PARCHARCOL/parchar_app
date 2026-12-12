@@ -104,7 +104,7 @@ export function landingShipObstacle(normal, scale = 1) {
   return {
     normal: normal.toArray(),
     height: 1.35 * scale,
-    radius: 2.9 * scale,
+    radius: 3.05 * scale,
   };
 }
 

@@ -81,7 +81,7 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.equal(ship.getObjectByName("pata trasera -1").visible, true);
 });
 
-test("active TRELLIS spacecraft GLB loads from cache while the original PG-0847 stays preserved", () => {
+test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the original PG-0847 stays preserved", async () => {
   const root = path.resolve(__dirname, ".."),
     model = fs.readFileSync(path.join(root, "public/models/parchar-spacecraft-trellis.glb")),
     original = fs.readFileSync(path.join(root, "public/models/parchar-spacecraft.glb")),
@@ -100,13 +100,45 @@ test("active TRELLIS spacecraft GLB loads from cache while the original PG-0847 
   assert.equal(asset.accessors[primitive.indices].count / 3, 189259);
   assert.equal(positionBounds.count, 152985);
   assert.ok(positionBounds.max[0] - positionBounds.min[0] > positionBounds.max[2] - positionBounds.min[2]);
-  assert.deepEqual(asset.images.map(({ mimeType }) => mimeType), ["image/jpeg", "image/jpeg"]);
-  assert.equal(asset.extensionsUsed, undefined);
-  assert.equal(asset.extensionsRequired, undefined);
-  assert.match(worker, /parchar-shell-v280/);
+  assert.deepEqual(asset.images.map(({ mimeType }) => mimeType), ["image/webp", "image/webp"]);
+  assert.deepEqual(asset.extensionsUsed, ["EXT_texture_webp"]);
+  assert.deepEqual(asset.extensionsRequired, ["EXT_texture_webp"]);
+  const binary = model.subarray(20 + jsonLength + 8),
+    imageSizes = await Promise.all(
+      asset.images.map(async (image) => {
+        const view = asset.bufferViews[image.bufferView],
+          data = binary.subarray(view.byteOffset, view.byteOffset + view.byteLength),
+          metadata = await require("sharp")(data).metadata();
+        return [metadata.width, metadata.height];
+      }),
+    );
+  assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
+  assert.match(worker, /parchar-shell-v281/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
   assert.match(worker, /cache\.put\(request, responseCopy\)/);
   assert.match(worker, /models\/parchar-spacecraft\.glb/);
+});
+
+test("ship scale stays larger than the walking astronaut and textures use anisotropic filtering", () => {
+  const model = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8"),
+    scene = fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"),
+    astronaut = fs.readFileSync(path.join(__dirname, "../src/planet/astronaut-runtime.js"), "utf8"),
+    assetFile = fs.readFileSync(path.join(__dirname, "../public/models/parchar-spacecraft-trellis.glb")),
+    jsonLength = assetFile.readUInt32LE(12),
+    gltf = JSON.parse(assetFile.toString("utf8", 20, 20 + jsonLength)),
+    bounds = gltf.accessors[gltf.meshes[0].primitives[0].attributes.POSITION],
+    { SHIP_MODEL_LENGTH } = loadModule("ship-model.js"),
+    scaledShipHeight =
+      ((bounds.max[1] - bounds.min[1]) * SHIP_MODEL_LENGTH) /
+      (bounds.max[0] - bounds.min[0]);
+  assert.match(model, /SHIP_MODEL_LENGTH = 12\.8/);
+  assert.match(model, /texture\.anisotropy = anisotropy/);
+  assert.match(model, /material\.metalness = Math\.min\(material\.metalness, 0\.12\)/);
+  assert.match(scene, /dockedShipScale = 1/);
+  assert.match(scene, /quality === "low" \? 0\.65 : low \? 0\.95 : 1\.25/);
+  assert.ok(scaledShipHeight > 2.08 * 1.5);
+  assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.25\)/);
+  assert.match(astronaut, /2\.08 \/ sourceHeight/);
 });
 
 test("takeoff leaves a bounded glowing trail along the ship path", () => {
@@ -179,7 +211,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   const scene = fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"),
     view = fs.readFileSync(path.join(__dirname, "../src/planet/PlanetView.jsx"), "utf8");
   assert.match(scene, /landed && shipAsset \? createTravelShip\(shipAsset\) : null/);
-  assert.match(scene, /loadTravelShipAsset\(\)/);
+  assert.match(scene, /loadTravelShipAsset\(renderer\)/);
   assert.match(scene, /function boardShip\(\)/);
   assert.match(scene, /function disembarkShip\(\)/);
   assert.match(scene, /function departShip\(onFinish\)/);
@@ -191,7 +223,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(view, />\s*Despegar\s*</);
   assert.match(scene, /chooseLandingNormal\(layout\)/);
   assert.match(scene, /dockedShip\.scale\.setScalar\(dockedShipScale\)/);
-  assert.match(scene, /dockedShipScale = small \? 0\.86 : 1/);
+  assert.match(scene, /dockedShipScale = 1/);
   assert.match(scene, /distance = landed \? 6\.5 : 5\.4/);
   assert.match(scene, /part\.isMesh \|\| part\.isSprite/);
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
@@ -201,12 +233,12 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /walker\.addObstacle\(landingShipObstacle\(shipNormal, dockedShipScale\)\)/);
   assert.match(scene, /state\.normal\.distanceTo\(shipNormal\) \* RADIUS > 4\.2/);
   assert.match(scene, /shipApproach = true/);
-  assert.match(scene, /approachDistance <= 3\.9/);
+  assert.match(scene, /approachDistance <= 4/);
   assert.match(scene, /move\.x = THREE\.MathUtils\.clamp\(-angle/);
   assert.match(scene, /onShipPhase\("nearby"\)/);
   assert.match(view, /Caminando hacia la nave/);
   assert.match(scene, /shipNormal\.copy\(dockNormal\)/);
-  assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.46\)/);
+  assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.25\)/);
   assert.match(scene, /duration: 2800/);
   assert.match(scene, /SHIP_SURFACE_OFFSET \* dockedShipScale \+ eased \* 56/);
   assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position, now\)/);
