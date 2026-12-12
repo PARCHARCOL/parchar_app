@@ -22,6 +22,10 @@ Este manual explica como iniciar, comprobar, compilar y desplegar la aplicacion,
 - `scripts/` construye bundles y recursos derivados. Los artefactos resultantes se guardan en `public/`; no se editan a mano: se modifica su fuente y se ejecuta el build correspondiente.
 - `tests/` contiene comprobaciones automatizadas. `docs/` conserva guias funcionales por modulo.
 
+## Nave del universo
+
+La escena carga `public/models/parchar-spacecraft-trellis.glb` desde `src/planet/ship-model.js`. Es una reconstruccion 3D gratuita a partir de una sola vista de referencia; no recupera detalles invisibles ni garantiza una copia exacta del diseño. El GLB original PG-0847 permanece en `public/models/parchar-spacecraft.glb` como respaldo. La nave activa se orienta, escala y conecta al efecto de cola de cometa y a los controles existentes de aterrizaje, abordaje y despegue. El archivo de 7,6 MB no se precarga al abrir la app: el service worker lo guarda despues de su primera descarga al visitar el planeta.
+
 ## Flujo de una solicitud
 
 1. El navegador carga una pagina de `public/` y su CSS/JavaScript.
@@ -57,7 +61,7 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 - Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **177**.
 - Entradas con huella SHA-256 (fuentes y configuracion): **179**.
-- SHA-256 de CODIGO_SHA256.txt: 26f73a20e731553ca9b2ca30e608c5dc6c45cbb8312b93efe70e044c3e447d8d.
+- SHA-256 de CODIGO_SHA256.txt: 031a74f490f77920d94a7898d514c9654c36a1efa3780c7d7f3150aa208f0e78.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

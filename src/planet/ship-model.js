@@ -4,8 +4,10 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 
-const SHIP_MODEL_URL = "/models/parchar-spacecraft.glb";
+const SHIP_MODEL_URL = "/models/parchar-spacecraft-trellis.glb";
 const SHIP_MODEL_LENGTH = 8.6;
+// Align the reconstruction's X-length axis with +Z; its aft end maps to -Z.
+const SHIP_SOURCE_ORIENTATION = new THREE.Matrix4().makeRotationY(Math.PI / 2);
 
 export function loadTravelShipAsset() {
   return new GLTFLoader().loadAsync(SHIP_MODEL_URL);
@@ -84,13 +86,16 @@ export function createTravelShip(asset) {
   const ship = new THREE.Group();
   ship.name = "parchar-user-spacecraft";
 
-  const model = asset.scene.clone(true),
-    sourceBounds = new THREE.Box3().setFromObject(model),
+  const model = asset.scene.clone(true);
+  model.quaternion.setFromRotationMatrix(SHIP_SOURCE_ORIENTATION);
+  model.updateMatrixWorld(true);
+  const sourceBounds = new THREE.Box3().setFromObject(model),
     sourceSize = sourceBounds.getSize(new THREE.Vector3()),
-    modelScale = SHIP_MODEL_LENGTH / Math.max(sourceSize.z, sourceSize.x);
+    modelScale = SHIP_MODEL_LENGTH / sourceSize.z;
   model.name = "parchar-spacecraft-glb";
   model.scale.setScalar(modelScale);
   model.position.y = -SHIP_SURFACE_OFFSET - sourceBounds.min.y * modelScale;
+  model.updateMatrixWorld(true);
   model.traverse((part) => {
     if (part.isMesh) {
       part.castShadow = true;
@@ -99,15 +104,28 @@ export function createTravelShip(asset) {
     }
   });
   ship.add(model);
+  ship.updateMatrixWorld(true);
 
   const landingGear = [];
   model.traverse((part) => {
-    if (part.name.startsWith("Tren_Aterrizaje_")) landingGear.push(part);
+    const name = part.name.toLowerCase();
+    if (name.includes("pata") || /^pie(?:\s|$)/.test(name)) landingGear.push(part);
   });
 
   const plume = new THREE.Group();
   plume.name = "spacecraft-comet-exhaust";
-  plume.position.set(0, 0.5, -3.55);
+  const exhaustPoints = [];
+  model.traverse((part) => {
+    if (/^tobera trasera\b/i.test(part.name))
+      exhaustPoints.push(ship.worldToLocal(part.getWorldPosition(new THREE.Vector3())));
+  });
+  const exhaustZ = exhaustPoints.length
+    ? exhaustPoints.reduce((sum, point) => sum + point.z, 0) / exhaustPoints.length
+    : sourceBounds.min.z * modelScale;
+  const exhaustY = exhaustPoints.length
+    ? exhaustPoints.reduce((sum, point) => sum + point.y, 0) / exhaustPoints.length
+    : 0;
+  plume.position.set(0, exhaustY, exhaustZ - 0.24);
   plume.visible = false;
   const outer = addPlumePart(
       plume,
@@ -160,7 +178,7 @@ export function createTravelShip(asset) {
   );
   cometHead.name = "comet-fire-head";
   plume.add(cometHead);
-  model.add(plume);
+  ship.add(plume);
 
   ship.userData.setEnginePower = (value) => {
     const power = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);

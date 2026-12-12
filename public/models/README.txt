@@ -20,10 +20,17 @@ asset. The procedural astronaut is retained only as a fallback if loading fails.
 
 Parchar spacecraft
 
-File: parchar-spacecraft.glb
-Source: supplied by the Parchar project owner and included unchanged.
-The planet scene loads this model for landed visits. Its imported mesh and PBR
-materials are preserved; Parchar adds only the exhaust effect and connects the
-existing landing, boarding, disembarking and takeoff controls.
-The approved file is pinned by SHA-256 in tests/planet-ship.test.js. Keep it
-unchanged unless a replacement is deliberately reviewed and approved.
+Active file: parchar-spacecraft-trellis.glb
+Source: free single-image TRELLIS.2 reconstruction of the Parchar owner's
+spacecraft reference, generated in the 3DValley viewer and optimized locally.
+It contains 189,259 triangles and two 1024px JPEG texture maps. It is an
+approximation from one view, not an exact reconstruction of the reference.
+Parchar aligns its long X axis with the +Z flight direction, scales the model,
+adds the existing comet exhaust, and keeps the landing, boarding, disembarking
+and takeoff controls. The 7.6 MB file is not precached at app startup; the
+service worker caches it after the first planet visit.
+
+Preserved source file: parchar-spacecraft.glb
+This is the PG-0847 GLB supplied by the Parchar project owner. It remains
+unchanged as a rollback asset and is not the active travel ship. Its SHA-256 is
+pinned in tests/planet-ship.test.js.
