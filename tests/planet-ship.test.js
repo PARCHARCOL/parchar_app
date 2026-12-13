@@ -149,9 +149,9 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v289/);
-  assert.match(planetPage, /planet\.bundle\.js\?v=64/);
-  assert.match(creativePage, /planet\.bundle\.js\?v=64/);
+  assert.match(worker, /parchar-shell-v290/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=65/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=65/);
   assert.match(planetPage, /planeta\.css\?v=21/);
   assert.match(creativePage, /planeta\.css\?v=21/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
@@ -184,7 +184,7 @@ test("ship scale stays larger than the walking astronaut and textures use anisot
   assert.match(scene, /dockedShipScale = 1/);
   assert.match(scene, /: 1\.45;/);
   assert.ok(scaledShipHeight > 2.08 * 1.5);
-  assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.25\)/);
+  assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.55\)/);
   assert.match(astronaut, /2\.08 \/ sourceHeight/);
 });
 
@@ -272,11 +272,12 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /chooseLandingNormal\(layout\)/);
   assert.match(scene, /dockedShip\.scale\.setScalar\(dockedShipScale\)/);
   assert.match(scene, /dockedShipScale = 1/);
+  assert.match(scene, /antialias: true/);
   assert.match(scene, /distance = landed \? \(small \? 11\.4 : 6\.5\) : 5\.4/);
   assert.match(scene, /distance \+ e\.deltaY \* 0\.006, 3\.2, 14/);
   assert.match(scene, /PerspectiveCamera\(small \? 62 : 55/);
   assert.match(scene, /quality === "low"\s*\?\s*1/);
-  assert.match(scene, /low\s*\?\s*1\s*:\s*1\.45/);
+  assert.match(scene, /low\s*\?\s*1\s*:\s*small\s*\?\s*2\s*:\s*1\.45/);
   assert.match(scene, /part\.isMesh \|\| part\.isSprite/);
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
   assert.match(scene, /if \(landed && dockedShip && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
@@ -290,12 +291,14 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /onShipPhase\("nearby"\)/);
   assert.match(view, /Caminando hacia la nave/);
   assert.match(scene, /shipNormal\.copy\(dockNormal\)/);
-  assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.25\)/);
+  assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.55\)/);
   assert.match(scene, /duration: 2800/);
   assert.match(scene, /SHIP_SURFACE_OFFSET \* dockedShipScale \+ eased \* 56/);
   assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position, now\)/);
   assert.match(scene, /takeoffTrail\?\.clear\(\)/);
   assert.match(scene, /setEnginePower\(0\.1 \+ eased \* 0\.9\)/);
+  const shipModel = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8");
+  assert.match(shipModel, /model\.scale\.set\(modelScale, modelScale, modelScale \* widthScale\)/);
   const app = fs.readFileSync(path.join(__dirname, "../src/planet/App.jsx"), "utf8");
   assert.match(app, /setLandedWorldId\(next\.id\)/);
   assert.match(app, /useState\(\(\) => fromHash\(\)\?\.id \|\| null\)/);
@@ -306,10 +309,13 @@ test("landing controls keep the vessel visible and support board, disembark and 
 test("walker can place the astronaut at a clear custom distance from the ship", () => {
   const THREE = require("three"),
     { createWalker } = loadModule("physics.js"),
+    { landingShipObstacle } = loadModule("layout.js"),
     walker = createWalker(),
     shipNormal = new THREE.Vector3(0, 1, 0);
-  assert.equal(walker.locate(shipNormal.toArray(), 0.46), true);
+  walker.addObstacle(landingShipObstacle(shipNormal));
+  assert.equal(walker.locate(shipNormal.toArray(), 0.55), true);
   const state = walker.step(1 / 60, { x: 0, y: 0 }, false),
     angle = Math.acos(THREE.MathUtils.clamp(state.normal.dot(shipNormal), -1, 1));
-  assert.ok(Math.abs(angle - 0.46) < 0.02);
+  assert.ok(Math.abs(angle - 0.55) < 0.02);
+  assert.ok(state.normal.distanceTo(shipNormal) * 18 > 4.01);
 });

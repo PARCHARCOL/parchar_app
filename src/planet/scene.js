@@ -50,7 +50,7 @@ export async function createPlanet(
     dockedShipScale = 1,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = new THREE.WebGLRenderer({
-    antialias: !small,
+    antialias: true,
     alpha: false,
     powerPreference: "high-performance",
   });
@@ -284,8 +284,8 @@ export async function createPlanet(
       .copy(shipNormal)
       .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET * dockedShipScale);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
-    if (!walker.locate(shipNormal.toArray(), 0.25))
-      walker.locate(dockNormal.toArray(), 0.33);
+    if (!walker.locate(shipNormal.toArray(), 0.55))
+      walker.locate(dockNormal.toArray(), 0.62);
     state = walker.step(1 / 60, { x: 0, y: 0 }, false);
     dockForward
       .copy(state.normal)
@@ -552,11 +552,13 @@ export async function createPlanet(
         ? 1
         : quality === "high"
           ? small
-            ? 1.5
+            ? 2
             : 1.75
           : low
             ? 1
-            : 1.45;
+            : small
+              ? 2
+              : 1.45;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatio));
     renderer.shadowMap.enabled = !low;
     onQuality(low ? "Ligero" : quality === "high" ? "Detalle alto" : "Detalle adaptable");
