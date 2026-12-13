@@ -31,7 +31,7 @@ test("JOSIDIA attribution keeps the pre-commit interpreter line first", () => {
 
 test("travel ship aligns reconstructed X-axis geometry with exhaust and retractable gear", () => {
   const THREE = require("three"),
-    { createTravelShip, SHIP_SURFACE_OFFSET } = loadModule("ship-model.js"),
+    { createTravelShip, SHIP_SURFACE_OFFSET, SHIP_NOSE_PITCH } = loadModule("ship-model.js"),
     source = new THREE.Group(),
     sourceMaterial = new THREE.MeshStandardMaterial({ color: "#cc5522", roughness: 0.35 }),
     hull = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 4), sourceMaterial),
@@ -65,6 +65,9 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.equal(flame.parent.visible, false);
   assert.ok(Math.abs(ship.position.y) < 1e-6);
   assert.ok(Math.abs(SHIP_SURFACE_OFFSET - 1.3) < 1e-6);
+  assert.ok(Math.abs(ship.userData.nosePitch - SHIP_NOSE_PITCH) < 1e-6);
+  assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion).y > 0);
+  assert.ok(Math.abs(flame.parent.rotation.x + SHIP_NOSE_PITCH) < 1e-6);
   assert.ok(ship.userData.modelScale > 0);
   ship.updateMatrixWorld(true);
   const modelSize = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
@@ -103,6 +106,7 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
   assert.deepEqual(asset.images.map(({ mimeType }) => mimeType), ["image/webp", "image/webp"]);
   assert.deepEqual(asset.extensionsUsed, ["EXT_texture_webp"]);
   assert.deepEqual(asset.extensionsRequired, ["EXT_texture_webp"]);
+  assert.equal(asset.asset.extras.parcharSurfaceFinishVersion, 1);
   const binary = model.subarray(20 + jsonLength + 8),
     imageSizes = await Promise.all(
       asset.images.map(async (image) => {
@@ -113,7 +117,7 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v283/);
+  assert.match(worker, /parchar-shell-v284/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
   assert.match(worker, /cache\.put\(request, responseCopy\)/);
   assert.match(worker, /models\/parchar-spacecraft\.glb/);
@@ -132,14 +136,15 @@ test("ship scale stays larger than the walking astronaut and textures use anisot
       ((bounds.max[1] - bounds.min[1]) * SHIP_MODEL_LENGTH) /
       (bounds.max[0] - bounds.min[0]);
   assert.match(model, /SHIP_MODEL_LENGTH = 12\.8/);
+  assert.match(model, /Math\.min\(\s*16,/);
   assert.match(model, /texture\.anisotropy = anisotropy/);
-  assert.match(model, /material\.color\.multiplyScalar\(1\.45\)/);
+  assert.match(model, /material\.color\.multiplyScalar\(1\.25\)/);
   assert.match(model, /material\.metalness = 0\.52/);
   assert.match(model, /material\.roughness = 0\.4/);
   assert.match(model, /createShipStudioEnvironment/);
   assert.match(model, /material\.envMapIntensity = 1\.25/);
   assert.match(scene, /dockedShipScale = 1/);
-  assert.match(scene, /quality === "low" \? 0\.65 : low \? 0\.95 : 1\.25/);
+  assert.match(scene, /: 1\.45;/);
   assert.ok(scaledShipHeight > 2.08 * 1.5);
   assert.match(scene, /walker\.locate\(shipNormal\.toArray\(\), 0\.25\)/);
   assert.match(astronaut, /2\.08 \/ sourceHeight/);

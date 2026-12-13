@@ -24,7 +24,9 @@ Este manual explica como iniciar, comprobar, compilar y desplegar la aplicacion,
 
 ## Nave del universo
 
-La escena carga `public/models/parchar-spacecraft-trellis.glb` desde `src/planet/ship-model.js`. Es una reconstruccion 3D gratuita a partir de una sola vista de referencia; no recupera detalles invisibles ni garantiza una copia exacta del diseño. La nave conserva los mapas WebP originales de 2048 px, usa filtrado anisotropico y un acabado metalizado satinado con mapa de reflejos de estudio liviano, aplicado solo a la nave; mantiene su geometria y texturas originales. Se configura a 12,8 m de largo para superar claramente al astronauta de 2,08 m, tambien en celular. Al aterrizar, el astronauta inicia a 4,5 m de la nave y el boton de aproximacion lo acerca antes de abordar. La calidad automatica conserva mas resolucion que el modo Ligero manual. El GLB original PG-0847 permanece en `public/models/parchar-spacecraft.glb` como respaldo. La nave activa se orienta y conecta al efecto de cola de cometa y a los controles existentes de aterrizaje, abordaje y despegue. El archivo de 8,6 MB no se precarga al abrir la app: el service worker lo guarda despues de su primera descarga al visitar el planeta.
+La escena carga `public/models/parchar-spacecraft-trellis.glb` desde `src/planet/ship-model.js`. Es una reconstruccion 3D gratuita a partir de una sola vista de referencia; no recupera detalles invisibles ni garantiza una copia exacta del diseño. Conserva la geometria y mapas WebP de 2048 px; el mapa de color recibe un tono beige-naranja y mayor nitidez, y el mapa metalico realza los bordes de los paneles. La nave usa filtrado anisotropico, reflejos de estudio livianos y acabado metalizado satinado. La trompa se inclina 5 grados hacia arriba y los limites del modelo vuelven a calcularse para mantener el tren de aterrizaje en el suelo. La nave mide 12,8 m de largo y supera claramente al astronauta de 2,08 m, tambien en celular. Al aterrizar, el astronauta inicia a 4,5 m de la nave y el boton de aproximacion lo acerca antes de abordar. La calidad automatica ofrece mas resolucion y reduce carga si cae el rendimiento; Detalle permite subirla manualmente. El GLB original PG-0847 permanece en `public/models/parchar-spacecraft.glb` como respaldo. La nave activa conserva el efecto de cola de cometa y los controles existentes de aterrizaje, abordaje y despegue. El GLB refinado pesa unos 9,2 MB y no se precarga al abrir la app: el service worker lo guarda despues de su primera descarga al visitar el planeta.
+
+Para refinar mapas de otra fuente sin cambiar la geometria, usa `node scripts/refine-spacecraft-textures.js <fuente.glb> <salida.glb>`. El proceso conserva las dimensiones, vuelve a empaquetar los buffer views y marca el acabado; no vuelve a procesar un modelo ya refinado.
 
 ## Flujo de una solicitud
 
@@ -59,9 +61,9 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 <!-- BEGIN JOSIDIA REGISTRY -->
 
-- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **177**.
-- Entradas con huella SHA-256 (fuentes y configuracion): **179**.
-- SHA-256 de CODIGO_SHA256.txt: 3077993a0394d54c4a0cca30b1ff9a2a14c0e2b0253a69b72e8e54121194fa74.
+- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **178**.
+- Entradas con huella SHA-256 (fuentes y configuracion): **180**.
+- SHA-256 de CODIGO_SHA256.txt: b105737a968a83387b3af6222c4b8037e5d255774e4308915a991fc7247d4c14.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

@@ -3,11 +3,16 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
+export const SHIP_NOSE_PITCH = 0.09;
 
 const SHIP_MODEL_URL = "/models/parchar-spacecraft-trellis.glb";
 export const SHIP_MODEL_LENGTH = 12.8;
 // Align the reconstruction's X-length axis with +Z; its aft end maps to -Z.
 const SHIP_SOURCE_ORIENTATION = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+const SHIP_LOCAL_PITCH = new THREE.Quaternion().setFromAxisAngle(
+  new THREE.Vector3(1, 0, 0),
+  -SHIP_NOSE_PITCH,
+);
 
 function createShipStudioEnvironment() {
   const width = 256,
@@ -50,7 +55,7 @@ function createShipStudioEnvironment() {
 export function loadTravelShipAsset(renderer) {
   return new GLTFLoader().loadAsync(SHIP_MODEL_URL).then((asset) => {
     const anisotropy = Math.min(
-      8,
+      16,
       renderer?.capabilities?.getMaxAnisotropy?.() || 1,
     ),
       studioEnvironment = createShipStudioEnvironment();
@@ -58,7 +63,7 @@ export function loadTravelShipAsset(renderer) {
       if (!part.isMesh) return;
       for (const material of [].concat(part.material || [])) {
         if (!material.userData.parcharMetalFinish) {
-          material.color.multiplyScalar(1.45);
+          material.color.multiplyScalar(1.25);
           material.userData.parcharMetalFinish = true;
         }
         material.metalness = 0.52;
@@ -156,7 +161,7 @@ export function createTravelShip(asset) {
   ship.name = "parchar-user-spacecraft";
 
   const model = asset.scene.clone(true);
-  model.quaternion.setFromRotationMatrix(SHIP_SOURCE_ORIENTATION);
+  model.quaternion.setFromRotationMatrix(SHIP_SOURCE_ORIENTATION).multiply(SHIP_LOCAL_PITCH);
   model.updateMatrixWorld(true);
   const sourceBounds = new THREE.Box3().setFromObject(model),
     sourceSize = sourceBounds.getSize(new THREE.Vector3()),
@@ -183,6 +188,7 @@ export function createTravelShip(asset) {
 
   const plume = new THREE.Group();
   plume.name = "spacecraft-comet-exhaust";
+  plume.rotation.x = -SHIP_NOSE_PITCH;
   const exhaustPoints = [];
   model.traverse((part) => {
     if (/^tobera trasera\b/i.test(part.name))
@@ -264,6 +270,7 @@ export function createTravelShip(asset) {
     });
   };
   ship.userData.modelScale = modelScale;
+  ship.userData.nosePitch = SHIP_NOSE_PITCH;
   ship.userData.setEnginePower(0);
   return ship;
 }

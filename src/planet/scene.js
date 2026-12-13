@@ -548,10 +548,18 @@ export async function createPlanet(
     quality = ["auto", "low", "high"].includes(value) ? value : "auto";
     low = quality === "low" || (quality === "auto" && software);
     const pixelRatio =
-      quality === "low" ? 0.65 : low ? 0.95 : 1.25;
+      quality === "low"
+        ? 0.65
+        : quality === "high"
+          ? small
+            ? 1.5
+            : 1.75
+          : low
+            ? 0.95
+            : 1.45;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatio));
     renderer.shadowMap.enabled = !low;
-    onQuality(low ? "Ligero" : "Detalle adaptable");
+    onQuality(low ? "Ligero" : quality === "high" ? "Detalle alto" : "Detalle adaptable");
     resize();
   }
   function updateActors(dt, t) {
