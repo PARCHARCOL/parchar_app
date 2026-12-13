@@ -76,6 +76,24 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.ok(Math.abs(modelSize.z - 12.8) < 0.01);
   assert.ok(Math.abs(modelSize.x - 12.8 / 1.35) < 0.01);
   assert.ok(Math.abs(modelSize.z / modelSize.x - 1.35) < 0.08);
+  const noseDeck = ship.getObjectByName("pg0847-armored-nose-deck"),
+    canopy = ship.getObjectByName("pg0847-raised-canopy-frame"),
+    canopyGlass = ship.getObjectByName("pg0847-smoked-canopy-glass"),
+    leftIntake = ship.getObjectByName("pg0847-intake-left-armored-rim"),
+    rightIntake = ship.getObjectByName("pg0847-intake-right-armored-rim"),
+    leftBounds = new THREE.Box3().setFromObject(leftIntake),
+    rightBounds = new THREE.Box3().setFromObject(rightIntake),
+    leftCenter = leftBounds.getCenter(new THREE.Vector3()),
+    rightCenter = rightBounds.getCenter(new THREE.Vector3());
+  assert.ok(noseDeck?.isMesh && noseDeck.geometry.getAttribute("position").count >= 180);
+  assert.ok(canopy?.isMesh && canopyGlass?.isMesh);
+  assert.equal(canopyGlass.material.color.getHexString(), "07131d");
+  assert.ok(leftIntake?.isMesh && rightIntake?.isMesh);
+  assert.ok(leftCenter.x < 0 && rightCenter.x > 0);
+  assert.ok(Math.abs(leftCenter.x + rightCenter.x) < 0.01);
+  assert.ok(Math.abs(leftCenter.y - rightCenter.y) < 0.01);
+  assert.ok(Math.abs(leftCenter.z - rightCenter.z) < 0.01);
+  assert.ok(leftBounds.max.z - leftBounds.min.z > 0.09);
   const exhaust = ship.getObjectByName("spacecraft-comet-exhaust");
   assert.ok(exhaust.position.z < -4);
   ship.userData.setEnginePower(1);
@@ -92,6 +110,8 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
     model = fs.readFileSync(path.join(root, "public/models/parchar-spacecraft-trellis.glb")),
     original = fs.readFileSync(path.join(root, "public/models/parchar-spacecraft.glb")),
     worker = fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"),
+    planetPage = fs.readFileSync(path.join(root, "public/planeta.html"), "utf8"),
+    creativePage = fs.readFileSync(path.join(root, "public/creative.html"), "utf8"),
     precache = worker.slice(0, worker.indexOf('self.addEventListener("install"')),
     originalHash = require("node:crypto").createHash("sha256").update(original).digest("hex");
   assert.equal(model.toString("utf8", 0, 4), "glTF");
@@ -120,7 +140,9 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v286/);
+  assert.match(worker, /parchar-shell-v287/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=62/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=62/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
   assert.doesNotMatch(precache, /parchar-spacecraft\.glb/);
   assert.match(worker, /cache\.put\(request, responseCopy\)/);

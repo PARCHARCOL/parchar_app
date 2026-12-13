@@ -155,6 +155,385 @@ function addPlumePart(parent, name, geometry, opacity) {
   return mesh;
 }
 
+function shipMaterial(source, color, { metalness = 0.72, roughness = 0.3 } = {}) {
+  const material = source?.clone?.() || new THREE.MeshStandardMaterial();
+  const envMap = source?.envMap || null;
+  material.map = null;
+  material.normalMap = null;
+  material.metalnessMap = null;
+  material.roughnessMap = null;
+  material.emissiveMap = null;
+  material.vertexColors = false;
+  material.color.set(color);
+  material.metalness = metalness;
+  material.roughness = roughness;
+  material.envMap = envMap;
+  material.envMapIntensity = Math.max(material.envMapIntensity || 0, 1.15);
+  material.side = THREE.DoubleSide;
+  material.needsUpdate = true;
+  return material;
+}
+
+function addFrontPart(parent, name, geometry, material) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = name;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  parent.add(mesh);
+  return mesh;
+}
+
+function polygonPath(points) {
+  const path = new THREE.Path();
+  path.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++)
+    path.lineTo(points[i][0], points[i][1]);
+  path.closePath();
+  return path;
+}
+
+function polygonShape(points) {
+  const shape = new THREE.Shape();
+  shape.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++)
+    shape.lineTo(points[i][0], points[i][1]);
+  shape.closePath();
+  return shape;
+}
+
+function createSurfaceSamplers(model) {
+  model.updateMatrixWorld(true);
+  const buildField = (vertices, triangles, axisX, axisY, axisValue, step = 0.2) => {
+      const bins = new Map();
+      for (let offset = 0; offset < triangles.length; offset += 3) {
+        const ia = triangles[offset] * 3, ib = triangles[offset + 1] * 3, ic = triangles[offset + 2] * 3,
+          ax = vertices[ia + axisX], ay = vertices[ia + axisY],
+          bx = vertices[ib + axisX], by = vertices[ib + axisY],
+          cx = vertices[ic + axisX], cy = vertices[ic + axisY],
+          area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (Math.abs(area) < 1e-9) continue;
+        const minX = Math.floor(Math.min(ax, bx, cx) / step),
+          maxX = Math.floor(Math.max(ax, bx, cx) / step),
+          minY = Math.floor(Math.min(ay, by, cy) / step),
+          maxY = Math.floor(Math.max(ay, by, cy) / step);
+        if ((maxX - minX + 1) * (maxY - minY + 1) > 4096) continue;
+        for (let x = minX; x <= maxX; x++) {
+          for (let y = minY; y <= maxY; y++) {
+            const key = x * 16384 + y;
+            if (!bins.has(key)) bins.set(key, []);
+            bins.get(key).push(offset);
+          }
+        }
+      }
+
+      return (x, y) => {
+        const candidates = bins.get(Math.floor(x / step) * 16384 + Math.floor(y / step));
+        if (!candidates) return null;
+        let highest = -Infinity;
+        for (const offset of candidates) {
+          const ia = triangles[offset] * 3, ib = triangles[offset + 1] * 3,
+            ic = triangles[offset + 2] * 3,
+            ax = vertices[ia + axisX], ay = vertices[ia + axisY],
+            bx = vertices[ib + axisX], by = vertices[ib + axisY],
+            cx = vertices[ic + axisX], cy = vertices[ic + axisY],
+            denominator = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+          if (Math.abs(denominator) < 1e-9) continue;
+          const wa = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / denominator,
+            wb = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / denominator,
+            wc = 1 - wa - wb;
+          if (wa < -0.001 || wb < -0.001 || wc < -0.001) continue;
+          const value =
+            wa * vertices[ia + axisValue] +
+            wb * vertices[ib + axisValue] +
+            wc * vertices[ic + axisValue];
+          highest = Math.max(highest, value);
+        }
+        return highest === -Infinity ? null : highest;
+      };
+    },
+    topFields = [], frontFields = [], vertex = new THREE.Vector3();
+  model.traverse((part) => {
+    const positions = part.isMesh && part.geometry?.getAttribute("position");
+    if (!positions) return;
+    const vertices = new Float32Array(positions.count * 3);
+    for (let i = 0; i < positions.count; i++) {
+      vertex.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld);
+      const offset = i * 3;
+      vertices[offset] = vertex.x;
+      vertices[offset + 1] = vertex.y;
+      vertices[offset + 2] = vertex.z;
+    }
+    const index = part.geometry.getIndex(),
+      triangles = index
+        ? index.array
+        : Uint32Array.from({ length: positions.count }, (_, i) => i);
+    topFields.push(buildField(vertices, triangles, 0, 2, 1));
+    frontFields.push(buildField(vertices, triangles, 0, 1, 2));
+  });
+
+  const topRaycaster = new THREE.Raycaster(),
+    frontRaycaster = new THREE.Raycaster(),
+    topDirection = new THREE.Vector3(0, -1, 0),
+    frontDirection = new THREE.Vector3(0, 0, -1),
+    topCache = new Map(),
+    frontCache = new Map(),
+    exactSurface = (cache, fields, raycaster, x, y, origin, direction, coordinate) => {
+      const key = `${x.toFixed(3)},${y.toFixed(3)}`;
+      if (cache.has(key)) return cache.get(key);
+      let value = null;
+      for (const field of fields) value = Math.max(value ?? -Infinity, field(x, y) ?? -Infinity);
+      if (value === -Infinity) {
+        raycaster.set(origin, direction);
+        const hit = raycaster.intersectObject(model, true)[0];
+        value = hit ? hit.point[coordinate] : null;
+      }
+      cache.set(key, value);
+      return value;
+    };
+
+  return {
+    top: (x, z) =>
+      exactSurface(topCache, topFields, topRaycaster, x, z, new THREE.Vector3(x, 12, z), topDirection, "y"),
+    front: (x, y) =>
+      exactSurface(frontCache, frontFields, frontRaycaster, x, y, new THREE.Vector3(x, y, 12), frontDirection, "z"),
+  };
+}
+
+function fitCanopyGeometry(geometry, surface, centerZ, { glass = false } = {}) {
+  geometry.rotateX(-Math.PI / 2);
+  const positions = geometry.getAttribute("position");
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), depth = positions.getY(i),
+      z = positions.getZ(i), y = surface.top(x, centerZ + z) ?? 0,
+      radius = Math.min(1, Math.hypot(x / 0.45, z / 0.69)),
+      rise = glass ? 0.06 + (1 - radius * radius) * 0.16 : 0.035 + depth;
+    positions.setXYZ(i, x, y + rise, centerZ + z);
+  }
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function placeFrontGeometry(geometry, centerX, centerY, centerZ, side = 1) {
+  const positions = geometry.getAttribute("position");
+  for (let i = 0; i < positions.count; i++) {
+    positions.setXYZ(
+      i,
+      centerX + side * positions.getX(i),
+      centerY + positions.getY(i),
+      centerZ + positions.getZ(i),
+    );
+  }
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createNoseDeckGeometry(surface) {
+  const profile = [
+      [2.55, 1.62],
+      [3.5, 1.48],
+      [4.4, 1.18],
+      [5.2, 0.82],
+      [6.18, 0.12],
+    ],
+    sections = profile.slice(0, -1).flatMap(([fromZ, fromWidth], i) => {
+      const [toZ, toWidth] = profile[i + 1];
+      return Array.from({ length: 4 }, (_, step) => {
+        const t = step / 4;
+        return [THREE.MathUtils.lerp(fromZ, toZ, t), THREE.MathUtils.lerp(fromWidth, toWidth, t)];
+      });
+    }).concat([profile[profile.length - 1]]),
+    across = [-1, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 1],
+    positions = [],
+    indices = [];
+
+  for (const [z, halfWidth] of sections) {
+    for (const ratio of across) {
+      const x = halfWidth * ratio, y = surface.top(x, z);
+      if (y === null) throw new Error("Unable to fit the spacecraft nose panel to the hull.");
+      positions.push(x, y + 0.035, z);
+    }
+  }
+  for (let row = 0; row < sections.length - 1; row++) {
+    for (let column = 0; column < across.length - 1; column++) {
+      const a = row * across.length + column,
+        b = a + across.length;
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createCanopy(shapePoints, openingPoints) {
+  const frameShape = polygonShape(shapePoints);
+  frameShape.holes.push(polygonPath(openingPoints));
+  const frame = new THREE.ExtrudeGeometry(frameShape, {
+    depth: 0.1,
+    bevelEnabled: true,
+    bevelSegments: 2,
+    bevelSize: 0.02,
+    bevelThickness: 0.025,
+    steps: 1,
+    curveSegments: 8,
+  });
+  const glass = new THREE.ShapeGeometry(polygonShape(openingPoints), 8);
+  return { frame, glass };
+}
+
+function createFrontIntakeGeometry() {
+  const outerPoints = [
+      [-0.57, -0.28],
+      [0.38, -0.28],
+      [0.65, -0.1],
+      [0.65, 0.12],
+      [0.42, 0.31],
+      [-0.49, 0.31],
+      [-0.68, 0.15],
+      [-0.68, -0.13],
+    ],
+    openingPoints = [
+      [-0.45, -0.18],
+      [0.31, -0.18],
+      [0.5, -0.06],
+      [0.5, 0.08],
+      [0.32, 0.2],
+      [-0.38, 0.2],
+      [-0.49, 0.1],
+      [-0.49, -0.08],
+    ],
+    outline = polygonShape(outerPoints);
+  outline.holes.push(polygonPath(openingPoints));
+  return {
+    frame: new THREE.ExtrudeGeometry(outline, {
+      depth: 0.1,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      bevelSize: 0.025,
+      bevelThickness: 0.018,
+      steps: 1,
+      curveSegments: 8,
+    }),
+    opening: new THREE.ShapeGeometry(polygonShape(openingPoints), 8),
+  };
+}
+
+function addFrontAssembly(ship, model, sourceMaterial) {
+  const surface = createSurfaceSamplers(model),
+    orangeMetal = shipMaterial(sourceMaterial, "#d48a45", {
+      metalness: 0.78,
+      roughness: 0.28,
+    }),
+    brightTitanium = shipMaterial(sourceMaterial, "#b9c0c1", {
+      metalness: 0.84,
+      roughness: 0.24,
+    }),
+    darkTitanium = shipMaterial(sourceMaterial, "#343c42", {
+      metalness: 0.78,
+      roughness: 0.3,
+    }),
+    glass = new THREE.MeshStandardMaterial({
+      color: "#07131d",
+      emissive: "#02090e",
+      emissiveIntensity: 0.5,
+      metalness: 0.12,
+      roughness: 0.24,
+      envMap: sourceMaterial?.envMap || null,
+      envMapIntensity: 0.22,
+      side: THREE.DoubleSide,
+    });
+
+  addFrontPart(ship, "pg0847-armored-nose-deck", createNoseDeckGeometry(surface), orangeMetal);
+
+  const canopyShape = [
+      [-0.48, -0.82],
+      [0.48, -0.82],
+      [0.62, -0.28],
+      [0.54, 0.55],
+      [0.31, 0.88],
+      [-0.31, 0.88],
+      [-0.54, 0.55],
+      [-0.62, -0.28],
+    ],
+    canopyOpening = [
+      [-0.36, -0.66],
+      [0.36, -0.66],
+      [0.45, -0.22],
+      [0.41, 0.46],
+      [0.23, 0.7],
+      [-0.23, 0.7],
+      [-0.41, 0.46],
+      [-0.45, -0.22],
+    ],
+    canopyGeometry = createCanopy(canopyShape, canopyOpening);
+  addFrontPart(
+    ship,
+    "pg0847-raised-canopy-frame",
+    fitCanopyGeometry(canopyGeometry.frame, surface, 4.72),
+    brightTitanium,
+  );
+  const canopyGlass = addFrontPart(
+    ship,
+    "pg0847-smoked-canopy-glass",
+    fitCanopyGeometry(canopyGeometry.glass, surface, 4.72, { glass: true }),
+    glass,
+  );
+  canopyGlass.position.set(0, 0.11, 0);
+
+  const canopySpineGeometry = fitCanopyGeometry(
+      new THREE.BoxGeometry(0.045, 0.035, 1.2),
+      surface,
+      4.72,
+      { glass: true },
+    ),
+    canopySpine = addFrontPart(
+      ship,
+      "pg0847-canopy-center-rail",
+      canopySpineGeometry,
+      darkTitanium,
+    );
+  canopySpine.position.set(0, 0.045, 0);
+
+  const intakeGeometry = createFrontIntakeGeometry();
+  for (const side of [-1, 1]) {
+    const centerX = side * 2.18, centerY = 1.08,
+      intakeName = side < 0 ? "left" : "right",
+      centerZ = (surface.front(centerX, centerY) ?? 2.9) + 0.035;
+    addFrontPart(
+      ship,
+      `pg0847-intake-${intakeName}-armored-rim`,
+      placeFrontGeometry(intakeGeometry.frame.clone(), centerX, centerY, centerZ, side),
+      brightTitanium,
+    );
+    addFrontPart(
+      ship,
+      `pg0847-intake-${intakeName}-shadow-cavity`,
+      placeFrontGeometry(intakeGeometry.opening.clone(), centerX, centerY, centerZ + 0.025, side),
+      darkTitanium,
+    );
+    for (let slot = 0; slot < 5; slot++) {
+      addFrontPart(
+        ship,
+        `pg0847-intake-${intakeName}-louver-${slot + 1}`,
+        placeFrontGeometry(
+          new THREE.BoxGeometry(0.88 - Math.abs(slot - 2) * 0.1, 0.028, 0.016),
+          centerX,
+          centerY - 0.2 + slot * 0.09,
+          centerZ + 0.055,
+          side,
+        ),
+        slot === 2 ? brightTitanium : darkTitanium,
+      );
+    }
+  }
+}
+
 export function createTravelShip(asset) {
   if (!asset?.scene) throw new Error("The Parchar spacecraft model is unavailable.");
 
@@ -184,6 +563,13 @@ export function createTravelShip(asset) {
   });
   ship.add(model);
   ship.updateMatrixWorld(true);
+
+  let frontMaterial = null;
+  model.traverse((part) => {
+    if (!frontMaterial && part.isMesh)
+      frontMaterial = Array.isArray(part.material) ? part.material[0] : part.material;
+  });
+  addFrontAssembly(ship, model, frontMaterial);
 
   const landingGear = [];
   model.traverse((part) => {
