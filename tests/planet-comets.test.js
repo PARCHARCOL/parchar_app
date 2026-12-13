@@ -120,33 +120,34 @@ test("every journey, including the local one, is rendered only as a bounded come
     started: 0,
     ends: 6000,
   }));
-  assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 33);
+  assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 13);
   const ship = scene.children.find((item) => item.name === "parchar-twin-engine-shuttle"),
     draws = scene.children.filter((item) => item.isInstancedMesh),
     dust = scene.children.find((item) => item.name === "parchar-comet-dust"),
     ribbon = scene.children.find((item) => item.name === "parchar-comet-ribbon");
   assert.equal(ship, undefined);
   assert.equal(draws.length, 2);
-  assert.equal(draws[0].count, 33);
-  assert.equal(draws[1].count, 33);
+  assert.equal(draws[0].count, 13);
+  assert.equal(draws[1].count, 13);
   assert.ok(dust.isPoints);
-  assert.equal(dust.geometry.drawRange.count, 33 * 18);
-  assert.equal(dust.geometry.getAttribute("position").count, 33 * 18);
+  assert.equal(dust.geometry.drawRange.count, 13 * 10);
+  assert.equal(dust.geometry.getAttribute("position").count, 13 * 10);
   assert.equal(dust.visible, true);
   assert.ok(ribbon.visible);
   assert.equal(ribbon.geometry.type, "BufferGeometry");
-  assert.equal(ribbon.geometry.drawRange.count, 33 * 56 * 4 * 6);
+  assert.equal(ribbon.geometry.drawRange.count, 13 * 56 * 8 * 6);
   const vertices = ribbon.geometry.getAttribute("position"),
     widthAt = (sample) =>
-      new THREE.Vector3().fromBufferAttribute(vertices, sample * 5).distanceTo(
-        new THREE.Vector3().fromBufferAttribute(vertices, sample * 5 + 4),
+      new THREE.Vector3().fromBufferAttribute(vertices, sample * 9).distanceTo(
+        new THREE.Vector3().fromBufferAttribute(vertices, sample * 9 + 8),
       );
   assert.ok(widthAt(0) < widthAt(48), "the plume fans out behind the nucleus");
   assert.ok(widthAt(40) > widthAt(0) * 3, "the tail reads as a plume rather than a uniform beam");
   assert.ok(widthAt(56) < widthAt(48) * 0.1, "the far end fades into a point instead of a flat cut");
   assert.equal(ribbon.material.vertexColors, true);
-  assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 33);
-  assert.ok(draws.slice(0, 2).every((mesh) => mesh.count <= 33));
+  assert.equal(vertices.count, 13 * 57 * 9);
+  assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 13);
+  assert.ok(draws.slice(0, 2).every((mesh) => mesh.count <= 13));
   assert.equal(comets.update(items, 7000, 0, 0, camera, "0"), 0);
   assert.ok(draws.every((mesh) => !mesh.visible && mesh.count === 0));
   assert.equal(ribbon.visible, false);

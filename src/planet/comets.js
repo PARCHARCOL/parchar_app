@@ -3,10 +3,11 @@ import * as THREE from "three";
 import { SECTOR_SIZE } from "./worlds";
 import { assignJourneyLanes, pointOnJourney } from "./travel-path";
 
-const LIMIT = 33,
-  DUST_PER_COMET = 18,
+// One local flight plus at most twelve nearby remote trails per viewer.
+const LIMIT = 13,
+  DUST_PER_COMET = 10,
   SEGMENTS = 56,
-  RIBBON_SIDES = 5,
+  RIBBON_SIDES = 9,
   RIBBON_VERTICES = (SEGMENTS + 1) * RIBBON_SIDES,
   RIBBON_INDICES = SEGMENTS * (RIBBON_SIDES - 1) * 6;
 
@@ -148,8 +149,8 @@ export function createComets(scene, halo) {
     dustPalette = ["#fff0cf", "#ffd28e", "#ff9a58", "#e96c47"].map(
       (color) => new THREE.Color(color),
     ),
-    lateral = [-1, -0.34, 0, 0.34, 1],
-    edgePower = [0.045, 0.38, 0.82, 0.38, 0.045];
+    lateral = [-1, -0.72, -0.45, -0.2, 0, 0.2, 0.45, 0.72, 1],
+    edgePower = [0.008, 0.035, 0.12, 0.42, 0.9, 0.42, 0.12, 0.035, 0.008];
   const local = (journey, p, sx, sz, out) => {
     pointOnJourney(
       journey.from,
@@ -203,7 +204,7 @@ export function createComets(scene, halo) {
           Math.min(1, progress / 0.025, (1 - progress) / 0.07),
         );
         tint.multiplyScalar(fade);
-        const radius = own ? 5.4 : 2.8;
+        const radius = own ? 6.8 : 2.8;
         temp.position.copy(pos);
         temp.quaternion.identity();
         temp.scale.setScalar(radius);
@@ -236,17 +237,15 @@ export function createComets(scene, halo) {
             previous = samples[Math.max(0, i - 1)],
             next = samples[Math.min(SEGMENTS, i + 1)],
             age = i / SEGMENTS,
+            flare = Math.pow(Math.max(0, Math.sin(Math.PI * age)), 0.58),
             width =
-              radius *
-                (0.14 + 2.3 * Math.pow(age, 0.78)) *
-                (1 - age * 0.1) *
-                Math.min(1, (1 - age) / 0.18) +
+              radius * (0.035 + 3.8 * flare) * Math.pow(1 - age, 0.24) +
               0.002,
             turbulence =
-              Math.sin(age * 13 + hash * 0.00001 + now * 0.0025) *
+              (Math.sin(age * 13 + hash * 0.00001 + now * 0.0025) * 0.3 +
+                Math.sin(age * 27 + hash * 0.00003 - now * 0.0018) * 0.11) *
               radius *
-              0.16 *
-              age;
+              Math.pow(age, 0.72);
           direction.copy(previous).sub(next);
           if (direction.lengthSq() < 1e-8) direction.set(0, 1, 0);
           else direction.normalize();
@@ -258,18 +257,26 @@ export function createComets(scene, halo) {
           centerTint
             .copy(colorTint)
             .lerp(whiteCore, Math.max(0, 1 - age / 0.12));
-          const tailFade = Math.pow(1 - age, 0.72) * fade;
+          const tailFade = Math.pow(1 - age, 0.56) * fade;
           for (let side = 0; side < RIBBON_SIDES; side++) {
             const vertex = vertexBase + i * RIBBON_SIDES + side,
-              offset = vertex * 3;
+              offset = vertex * 3,
+              edgeFlutter =
+                1 +
+                Math.sin(age * 31 + hash * 0.00002 + side * 1.7) *
+                  0.14 *
+                  Math.sin(Math.PI * age);
             positions[offset] =
-              point.x + right.x * (width * lateral[side] + turbulence);
+              point.x +
+              right.x * (width * lateral[side] * edgeFlutter + turbulence);
             positions[offset + 1] =
-              point.y + right.y * (width * lateral[side] + turbulence);
+              point.y +
+              right.y * (width * lateral[side] * edgeFlutter + turbulence);
             positions[offset + 2] =
-              point.z + right.z * (width * lateral[side] + turbulence);
+              point.z +
+              right.z * (width * lateral[side] * edgeFlutter + turbulence);
             const shade = edgePower[side] * tailFade,
-              color = side === 2 ? centerTint : colorTint;
+              color = side === 4 ? centerTint : colorTint;
             colors[offset] = color.r * shade;
             colors[offset + 1] = color.g * shade;
             colors[offset + 2] = color.b * shade;

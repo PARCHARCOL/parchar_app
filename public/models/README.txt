@@ -23,11 +23,12 @@ Parchar spacecraft
 Active file: parchar-spacecraft-trellis.glb
 Source: free single-image TRELLIS.2 reconstruction of the Parchar owner's
 spacecraft reference, generated in the 3DValley viewer and optimized locally.
-It contains 189,259 triangles and two 1024px JPEG texture maps. It is an
+It contains 189,259 triangles and two 2048px WebP texture maps. It is an
 approximation from one view, not an exact reconstruction of the reference.
 Parchar aligns its long X axis with the +Z flight direction, scales the model,
-adds the existing comet exhaust, and keeps the landing, boarding, disembarking
-and takeoff controls. The 7.6 MB file is not precached at app startup; the
+adds a raised cockpit with seat, instrument panels and maneuvering thruster
+cores, as well as the existing comet exhaust. It keeps the landing, boarding,
+disembarking and takeoff controls. The 8.8 MB file is not precached at app startup; the
 service worker caches it after the first planet visit.
 
 Preserved source file: parchar-spacecraft.glb

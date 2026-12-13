@@ -87,7 +87,16 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
     rightCenter = rightBounds.getCenter(new THREE.Vector3());
   assert.ok(noseDeck?.isMesh && noseDeck.geometry.getAttribute("position").count >= 180);
   assert.ok(canopy?.isMesh && canopyGlass?.isMesh);
-  assert.equal(canopyGlass.material.color.getHexString(), "07131d");
+  assert.equal(canopyGlass.material.color.getHexString(), "496d79");
+  assert.equal(canopyGlass.material.transparent, true);
+  assert.ok(ship.getObjectByName("pg0847-cockpit-seat-back")?.isMesh);
+  assert.ok(ship.getObjectByName("pg0847-cockpit-flight-console")?.isMesh);
+  assert.ok(ship.getObjectByName("pg0847-cockpit-left-display")?.isMesh);
+  const forwardGlass = ship.getObjectByName("pg0847-forward-cockpit-glass");
+  assert.ok(forwardGlass?.isMesh);
+  assert.equal(forwardGlass.material.transparent, true);
+  assert.ok(ship.getObjectByName("pg0847-forward-cockpit-monitor")?.isMesh);
+  assert.ok(ship.getObjectByName("pg0847-vector-core-left")?.isMesh);
   assert.ok(leftIntake?.isMesh && rightIntake?.isMesh);
   assert.ok(leftCenter.x < 0 && rightCenter.x > 0);
   assert.ok(Math.abs(leftCenter.x + rightCenter.x) < 0.01);
@@ -140,9 +149,9 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v287/);
-  assert.match(planetPage, /planet\.bundle\.js\?v=62/);
-  assert.match(creativePage, /planet\.bundle\.js\?v=62/);
+  assert.match(worker, /parchar-shell-v288/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=63/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=63/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
   assert.doesNotMatch(precache, /parchar-spacecraft\.glb/);
   assert.match(worker, /cache\.put\(request, responseCopy\)/);
@@ -169,6 +178,7 @@ test("ship scale stays larger than the walking astronaut and textures use anisot
   assert.match(model, /material\.roughness = 0\.4/);
   assert.match(model, /createShipStudioEnvironment/);
   assert.match(model, /material\.envMapIntensity = 1\.25/);
+  assert.match(model, /LinearMipmapLinearFilter/);
   assert.match(scene, /dockedShipScale = 1/);
   assert.match(scene, /: 1\.45;/);
   assert.ok(scaledShipHeight > 2.08 * 1.5);

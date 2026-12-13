@@ -878,7 +878,7 @@ export async function createPlanet(
         slow = fps < 24 ? slow + 0.8 : Math.max(0, slow - 0.8);
         if (slow > 5) {
           low = true;
-          renderer.setPixelRatio(0.65);
+          renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1));
           renderer.shadowMap.enabled = false;
           onQuality("Ligero automático");
           resize();

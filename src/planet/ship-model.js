@@ -80,6 +80,8 @@ export function loadTravelShipAsset(renderer) {
         ])) {
           if (!texture) continue;
           texture.anisotropy = anisotropy;
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
+          texture.magFilter = THREE.LinearFilter;
           texture.needsUpdate = true;
         }
       }
@@ -306,9 +308,26 @@ function fitCanopyGeometry(geometry, surface, centerZ, { glass = false } = {}) {
   for (let i = 0; i < positions.count; i++) {
     const x = positions.getX(i), depth = positions.getY(i),
       z = positions.getZ(i), y = surface.top(x, centerZ + z) ?? 0,
-      radius = Math.min(1, Math.hypot(x / 0.45, z / 0.69)),
-      rise = glass ? 0.06 + (1 - radius * radius) * 0.16 : 0.035 + depth;
+      radius = Math.min(1, Math.hypot(x / 0.52, z / 0.76)),
+      rise = glass
+        ? 0.1 + (1 - radius * radius) * 0.3
+        : 0.08 + depth + (1 - radius * radius) * 0.1;
     positions.setXYZ(i, x, y + rise, centerZ + z);
+  }
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function fitForwardWindow(geometry, surface, centerY, offset) {
+  const positions = geometry.getAttribute("position"),
+    fallback = surface.front(0, centerY) ?? 5.2;
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i),
+      y = positions.getY(i),
+      depth = positions.getZ(i),
+      z = surface.front(x, centerY + y) ?? fallback;
+    positions.setXYZ(i, x, centerY + y, z + depth + offset);
   }
   positions.needsUpdate = true;
   geometry.computeVertexNormals();
@@ -438,38 +457,67 @@ function addFrontAssembly(ship, model, sourceMaterial) {
       metalness: 0.78,
       roughness: 0.3,
     }),
-    glass = new THREE.MeshStandardMaterial({
-      color: "#07131d",
-      emissive: "#02090e",
-      emissiveIntensity: 0.5,
-      metalness: 0.12,
-      roughness: 0.24,
+    vectorCore = new THREE.MeshStandardMaterial({
+      color: "#073444",
+      emissive: "#14bde7",
+      emissiveIntensity: 1.4,
+      metalness: 0.58,
+      roughness: 0.22,
+    }),
+    glass = new THREE.MeshPhysicalMaterial({
+      color: "#496d79",
+      emissive: "#0b2630",
+      emissiveIntensity: 0.34,
+      metalness: 0.24,
+      roughness: 0.14,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
       envMap: sourceMaterial?.envMap || null,
-      envMapIntensity: 0.22,
+      envMapIntensity: 0.72,
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
       side: THREE.DoubleSide,
+    }),
+    cockpitStructure = new THREE.MeshStandardMaterial({
+      color: "#222a30",
+      metalness: 0.48,
+      roughness: 0.4,
+    }),
+    cockpitCushion = new THREE.MeshStandardMaterial({
+      color: "#121a20",
+      metalness: 0.12,
+      roughness: 0.68,
+    }),
+    cockpitDisplay = new THREE.MeshStandardMaterial({
+      color: "#092c38",
+      emissive: "#14bde7",
+      emissiveIntensity: 1.1,
+      metalness: 0.26,
+      roughness: 0.28,
     });
 
   addFrontPart(ship, "pg0847-armored-nose-deck", createNoseDeckGeometry(surface), orangeMetal);
 
   const canopyShape = [
-      [-0.48, -0.82],
-      [0.48, -0.82],
-      [0.62, -0.28],
-      [0.54, 0.55],
-      [0.31, 0.88],
-      [-0.31, 0.88],
-      [-0.54, 0.55],
-      [-0.62, -0.28],
+      [-0.54, -0.9],
+      [0.54, -0.9],
+      [0.69, -0.31],
+      [0.61, 0.61],
+      [0.35, 0.96],
+      [-0.35, 0.96],
+      [-0.61, 0.61],
+      [-0.69, -0.31],
     ],
     canopyOpening = [
-      [-0.36, -0.66],
-      [0.36, -0.66],
-      [0.45, -0.22],
-      [0.41, 0.46],
-      [0.23, 0.7],
-      [-0.23, 0.7],
-      [-0.41, 0.46],
-      [-0.45, -0.22],
+      [-0.41, -0.73],
+      [0.41, -0.73],
+      [0.51, -0.23],
+      [0.47, 0.51],
+      [0.27, 0.78],
+      [-0.27, 0.78],
+      [-0.47, 0.51],
+      [-0.51, -0.23],
     ],
     canopyGeometry = createCanopy(canopyShape, canopyOpening);
   addFrontPart(
@@ -485,6 +533,77 @@ function addFrontAssembly(ship, model, sourceMaterial) {
     glass,
   );
   canopyGlass.position.set(0, 0.11, 0);
+  canopyGlass.renderOrder = 3;
+
+  const forwardWindowCenterY = 1.16,
+    forwardWindowGeometry = createCanopy(
+      [
+        [-0.58, -0.31],
+        [0.58, -0.31],
+        [0.52, 0.16],
+        [0.28, 0.32],
+        [-0.28, 0.32],
+        [-0.52, 0.16],
+      ],
+      [
+        [-0.41, -0.23],
+        [0.41, -0.23],
+        [0.36, 0.11],
+        [0.2, 0.24],
+        [-0.2, 0.24],
+        [-0.36, 0.11],
+      ],
+    );
+  addFrontPart(
+    ship,
+    "pg0847-forward-cockpit-frame",
+    fitForwardWindow(
+      forwardWindowGeometry.frame,
+      surface,
+      forwardWindowCenterY,
+      0.035,
+    ),
+    brightTitanium,
+  );
+  const forwardGlass = addFrontPart(
+      ship,
+      "pg0847-forward-cockpit-glass",
+      fitForwardWindow(
+        forwardWindowGeometry.glass,
+        surface,
+        forwardWindowCenterY,
+        0.16,
+      ),
+      glass,
+    ),
+    cockpitMonitorZ =
+      (surface.front(0, forwardWindowCenterY) ?? 5.2) + 0.075,
+    cockpitMonitor = addFrontPart(
+      ship,
+      "pg0847-forward-cockpit-monitor",
+      new THREE.BoxGeometry(0.2, 0.11, 0.018),
+      cockpitDisplay,
+    );
+  forwardGlass.renderOrder = 4;
+  cockpitMonitor.position.set(0, forwardWindowCenterY, cockpitMonitorZ);
+
+  const cockpitY = surface.top(0, 4.72) ?? 0;
+  for (const [name, geometry, position, material] of [
+    ["seat-cushion", new THREE.BoxGeometry(0.52, 0.13, 0.42), [0, cockpitY + 0.13, 4.78], cockpitCushion],
+    ["seat-back", new THREE.BoxGeometry(0.5, 0.28, 0.13), [0, cockpitY + 0.3, 5.04], cockpitStructure],
+    ["head-rest", new THREE.BoxGeometry(0.3, 0.1, 0.12), [0, cockpitY + 0.43, 5.02], cockpitCushion],
+    ["flight-console", new THREE.BoxGeometry(0.74, 0.1, 0.28), [0, cockpitY + 0.09, 4.2], cockpitStructure],
+    ["left-display", new THREE.BoxGeometry(0.22, 0.018, 0.14), [-0.2, cockpitY + 0.151, 4.2], cockpitDisplay],
+    ["right-display", new THREE.BoxGeometry(0.22, 0.018, 0.14), [0.2, cockpitY + 0.151, 4.2], cockpitDisplay],
+  ]) {
+    const part = addFrontPart(
+      ship,
+      `pg0847-cockpit-${name}`,
+      geometry,
+      material,
+    );
+    part.position.set(...position);
+  }
 
   const canopySpineGeometry = fitCanopyGeometry(
       new THREE.BoxGeometry(0.045, 0.035, 1.2),
@@ -516,6 +635,18 @@ function addFrontAssembly(ship, model, sourceMaterial) {
       `pg0847-intake-${intakeName}-shadow-cavity`,
       placeFrontGeometry(intakeGeometry.opening.clone(), centerX, centerY, centerZ + 0.025, side),
       darkTitanium,
+    );
+    addFrontPart(
+      ship,
+      `pg0847-vector-core-${intakeName}`,
+      placeFrontGeometry(
+        new THREE.BoxGeometry(0.22, 0.13, 0.018),
+        centerX,
+        centerY,
+        centerZ + 0.046,
+        side,
+      ),
+      vectorCore,
     );
     for (let slot = 0; slot < 5; slot++) {
       addFrontPart(
