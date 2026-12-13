@@ -1,5 +1,5 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
-const CACHE_NAME = "parchar-shell-v284";
+const CACHE_NAME = "parchar-shell-v285";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [
@@ -42,7 +42,6 @@ const CORE_ASSETS = [
   "/assets/parchar-logo.png",
   "/assets/parchar-uniform-patch.webp",
   "/models/parchar-astronaut.glb",
-  "/models/parchar-spacecraft.glb",
   "/assets/spacecraft-orange-spherical.webp",
   "/assets/parchar-logo-home.png",
   "/assets/icons/parchar-pin.png",

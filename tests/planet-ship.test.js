@@ -117,10 +117,10 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v284/);
+  assert.match(worker, /parchar-shell-v285/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
+  assert.doesNotMatch(precache, /parchar-spacecraft\.glb/);
   assert.match(worker, /cache\.put\(request, responseCopy\)/);
-  assert.match(worker, /models\/parchar-spacecraft\.glb/);
 });
 
 test("ship scale stays larger than the walking astronaut and textures use anisotropic filtering", () => {
