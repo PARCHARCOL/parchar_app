@@ -76,7 +76,7 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
   assert.match(css, /@media \(min-width: 1100px\) \{ \.pl-universe \.pl-navigation-modes \{ top: 12px; \} \}/);
   assert.match(html, /planet\.bundle\.js\?v=\d+/);
-  assert.match(html, /planeta\.css\?v=20/);
+  assert.match(html, /planeta\.css\?v=21/);
   assert.match(html, /ads\.js\?v=121/);
   assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v\d+/);
 });

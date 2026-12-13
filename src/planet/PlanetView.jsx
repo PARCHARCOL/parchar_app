@@ -301,9 +301,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
               setShipNotice(
                 phase === "approaching"
                   ? "Caminando hacia la nave..."
-                  : phase === "nearby"
-                    ? "Ya estás junto a la nave. Pulsa Subir."
-                    : "",
+                  : "",
               );
             },
             onQuality: () => {},
@@ -418,6 +416,48 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
             <span>{BIOMES[world.biome].label}</span>
           </div>
         </div>
+        {landed && !settings && !social && !bag && !task && !avatarChat && !place && (
+          <div className="pl-header-ship-actions" role="group" aria-label="Acciones de nave">
+            {!aboard ? (
+              <button
+                className="pl-ship-command"
+                type="button"
+                title="Subir a la nave"
+                aria-label="Subir a la nave"
+                onClick={boardShip}
+              >
+                <Rocket size={17} />
+                Subir
+              </button>
+            ) : (
+              <>
+                <button
+                  className="pl-icon"
+                  type="button"
+                  title="Bajar de la nave"
+                  aria-label="Bajar de la nave"
+                  onClick={() => {
+                    engine.current?.disembarkShip();
+                    setAboard(false);
+                    setShipNotice("");
+                  }}
+                >
+                  <Footprints size={20} />
+                </button>
+                <button
+                  className="pl-icon"
+                  type="button"
+                  title="Despegar"
+                  aria-label="Despegar"
+                  disabled={departing}
+                  onClick={takeOff}
+                >
+                  <Rocket size={20} />
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <button
           className="pl-icon"
           data-guide="planet-wall"
@@ -447,6 +487,9 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
           <Settings2 size={22} />
         </button>
       </header>
+      {landed && shipNotice && !settings && !social && !bag && !task && !avatarChat && !place && (
+        <div className="pl-ship-status" role="status">{shipNotice}</div>
+      )}
       {ready && !error && (
         <>
           <div
@@ -478,40 +521,6 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
               Recorrer
             </button>
           </div>
-          {landed && !settings && !social && !bag && !task && !avatarChat && !place && (
-            <section className="pl-ship-console" aria-label="Nave aterrizada">
-              <div>
-                <strong>{aboard ? "A bordo de tu nave" : "Tu nave aterrizó"}</strong>
-                {shipNotice && <small role="status">{shipNotice}</small>}
-              </div>
-              <div className="pl-ship-actions">
-                {!aboard ? (
-                  <button type="button" onClick={boardShip}>
-                    <Rocket size={18} />
-                    Subir
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        engine.current?.disembarkShip();
-                        setAboard(false);
-                        setShipNotice("");
-                      }}
-                    >
-                      <Footprints size={18} />
-                      Bajar
-                    </button>
-                    <button type="button" onClick={takeOff} disabled={departing}>
-                      <Rocket size={18} />
-                      Despegar
-                    </button>
-                  </>
-                )}
-              </div>
-            </section>
-          )}
           <div className="pl-tools">
             <button
               className="pl-icon"

@@ -549,13 +549,13 @@ export async function createPlanet(
     low = quality === "low" || (quality === "auto" && software);
     const pixelRatio =
       quality === "low"
-        ? 0.65
+        ? 1
         : quality === "high"
           ? small
             ? 1.5
             : 1.75
           : low
-            ? 0.95
+            ? 1
             : 1.45;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatio));
     renderer.shadowMap.enabled = !low;

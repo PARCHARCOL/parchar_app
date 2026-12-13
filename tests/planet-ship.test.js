@@ -149,9 +149,11 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v288/);
-  assert.match(planetPage, /planet\.bundle\.js\?v=63/);
-  assert.match(creativePage, /planet\.bundle\.js\?v=63/);
+  assert.match(worker, /parchar-shell-v289/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=64/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=64/);
+  assert.match(planetPage, /planeta\.css\?v=21/);
+  assert.match(creativePage, /planeta\.css\?v=21/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
   assert.doesNotMatch(precache, /parchar-spacecraft\.glb/);
   assert.match(worker, /cache\.put\(request, responseCopy\)/);
@@ -262,16 +264,19 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /function departShip\(onFinish\)/);
   assert.match(scene, /dockedShip\.visible = true/);
   assert.match(scene, /function departShip\(onFinish\)[\s\S]*?dockedShip\.visible = false/);
-  assert.match(view, /aria-label="Nave aterrizada"/);
-  assert.match(view, />\s*Subir\s*</);
-  assert.match(view, />\s*Bajar\s*</);
-  assert.match(view, />\s*Despegar\s*</);
+  assert.match(view, /pl-header-ship-actions/);
+  assert.match(view, /aria-label="Subir a la nave"/);
+  assert.match(view, /aria-label="Bajar de la nave"/);
+  assert.match(view, /aria-label="Despegar"/);
+  assert.doesNotMatch(view, /pl-ship-console/);
   assert.match(scene, /chooseLandingNormal\(layout\)/);
   assert.match(scene, /dockedShip\.scale\.setScalar\(dockedShipScale\)/);
   assert.match(scene, /dockedShipScale = 1/);
   assert.match(scene, /distance = landed \? \(small \? 11\.4 : 6\.5\) : 5\.4/);
   assert.match(scene, /distance \+ e\.deltaY \* 0\.006, 3\.2, 14/);
   assert.match(scene, /PerspectiveCamera\(small \? 62 : 55/);
+  assert.match(scene, /quality === "low"\s*\?\s*1/);
+  assert.match(scene, /low\s*\?\s*1\s*:\s*1\.45/);
   assert.match(scene, /part\.isMesh \|\| part\.isSprite/);
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
   assert.match(scene, /if \(landed && dockedShip && walker\.locate\(dockNormal\.toArray\(\)\)\)/);
