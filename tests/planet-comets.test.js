@@ -102,7 +102,7 @@ test("remote clocks use server timestamps, not the viewer's timezone or wall clo
   assert.equal(remoteJourney({ ...row, endsAt: 100000 }, 102000, 500), null);
   assert.equal(remoteJourney({ ...row, toId: "evil" }, 102000, 500), null);
 });
-test("every journey, including the local one, is rendered only as a bounded comet", async () => {
+test("each viewer renders a capped number of comets with a short tail independent of route length", async () => {
   const THREE = await import("three"),
     { createComets } = load("comets.js"),
     scene = new THREE.Scene(),
@@ -120,23 +120,38 @@ test("every journey, including the local one, is rendered only as a bounded come
     started: 0,
     ends: 6000,
   }));
-  assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 13);
+  assert.equal(comets.update(items, 3000, 0, 0, camera, "0"), 5);
   const ship = scene.children.find((item) => item.name === "parchar-twin-engine-shuttle"),
     draws = scene.children.filter((item) => item.isInstancedMesh),
     dust = scene.children.find((item) => item.name === "parchar-comet-dust"),
     ribbon = scene.children.find((item) => item.name === "parchar-comet-ribbon");
   assert.equal(ship, undefined);
   assert.equal(draws.length, 2);
-  assert.equal(draws[0].count, 13);
-  assert.equal(draws[1].count, 13);
+  assert.equal(draws[0].count, 5);
+  assert.equal(draws[1].count, 5);
   assert.ok(dust.isPoints);
-  assert.equal(dust.geometry.drawRange.count, 13 * 10);
-  assert.equal(dust.geometry.getAttribute("position").count, 13 * 10);
+  assert.equal(dust.geometry.drawRange.count, 5 * 10);
+  assert.equal(dust.geometry.getAttribute("position").count, 5 * 10);
   assert.equal(dust.visible, true);
   assert.ok(ribbon.visible);
   assert.equal(ribbon.geometry.type, "BufferGeometry");
-  assert.equal(ribbon.geometry.drawRange.count, 13 * 56 * 8 * 6);
+  assert.equal(ribbon.geometry.drawRange.count, 5 * 56 * 8 * 6);
   const vertices = ribbon.geometry.getAttribute("position"),
+    cometTailLength = (slot) => {
+      let length = 0;
+      for (let segment = 1; segment <= 56; segment++) {
+        const current = new THREE.Vector3().fromBufferAttribute(
+            vertices,
+            slot * 57 * 9 + segment * 9 + 4,
+          ),
+          previous = new THREE.Vector3().fromBufferAttribute(
+            vertices,
+            slot * 57 * 9 + (segment - 1) * 9 + 4,
+          );
+        length += current.distanceTo(previous);
+      }
+      return length;
+    },
     widthAt = (sample) =>
       new THREE.Vector3().fromBufferAttribute(vertices, sample * 9).distanceTo(
         new THREE.Vector3().fromBufferAttribute(vertices, sample * 9 + 8),
@@ -145,10 +160,19 @@ test("every journey, including the local one, is rendered only as a bounded come
   assert.ok(widthAt(40) > widthAt(0) * 3, "the tail reads as a plume rather than a uniform beam");
   assert.ok(widthAt(56) < widthAt(48) * 0.1, "the far end fades into a point instead of a flat cut");
   assert.equal(ribbon.material.vertexColors, true);
-  assert.equal(vertices.count, 13 * 57 * 9);
-  assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 13);
-  assert.ok(draws.slice(0, 2).every((mesh) => mesh.count <= 13));
-  assert.equal(comets.update(items, 7000, 0, 0, camera, "0"), 0);
+  assert.equal(vertices.count, 5 * 57 * 9);
+  assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local"), 5);
+  assert.ok(cometTailLength(0) <= 95, "a remote tail stays within its fixed spatial cap");
+  assert.ok(draws.slice(0, 2).every((mesh) => mesh.count <= 5));
+  const shortTrip = { id: "short", from, to, started: 0, ends: 6000 },
+    longTrip = { id: "long", from, to: worldFromId("10:0:0"), started: 0, ends: 6000 };
+  assert.equal(comets.update([shortTrip], 3000, 0, 0, camera, "short"), 1);
+  const shortTailLength = cometTailLength(0);
+  assert.equal(comets.update([longTrip], 3000, 0, 0, camera, "long"), 1);
+  const longTailLength = cometTailLength(0);
+  assert.ok(shortTailLength > 175 && shortTailLength <= 185);
+  assert.ok(Math.abs(shortTailLength - longTailLength) < 8);
+  assert.equal(comets.update([], 7000, 0, 0, camera, "0"), 0);
   assert.ok(draws.every((mesh) => !mesh.visible && mesh.count === 0));
   assert.equal(ribbon.visible, false);
   assert.equal(ribbon.geometry.drawRange.count, 0);

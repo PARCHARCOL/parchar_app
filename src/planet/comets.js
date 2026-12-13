@@ -3,10 +3,13 @@ import * as THREE from "three";
 import { SECTOR_SIZE } from "./worlds";
 import { assignJourneyLanes, pointOnJourney } from "./travel-path";
 
-// One local flight plus at most twelve nearby remote trails per viewer.
-const LIMIT = 13,
+// Rendering stays fixed per viewer, regardless of how many trips are active.
+const LIMIT = 5,
   DUST_PER_COMET = 10,
   SEGMENTS = 56,
+  // Fixed world-space caps keep tails short on long interstellar routes.
+  LOCAL_TAIL_LENGTH = 180,
+  REMOTE_TAIL_LENGTH = 90,
   RIBBON_SIDES = 9,
   RIBBON_VERTICES = (SEGMENTS + 1) * RIBBON_SIDES,
   RIBBON_INDICES = SEGMENTS * (RIBBON_SIDES - 1) * 6;
@@ -129,6 +132,10 @@ export function createComets(scene, halo) {
     },
     temp = new THREE.Object3D(),
     pos = new THREE.Vector3(),
+    routeStart = new THREE.Vector3(),
+    routeEnd = new THREE.Vector3(),
+    previousPos = new THREE.Vector3(),
+    flightDirection = new THREE.Vector3(),
     direction = new THREE.Vector3(),
     towardCamera = new THREE.Vector3(),
     right = new THREE.Vector3(),
@@ -197,6 +204,15 @@ export function createComets(scene, halo) {
         if (!own && pos.distanceToSquared(camera.position) > 2800 * 2800)
           continue;
 
+        local(journey, 0, sx, sz, routeStart);
+        local(journey, 1, sx, sz, routeEnd);
+        local(journey, Math.max(0, progress - 0.003), sx, sz, previousPos);
+        flightDirection.copy(pos).sub(previousPos);
+        if (flightDirection.lengthSq() < 1e-8)
+          flightDirection.copy(routeEnd).sub(routeStart);
+        if (flightDirection.lengthSq() < 1e-8) flightDirection.set(0, 0, 1);
+        flightDirection.normalize();
+
         const hash = stableHash(journey.id);
         tint.set(own ? "#fff2d1" : palette[hash % palette.length]);
         const fade = Math.max(
@@ -219,17 +235,16 @@ export function createComets(scene, halo) {
         count++;
         if (!own) remoteCount++;
 
-        const span = own ? 0.28 : 0.2,
+        const tailLength = Math.min(
+            own ? LOCAL_TAIL_LENGTH : REMOTE_TAIL_LENGTH,
+            pos.distanceTo(routeStart),
+          ),
           vertexBase = ribbonCount * RIBBON_VERTICES,
           colorTint = ribbonTint.copy(fireTint).lerp(tint, 0.06);
         for (let i = 0; i <= SEGMENTS; i++) {
-          local(
-            journey,
-            Math.max(0, progress - (span * i) / SEGMENTS),
-            sx,
-            sz,
-            samples[i],
-          );
+          samples[i]
+            .copy(pos)
+            .addScaledVector(flightDirection, -(tailLength * i) / SEGMENTS);
         }
 
         for (let i = 0; i <= SEGMENTS; i++) {

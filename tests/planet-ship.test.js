@@ -149,9 +149,9 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v290/);
-  assert.match(planetPage, /planet\.bundle\.js\?v=65/);
-  assert.match(creativePage, /planet\.bundle\.js\?v=65/);
+  assert.match(worker, /parchar-shell-v291/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=66/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=66/);
   assert.match(planetPage, /planeta\.css\?v=21/);
   assert.match(creativePage, /planeta\.css\?v=21/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
