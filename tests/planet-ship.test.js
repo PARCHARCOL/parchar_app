@@ -66,13 +66,16 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.ok(Math.abs(ship.position.y) < 1e-6);
   assert.ok(Math.abs(SHIP_SURFACE_OFFSET - 1.3) < 1e-6);
   assert.ok(Math.abs(ship.userData.nosePitch - SHIP_NOSE_PITCH) < 1e-6);
-  assert.ok(new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion).y > 0);
+  assert.ok(new THREE.Vector3(-1, 0, 0).applyQuaternion(model.quaternion).y > 0);
   assert.ok(Math.abs(flame.parent.rotation.x + SHIP_NOSE_PITCH) < 1e-6);
   assert.ok(ship.userData.modelScale > 0);
   ship.updateMatrixWorld(true);
   const modelSize = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
   assert.ok(modelSize.z >= 8.5);
   assert.ok(modelSize.z > modelSize.x && modelSize.z > modelSize.y);
+  assert.ok(Math.abs(modelSize.z - 12.8) < 0.01);
+  assert.ok(Math.abs(modelSize.x - 12.8 / 1.35) < 0.01);
+  assert.ok(Math.abs(modelSize.z / modelSize.x - 1.35) < 0.08);
   const exhaust = ship.getObjectByName("spacecraft-comet-exhaust");
   assert.ok(exhaust.position.z < -4);
   ship.userData.setEnginePower(1);
@@ -131,11 +134,12 @@ test("ship scale stays larger than the walking astronaut and textures use anisot
     jsonLength = assetFile.readUInt32LE(12),
     gltf = JSON.parse(assetFile.toString("utf8", 20, 20 + jsonLength)),
     bounds = gltf.accessors[gltf.meshes[0].primitives[0].attributes.POSITION],
-    { SHIP_MODEL_LENGTH } = loadModule("ship-model.js"),
+    { SHIP_MODEL_LENGTH, SHIP_LENGTH_TO_WINGSPAN } = loadModule("ship-model.js"),
     scaledShipHeight =
       ((bounds.max[1] - bounds.min[1]) * SHIP_MODEL_LENGTH) /
       (bounds.max[0] - bounds.min[0]);
-  assert.match(model, /SHIP_MODEL_LENGTH = 12\.8/);
+  assert.match(model, /SHIP_MODEL_LENGTH/);
+  assert.match(model, /targetWingSpan = SHIP_MODEL_LENGTH \/ SHIP_LENGTH_TO_WINGSPAN/);
   assert.match(model, /Math\.min\(\s*16,/);
   assert.match(model, /texture\.anisotropy = anisotropy/);
   assert.match(model, /material\.color\.multiplyScalar\(1\.25\)/);
@@ -233,7 +237,9 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /chooseLandingNormal\(layout\)/);
   assert.match(scene, /dockedShip\.scale\.setScalar\(dockedShipScale\)/);
   assert.match(scene, /dockedShipScale = 1/);
-  assert.match(scene, /distance = landed \? 6\.5 : 5\.4/);
+  assert.match(scene, /distance = landed \? \(small \? 11\.4 : 6\.5\) : 5\.4/);
+  assert.match(scene, /distance \+ e\.deltaY \* 0\.006, 3\.2, 14/);
+  assert.match(scene, /PerspectiveCamera\(small \? 62 : 55/);
   assert.match(scene, /part\.isMesh \|\| part\.isSprite/);
   assert.match(scene, /let mode = landed \? "walk" : "orbit"/);
   assert.match(scene, /if \(landed && dockedShip && walker\.locate\(dockNormal\.toArray\(\)\)\)/);

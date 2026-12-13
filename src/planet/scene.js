@@ -87,7 +87,7 @@ export async function createPlanet(
   const worldObjects = createWorldObjects(scene);
   const takeoffTrail = landed ? createTakeoffTrail(scene) : null;
   scene.background = new THREE.Color(PALETTES.jardin.sky);
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.06, 600),
+  const camera = new THREE.PerspectiveCamera(small ? 62 : 55, 1, 0.06, 600),
     orbit = new OrbitControls(camera, renderer.domElement);
   orbit.enablePan = false;
   orbit.enableDamping = true;
@@ -247,7 +247,7 @@ export async function createPlanet(
     lastChatAnchor = 0,
     focusedSite = null,
     state = walker.step(1 / 60, input, false),
-    distance = landed ? 6.5 : 5.4,
+    distance = landed ? (small ? 11.4 : 6.5) : 5.4,
     pitch = 0.28,
     paused = false,
     disposed = false,
@@ -524,7 +524,7 @@ export async function createPlanet(
     const oldFit = fit;
     fit =
       ((RADIUS + 5) /
-        (Math.tan(THREE.MathUtils.degToRad(55 / 2)) *
+        (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) *
           Math.min(1, camera.aspect))) *
       1.28;
     orbit.minDistance = fit * 0.7;
@@ -907,7 +907,7 @@ export async function createPlanet(
   const wheel = (e) => {
     if (mode !== "walk" || shipAboard || shipDeparture) return;
     e.preventDefault();
-    distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.006, 3.2, 8);
+    distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.006, 3.2, 14);
   };
   renderer.domElement.addEventListener("wheel", wheel, { passive: false });
   const down = (e) => {
@@ -929,7 +929,7 @@ export async function createPlanet(
       distance = THREE.MathUtils.clamp(
         distance + (dragDistance - d) * 0.018,
         3.2,
-        8,
+        14,
       );
       dragDistance = d;
     } else {
@@ -1127,7 +1127,7 @@ export async function createPlanet(
     },
     zoom: (amount) => {
       if (mode === "walk")
-        distance = THREE.MathUtils.clamp(distance + amount, 3.2, 8);
+        distance = THREE.MathUtils.clamp(distance + amount, 3.2, 14);
       else {
         camera.position.multiplyScalar(amount > 0 ? 1.12 : 0.89);
         const length = THREE.MathUtils.clamp(

@@ -1,12 +1,13 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { SHIP_LENGTH_TO_WINGSPAN, SHIP_MODEL_LENGTH } from "./spec";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0.09;
+export { SHIP_MODEL_LENGTH };
 
 const SHIP_MODEL_URL = "/models/parchar-spacecraft-trellis.glb";
-export const SHIP_MODEL_LENGTH = 12.8;
 // Align the reconstruction's X-length axis with +Z; its aft end maps to -Z.
 const SHIP_SOURCE_ORIENTATION = new THREE.Matrix4().makeRotationY(Math.PI / 2);
 const SHIP_LOCAL_PITCH = new THREE.Quaternion().setFromAxisAngle(
@@ -161,13 +162,17 @@ export function createTravelShip(asset) {
   ship.name = "parchar-user-spacecraft";
 
   const model = asset.scene.clone(true);
-  model.quaternion.setFromRotationMatrix(SHIP_SOURCE_ORIENTATION).multiply(SHIP_LOCAL_PITCH);
+  model.quaternion.copy(SHIP_LOCAL_PITCH).multiply(
+    new THREE.Quaternion().setFromRotationMatrix(SHIP_SOURCE_ORIENTATION),
+  );
   model.updateMatrixWorld(true);
   const sourceBounds = new THREE.Box3().setFromObject(model),
     sourceSize = sourceBounds.getSize(new THREE.Vector3()),
-    modelScale = SHIP_MODEL_LENGTH / sourceSize.z;
+    modelScale = SHIP_MODEL_LENGTH / sourceSize.z,
+    targetWingSpan = SHIP_MODEL_LENGTH / SHIP_LENGTH_TO_WINGSPAN,
+    widthScale = targetWingSpan / (sourceSize.x * modelScale);
   model.name = "parchar-spacecraft-glb";
-  model.scale.setScalar(modelScale);
+  model.scale.set(modelScale, modelScale, modelScale * widthScale);
   model.position.y = -SHIP_SURFACE_OFFSET - sourceBounds.min.y * modelScale;
   model.updateMatrixWorld(true);
   model.traverse((part) => {

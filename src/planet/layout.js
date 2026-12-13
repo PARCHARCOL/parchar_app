@@ -1,6 +1,6 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import { Vector3 } from "three";
-import { RADIUS } from "./spec";
+import { RADIUS, SHIP_COLLISION_RADIUS, SHIP_LANDING_CLEARANCE_RADIUS } from "./spec";
 export const unit = (x, y, z) => new Vector3(x, y, z).normalize();
 export function random(seed = 73) {
   return () => {
@@ -104,7 +104,7 @@ export function landingShipObstacle(normal, scale = 1) {
   return {
     normal: normal.toArray(),
     height: 1.35 * scale,
-    radius: 3.05 * scale,
+    radius: SHIP_COLLISION_RADIUS * scale,
   };
 }
 
@@ -125,18 +125,24 @@ export function chooseLandingNormal(layout) {
         rotation,
       ),
       spawnDistance = normal.distanceTo(spawn) * RADIUS;
-    if (spawnDistance <= 4.5) continue;
-    const spawnClearance = spawnDistance - 4.5;
+    if (spawnDistance <= SHIP_LANDING_CLEARANCE_RADIUS + 1.45) continue;
+    const spawnClearance = spawnDistance - SHIP_LANDING_CLEARANCE_RADIUS - 1.45;
     let clearance = spawnClearance;
     for (const landmark of layout.landmarks)
       clearance = Math.min(
         clearance,
-        normal.distanceTo(landmark.normal) * RADIUS - landmark.radius - 4.3,
+        normal.distanceTo(landmark.normal) * RADIUS -
+          landmark.radius -
+          SHIP_LANDING_CLEARANCE_RADIUS -
+          1.25,
       );
     for (const tree of layout.trees)
       clearance = Math.min(
         clearance,
-        normal.distanceTo(tree.normal) * RADIUS - tree.scale * 0.24 - 3.6,
+        normal.distanceTo(tree.normal) * RADIUS -
+          tree.scale * 0.24 -
+          SHIP_LANDING_CLEARANCE_RADIUS -
+          0.55,
       );
     if (clearance <= 0) continue;
     const score = clearance - normal.distanceTo(preferred) * RADIUS * 0.08;

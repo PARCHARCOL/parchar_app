@@ -300,15 +300,16 @@ test("landed rockets use a clear upper-surface site away from the house and play
       assert.ok(landing.distanceTo(landmark.normal) * 18 >= landmark.radius + 4.3);
     for (const tree of layout.trees)
       assert.ok(landing.distanceTo(tree.normal) * 18 >= tree.scale * 0.24 + 3.6);
-    assert.ok(walker.locate(landing.toArray()), `seed=${seed} has no clear viewing spot`);
+    assert.ok(walker.locate(landing.toArray(), 0.36), `seed=${seed} has no clear viewing spot`);
   }
 });
 test("a landed rocket is a solid obstacle for the walking avatar", () => {
   const THREE = require("three"),
     normal = new THREE.Vector3(0, Math.cos(0.25), -Math.sin(0.25)),
     obstacle = landingShipObstacle(normal),
+    { SHIP_COLLISION_RADIUS } = load("spec.js"),
     walker = createWalker();
-  assert.equal(obstacle.radius, 3.05);
+  assert.equal(obstacle.radius, SHIP_COLLISION_RADIUS);
   assert.equal(obstacle.height, 1.35);
   walker.addObstacle(obstacle);
   normal.normalize();
