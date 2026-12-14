@@ -173,6 +173,9 @@ function shipMaterial(source, color, { metalness = 0.72, roughness = 0.3 } = {})
   material.envMap = envMap;
   material.envMapIntensity = Math.max(material.envMapIntensity || 0, 1.15);
   material.side = THREE.DoubleSide;
+  material.transparent = false;
+  material.opacity = 1;
+  material.depthWrite = true;
   material.needsUpdate = true;
   return material;
 }
@@ -303,17 +306,14 @@ function createSurfaceSamplers(model) {
   };
 }
 
-function fitCanopyGeometry(geometry, surface, centerZ, { glass = false } = {}) {
-  geometry.rotateX(-Math.PI / 2);
+function fitTopPanelGeometry(geometry, surface, offset = 0) {
   const positions = geometry.getAttribute("position");
   for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i), depth = positions.getY(i),
-      z = positions.getZ(i), y = surface.top(x, centerZ + z) ?? 0,
-      radius = Math.min(1, Math.hypot(x / 0.52, z / 0.76)),
-      rise = glass
-        ? 0.1 + (1 - radius * radius) * 0.3
-        : 0.08 + depth + (1 - radius * radius) * 0.1;
-    positions.setXYZ(i, x, y + rise, centerZ + z);
+    const x = positions.getX(i),
+      z = positions.getY(i),
+      y = surface.top(x, z);
+    if (y === null) throw new Error("Unable to fit the sealed cockpit panel to the hull.");
+    positions.setXYZ(i, x, y + offset, z);
   }
   positions.needsUpdate = true;
   geometry.computeVertexNormals();
@@ -391,20 +391,10 @@ function createNoseDeckGeometry(surface) {
   return geometry;
 }
 
-function createCanopy(shapePoints, openingPoints) {
-  const frameShape = polygonShape(shapePoints);
-  frameShape.holes.push(polygonPath(openingPoints));
-  const frame = new THREE.ExtrudeGeometry(frameShape, {
-    depth: 0.1,
-    bevelEnabled: true,
-    bevelSegments: 2,
-    bevelSize: 0.02,
-    bevelThickness: 0.025,
-    steps: 1,
-    curveSegments: 8,
-  });
-  const glass = new THREE.ShapeGeometry(polygonShape(openingPoints), 8);
-  return { frame, glass };
+function createPanelGeometry(outlinePoints, openingPoints = null) {
+  const shape = polygonShape(outlinePoints);
+  if (openingPoints) shape.holes.push(polygonPath(openingPoints));
+  return new THREE.ShapeGeometry(shape, 8);
 }
 
 function createFrontIntakeGeometry() {
@@ -465,160 +455,140 @@ function addFrontAssembly(ship, model, sourceMaterial) {
       metalness: 0.58,
       roughness: 0.22,
     }),
-    glass = new THREE.MeshPhysicalMaterial({
-      color: "#496d79",
-      emissive: "#0b2630",
-      emissiveIntensity: 0.34,
-      metalness: 0.24,
-      roughness: 0.14,
-      clearcoat: 1,
-      clearcoatRoughness: 0.08,
-      envMap: sourceMaterial?.envMap || null,
-      envMapIntensity: 0.72,
-      transparent: true,
-      opacity: 0.68,
-      depthWrite: false,
-      side: THREE.DoubleSide,
+    cockpitArmor = shipMaterial(sourceMaterial, "#d8cfb6", {
+      metalness: 0.52,
+      roughness: 0.36,
     }),
-    cockpitStructure = new THREE.MeshStandardMaterial({
-      color: "#222a30",
-      metalness: 0.48,
-      roughness: 0.4,
-    }),
-    cockpitCushion = new THREE.MeshStandardMaterial({
-      color: "#121a20",
-      metalness: 0.12,
-      roughness: 0.68,
-    }),
-    cockpitDisplay = new THREE.MeshStandardMaterial({
-      color: "#092c38",
-      emissive: "#14bde7",
-      emissiveIntensity: 1.1,
-      metalness: 0.26,
-      roughness: 0.28,
+    cockpitTrim = shipMaterial(sourceMaterial, "#292f35", {
+      metalness: 0.72,
+      roughness: 0.3,
     });
 
   addFrontPart(ship, "pg0847-armored-nose-deck", createNoseDeckGeometry(surface), orangeMetal);
 
-  const canopyShape = [
-      [-0.54, -0.9],
-      [0.54, -0.9],
-      [0.69, -0.31],
-      [0.61, 0.61],
-      [0.35, 0.96],
-      [-0.35, 0.96],
-      [-0.61, 0.61],
-      [-0.69, -0.31],
+  const cockpitOutline = [
+      [-1.05, 3.65], [1.05, 3.65], [1.32, 4.02], [1.12, 5.08],
+      [0.62, 5.54], [-0.62, 5.54], [-1.12, 5.08], [-1.32, 4.02],
     ],
-    canopyOpening = [
-      [-0.41, -0.73],
-      [0.41, -0.73],
-      [0.51, -0.23],
-      [0.47, 0.51],
-      [0.27, 0.78],
-      [-0.27, 0.78],
-      [-0.47, 0.51],
-      [-0.51, -0.23],
+    cockpitInner = [
+      [-0.84, 3.83], [0.84, 3.83], [1.02, 4.08], [0.9, 4.97],
+      [0.5, 5.35], [-0.5, 5.35], [-0.9, 4.97], [-1.02, 4.08],
     ],
-    canopyGeometry = createCanopy(canopyShape, canopyOpening);
+    cockpitCenterPlate = [
+      [-0.54, 3.98], [0.54, 3.98], [0.68, 4.2], [0.55, 4.98],
+      [0.35, 5.2], [-0.35, 5.2], [-0.55, 4.98], [-0.68, 4.2],
+    ];
   addFrontPart(
     ship,
-    "pg0847-raised-canopy-frame",
-    fitCanopyGeometry(canopyGeometry.frame, surface, 4.72),
-    brightTitanium,
+    "pg0847-sealed-cockpit-orange-shell",
+    fitTopPanelGeometry(createPanelGeometry(cockpitOutline), surface, 0.075),
+    orangeMetal,
   );
-  const canopyGlass = addFrontPart(
-    ship,
-    "pg0847-smoked-canopy-glass",
-    fitCanopyGeometry(canopyGeometry.glass, surface, 4.72, { glass: true }),
-    glass,
-  );
-  canopyGlass.position.set(0, 0.11, 0);
-  canopyGlass.renderOrder = 3;
-
-  const forwardWindowCenterY = 1.16,
-    forwardWindowGeometry = createCanopy(
-      [
-        [-0.58, -0.31],
-        [0.58, -0.31],
-        [0.52, 0.16],
-        [0.28, 0.32],
-        [-0.28, 0.32],
-        [-0.52, 0.16],
-      ],
-      [
-        [-0.41, -0.23],
-        [0.41, -0.23],
-        [0.36, 0.11],
-        [0.2, 0.24],
-        [-0.2, 0.24],
-        [-0.36, 0.11],
-      ],
-    );
   addFrontPart(
     ship,
-    "pg0847-forward-cockpit-frame",
-    fitForwardWindow(
-      forwardWindowGeometry.frame,
-      surface,
-      forwardWindowCenterY,
-      0.035,
-    ),
+    "pg0847-sealed-cockpit-reinforced-frame",
+    fitTopPanelGeometry(createPanelGeometry(cockpitOutline, cockpitInner), surface, 0.105),
+    cockpitTrim,
+  );
+  addFrontPart(
+    ship,
+    "pg0847-sealed-cockpit-armored-roof",
+    fitTopPanelGeometry(createPanelGeometry(cockpitInner), surface, 0.115),
     brightTitanium,
   );
-  const forwardGlass = addFrontPart(
-      ship,
-      "pg0847-forward-cockpit-glass",
-      fitForwardWindow(
-        forwardWindowGeometry.glass,
-        surface,
-        forwardWindowCenterY,
-        0.16,
-      ),
-      glass,
-    ),
-    cockpitMonitorZ =
-      (surface.front(0, forwardWindowCenterY) ?? 5.2) + 0.075,
-    cockpitMonitor = addFrontPart(
-      ship,
-      "pg0847-forward-cockpit-monitor",
-      new THREE.BoxGeometry(0.2, 0.11, 0.018),
-      cockpitDisplay,
-    );
-  forwardGlass.renderOrder = 4;
-  cockpitMonitor.position.set(0, forwardWindowCenterY, cockpitMonitorZ);
+  addFrontPart(
+    ship,
+    "pg0847-sealed-cockpit-center-armor",
+    fitTopPanelGeometry(createPanelGeometry(cockpitCenterPlate), surface, 0.135),
+    cockpitArmor,
+  );
 
-  const cockpitY = surface.top(0, 4.72) ?? 0;
-  for (const [name, geometry, position, material] of [
-    ["seat-cushion", new THREE.BoxGeometry(0.52, 0.13, 0.42), [0, cockpitY + 0.13, 4.78], cockpitCushion],
-    ["seat-back", new THREE.BoxGeometry(0.5, 0.28, 0.13), [0, cockpitY + 0.3, 5.04], cockpitStructure],
-    ["head-rest", new THREE.BoxGeometry(0.3, 0.1, 0.12), [0, cockpitY + 0.43, 5.02], cockpitCushion],
-    ["flight-console", new THREE.BoxGeometry(0.74, 0.1, 0.28), [0, cockpitY + 0.09, 4.2], cockpitStructure],
-    ["left-display", new THREE.BoxGeometry(0.22, 0.018, 0.14), [-0.2, cockpitY + 0.151, 4.2], cockpitDisplay],
-    ["right-display", new THREE.BoxGeometry(0.22, 0.018, 0.14), [0.2, cockpitY + 0.151, 4.2], cockpitDisplay],
-  ]) {
-    const part = addFrontPart(
+  for (const side of [-1, 1]) {
+    const sideWindow = [
+      [side * 0.98, 4.18], [side * 0.68, 4.08], [side * 0.48, 4.31],
+      [side * 0.56, 4.88], [side * 0.77, 5.02], [side * 0.94, 4.64],
+    ];
+    addFrontPart(
       ship,
-      `pg0847-cockpit-${name}`,
-      geometry,
-      material,
-    );
-    part.position.set(...position);
-  }
-
-  const canopySpineGeometry = fitCanopyGeometry(
-      new THREE.BoxGeometry(0.045, 0.035, 1.2),
-      surface,
-      4.72,
-      { glass: true },
-    ),
-    canopySpine = addFrontPart(
-      ship,
-      "pg0847-canopy-center-rail",
-      canopySpineGeometry,
+      `pg0847-sealed-cockpit-side-window-${side < 0 ? "left" : "right"}`,
+      fitTopPanelGeometry(createPanelGeometry(sideWindow), surface, 0.155),
       darkTitanium,
     );
-  canopySpine.position.set(0, 0.045, 0);
+  }
+
+  const centerSensor = [
+    [-0.17, 5.23], [0.17, 5.23], [0.14, 5.31], [-0.14, 5.31],
+  ];
+  addFrontPart(
+    ship,
+    "pg0847-sealed-cockpit-roof-sensor",
+    fitTopPanelGeometry(createPanelGeometry(centerSensor), surface, 0.155),
+    cockpitTrim,
+  );
+
+  const cockpitFrontY = 1.16,
+    frontOutline = [
+      [-0.57, -0.27], [0.57, -0.27], [0.56, 0.12], [0.3, 0.34],
+      [-0.3, 0.34], [-0.56, 0.12],
+    ],
+    frontInner = [
+      [-0.47, -0.18], [0.47, -0.18], [0.46, 0.09], [0.25, 0.25],
+      [-0.25, 0.25], [-0.46, 0.09],
+    ],
+    frontPanel = [
+      [-0.24, -0.12], [0.24, -0.12], [0.22, 0.12], [0.12, 0.2],
+      [-0.12, 0.2], [-0.22, 0.12],
+    ];
+  addFrontPart(
+    ship,
+    "pg0847-sealed-cockpit-front-frame",
+    fitForwardWindow(
+      createPanelGeometry(frontOutline, frontInner),
+      surface,
+      cockpitFrontY,
+      0.035,
+    ),
+    cockpitTrim,
+  );
+  addFrontPart(
+    ship,
+    "pg0847-sealed-cockpit-front-armor",
+    fitForwardWindow(
+      createPanelGeometry(frontInner),
+      surface,
+      cockpitFrontY,
+      0.055,
+    ),
+    cockpitArmor,
+  );
+  addFrontPart(
+    ship,
+    "pg0847-sealed-cockpit-front-service-panel",
+    fitForwardWindow(
+      createPanelGeometry(frontPanel),
+      surface,
+      cockpitFrontY,
+      0.075,
+    ),
+    brightTitanium,
+  );
+  for (const side of [-1, 1]) {
+    const frontViewport = [
+      [side * 0.44, -0.12], [side * 0.31, -0.13],
+      [side * 0.3, 0.08], [side * 0.4, 0.16],
+    ];
+    addFrontPart(
+      ship,
+      `pg0847-sealed-cockpit-front-viewport-${side < 0 ? "left" : "right"}`,
+      fitForwardWindow(
+        createPanelGeometry(frontViewport),
+        surface,
+        cockpitFrontY,
+        0.085,
+      ),
+      darkTitanium,
+    );
+  }
 
   const intakeGeometry = createFrontIntakeGeometry();
   for (const side of [-1, 1]) {
