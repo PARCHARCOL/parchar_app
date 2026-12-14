@@ -39,7 +39,7 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
     } = loadModule("ship-model.js"),
     source = new THREE.Group(),
     sourceMaterial = new THREE.MeshStandardMaterial({ color: "#cc5522", roughness: 0.35 }),
-    hull = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 4), sourceMaterial),
+    hull = new THREE.Mesh(new THREE.BoxGeometry(10, 3, 4), sourceMaterial),
     landingGear = new THREE.Group(),
     leftNozzle = new THREE.Object3D(),
     rightNozzle = new THREE.Object3D();
@@ -63,6 +63,8 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.ok(model && model !== source);
   assert.ok(ship.getObjectByName("fuselaje principal"));
   assert.notEqual(ship.getObjectByName("fuselaje principal").material.color.getHex(), 0xffffff);
+  assert.equal(ship.getObjectByName("fuselaje principal").castShadow, false);
+  assert.equal(ship.getObjectByName("fuselaje principal").receiveShadow, false);
   assert.ok(flame?.isMesh && core?.isMesh && head?.isMesh);
   assert.ok(flame.geometry.getAttribute("color"));
   assert.ok(flame.geometry.index.count > 1000);
@@ -71,8 +73,8 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.ok(Math.abs(ship.position.y) < 1e-6);
   assert.ok(Math.abs(SHIP_SURFACE_OFFSET - 1.3) < 1e-6);
   assert.ok(Math.abs(ship.userData.nosePitch - SHIP_NOSE_PITCH) < 1e-6);
-  assert.equal(ship.userData.verticalScale, 3);
-  assert.equal(SHIP_VERTICAL_SCALE, 3);
+  assert.equal(ship.userData.verticalScale, 1);
+  assert.equal(SHIP_VERTICAL_SCALE, 1);
   assert.ok(new THREE.Vector3(-1, 0, 0).applyQuaternion(model.quaternion).y > 0);
   assert.ok(Math.abs(flame.parent.rotation.x + SHIP_NOSE_PITCH) < 1e-6);
   assert.ok(ship.userData.modelScale > 0);
@@ -83,8 +85,9 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.ok(Math.abs(modelSize.z - 12.8) < 0.01);
   assert.ok(Math.abs(modelSize.x - 12.8 / 1.35) < 0.01);
   assert.ok(Math.abs(modelSize.z / modelSize.x - 1.35) < 0.08);
-  assert.ok(modelSize.y > modelSize.z);
-  assert.ok(Math.abs(model.parent.scale.y - 3) < 1e-6);
+  assert.ok(modelSize.y > modelSize.z * 0.2);
+  assert.ok(modelSize.y < modelSize.z * 0.45);
+  assert.ok(Math.abs(model.parent.scale.y - 1) < 1e-6);
   assert.ok(Math.abs(new THREE.Box3().setFromObject(model).min.y + SHIP_SURFACE_OFFSET) < 1e-5);
   const noseDeck = ship.getObjectByName("pg0847-armored-nose-deck"),
     cockpitRoof = ship.getObjectByName("pg0847-sealed-cockpit-armored-roof"),
@@ -98,13 +101,7 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
     cockpitFastener = ship.getObjectByName("pg0847-cockpit-edge-fastener-1"),
     cockpitBounds = new THREE.Box3().setFromObject(
       ship.getObjectByName("pg0847-sealed-cockpit-orange-shell"),
-    ),
-    leftIntake = ship.getObjectByName("pg0847-intake-left-armored-rim"),
-    rightIntake = ship.getObjectByName("pg0847-intake-right-armored-rim"),
-    leftBounds = new THREE.Box3().setFromObject(leftIntake),
-    rightBounds = new THREE.Box3().setFromObject(rightIntake),
-    leftCenter = leftBounds.getCenter(new THREE.Vector3()),
-    rightCenter = rightBounds.getCenter(new THREE.Vector3());
+    );
   assert.ok(noseDeck?.isMesh && noseDeck.geometry.getAttribute("position").count >= 180);
   assert.ok(cockpitRoof?.isMesh && cockpitCenter?.isMesh && cockpitFront?.isMesh);
   assert.ok(cockpitSideLeft?.isMesh && cockpitSideRight?.isMesh && cockpitViewport?.isMesh);
@@ -128,13 +125,9 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.equal(ship.getObjectByName("pg0847-cockpit-flight-console"), undefined);
   assert.equal(ship.getObjectByName("pg0847-forward-cockpit-glass"), undefined);
   assert.equal(ship.getObjectByName("pg0847-forward-cockpit-monitor"), undefined);
-  assert.ok(ship.getObjectByName("pg0847-vector-core-left")?.isMesh);
-  assert.ok(leftIntake?.isMesh && rightIntake?.isMesh);
-  assert.ok(leftCenter.x < 0 && rightCenter.x > 0);
-  assert.ok(Math.abs(leftCenter.x + rightCenter.x) < 0.01);
-  assert.ok(Math.abs(leftCenter.y - rightCenter.y) < 0.01);
-  assert.ok(Math.abs(leftCenter.z - rightCenter.z) < 0.01);
-  assert.ok(leftBounds.max.z - leftBounds.min.z > 0.09);
+  assert.equal(ship.getObjectByName("pg0847-vector-core-left"), undefined);
+  assert.equal(ship.getObjectByName("pg0847-intake-left-armored-rim"), undefined);
+  assert.equal(ship.getObjectByName("pg0847-intake-right-armored-rim"), undefined);
   const exhaust = ship.getObjectByName("spacecraft-comet-exhaust");
   assert.ok(exhaust.position.z < -4);
   ship.userData.setEnginePower(1);
@@ -146,7 +139,7 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.equal(ship.getObjectByName("pata trasera -1").visible, true);
 });
 
-test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the original PG-0847 stays preserved", async () => {
+test("the source GLB keeps its high-resolution maps while the original PG-0847 stays preserved", async () => {
   const root = path.resolve(__dirname, ".."),
     model = fs.readFileSync(path.join(root, "public/models/parchar-spacecraft-trellis.glb")),
     original = fs.readFileSync(path.join(root, "public/models/parchar-spacecraft.glb")),
@@ -181,9 +174,9 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v294/);
-  assert.match(planetPage, /planet\.bundle\.js\?v=69/);
-  assert.match(creativePage, /planet\.bundle\.js\?v=69/);
+  assert.match(worker, /parchar-shell-v296/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=71/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=71/);
   assert.match(planetPage, /planeta\.css\?v=21/);
   assert.match(creativePage, /planeta\.css\?v=21/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
@@ -191,7 +184,38 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
   assert.match(worker, /cache\.put\(request, responseCopy\)/);
 });
 
-test("ship scale stays larger than the walking astronaut and textures use anisotropic filtering", () => {
+test("runtime ship finish is uniform orange metal without shadow casting", () => {
+  const THREE = require("three"),
+    { finishTravelShipAsset, SHIP_HULL_COLOR } = loadModule("ship-model.js"),
+    texture = new THREE.Texture(),
+    material = new THREE.MeshStandardMaterial({
+      map: texture,
+      metalnessMap: texture,
+      roughnessMap: texture,
+      normalMap: texture,
+      emissiveMap: texture,
+    }),
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material),
+    asset = { scene: new THREE.Group() };
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  asset.scene.add(mesh);
+  assert.equal(finishTravelShipAsset(asset), asset);
+  assert.equal(material.color.getHexString(), SHIP_HULL_COLOR.slice(1));
+  assert.equal(material.emissive.getHexString(), SHIP_HULL_COLOR.slice(1));
+  assert.equal(material.emissiveIntensity, 0.26);
+  assert.equal(material.metalness, 0.54);
+  assert.equal(material.roughness, 0.32);
+  assert.equal(material.map, null);
+  assert.equal(material.metalnessMap, null);
+  assert.equal(material.roughnessMap, null);
+  assert.equal(material.normalMap, null);
+  assert.equal(material.emissiveMap, null);
+  assert.equal(mesh.castShadow, false);
+  assert.equal(mesh.receiveShadow, false);
+});
+
+test("ship scale stays larger than the walking astronaut", () => {
   const model = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8"),
     scene = fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"),
     astronaut = fs.readFileSync(path.join(__dirname, "../src/planet/astronaut-runtime.js"), "utf8"),
@@ -208,17 +232,18 @@ test("ship scale stays larger than the walking astronaut and textures use anisot
       ((bounds.max[1] - bounds.min[1]) * SHIP_MODEL_LENGTH) /
       (bounds.max[0] - bounds.min[0]) * SHIP_VERTICAL_SCALE;
   assert.match(model, /SHIP_MODEL_LENGTH/);
-  assert.match(model, /export const SHIP_VERTICAL_SCALE = 3/);
+  assert.match(model, /export const SHIP_VERTICAL_SCALE = 1/);
   assert.match(model, /verticalScale\.scale\.y = SHIP_VERTICAL_SCALE/);
   assert.match(model, /targetWingSpan = SHIP_MODEL_LENGTH \/ SHIP_LENGTH_TO_WINGSPAN/);
-  assert.match(model, /Math\.min\(\s*16,/);
-  assert.match(model, /texture\.anisotropy = anisotropy/);
-  assert.match(model, /material\.color\.multiplyScalar\(1\.25\)/);
-  assert.match(model, /material\.metalness = 0\.52/);
-  assert.match(model, /material\.roughness = 0\.4/);
+  assert.match(model, /material\.color\.set\(SHIP_HULL_COLOR\)/);
+  assert.match(model, /part\.castShadow = false/);
+  assert.match(model, /part\.receiveShadow = false/);
   assert.match(model, /createShipStudioEnvironment/);
-  assert.match(model, /material\.envMapIntensity = 1\.25/);
-  assert.match(model, /LinearMipmapLinearFilter/);
+  assert.match(model, /material\.envMapIntensity = 0\.72/);
+  assert.match(model, /material\.map = null/);
+  assert.match(model, /material\.normalMap = null/);
+  assert.match(model, /part\.castShadow = false/);
+  assert.match(model, /part\.receiveShadow = false/);
   assert.match(scene, /dockedShipScale = 1/);
   assert.match(scene, /: 1\.45;/);
   assert.ok(scaledShipHeight > 2.08 * 1.5);
@@ -296,7 +321,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   const scene = fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"),
     view = fs.readFileSync(path.join(__dirname, "../src/planet/PlanetView.jsx"), "utf8");
   assert.match(scene, /landed && shipAsset \? createTravelShip\(shipAsset\) : null/);
-  assert.match(scene, /loadTravelShipAsset\(renderer\)/);
+  assert.match(scene, /loadTravelShipAsset\(\)/);
   assert.match(scene, /function boardShip\(\)/);
   assert.match(scene, /function disembarkShip\(\)/);
   assert.match(scene, /function departShip\(onFinish\)/);

@@ -5,7 +5,8 @@ import { SHIP_LENGTH_TO_WINGSPAN, SHIP_MODEL_LENGTH } from "./spec";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0.09;
-export const SHIP_VERTICAL_SCALE = 3;
+export const SHIP_VERTICAL_SCALE = 1;
+export const SHIP_HULL_COLOR = "#d7822c";
 export { SHIP_MODEL_LENGTH };
 
 const SHIP_MODEL_URL = "/models/parchar-spacecraft-trellis.glb";
@@ -34,13 +35,13 @@ function createShipStudioEnvironment() {
         box = (centerU, centerV, halfU, halfV) =>
           smooth(1 - du(centerU) / halfU) *
           smooth(1 - Math.abs(v - centerV) / halfV),
-        coolPanel = Math.max(box(0.22, 0.48, 0.075, 0.38), box(0.77, 0.48, 0.06, 0.32)),
-        warmPanel = box(0.5, 0.52, 0.045, 0.24),
-        glow = Math.min(1, coolPanel * 0.9 + warmPanel * 0.82),
+        sidePanel = Math.max(box(0.22, 0.48, 0.075, 0.38), box(0.77, 0.48, 0.06, 0.32)),
+        centerPanel = box(0.5, 0.52, 0.045, 0.24),
+        glow = Math.min(1, sidePanel * 0.9 + centerPanel * 0.82),
         offset = (y * width + x) * 4;
-      pixels[offset] = Math.min(255, 40 + horizon * 42 + glow * (warmPanel ? 238 : 215));
-      pixels[offset + 1] = Math.min(255, 48 + horizon * 48 + glow * (warmPanel ? 190 : 222));
-      pixels[offset + 2] = Math.min(255, 60 + horizon * 54 + glow * (warmPanel ? 130 : 235));
+      pixels[offset] = Math.min(255, 48 + horizon * 44 + glow * 218);
+      pixels[offset + 1] = Math.min(255, 44 + horizon * 40 + glow * 208);
+      pixels[offset + 2] = Math.min(255, 38 + horizon * 34 + glow * 192);
       pixels[offset + 3] = 255;
     }
   }
@@ -54,41 +55,37 @@ function createShipStudioEnvironment() {
   return environment;
 }
 
-export function loadTravelShipAsset(renderer) {
-  return new GLTFLoader().loadAsync(SHIP_MODEL_URL).then((asset) => {
-    const anisotropy = Math.min(
-      16,
-      renderer?.capabilities?.getMaxAnisotropy?.() || 1,
-    ),
-      studioEnvironment = createShipStudioEnvironment();
-    asset.scene.traverse((part) => {
-      if (!part.isMesh) return;
-      for (const material of [].concat(part.material || [])) {
-        if (!material.userData.parcharMetalFinish) {
-          material.color.multiplyScalar(1.25);
-          material.userData.parcharMetalFinish = true;
-        }
-        material.metalness = 0.52;
-        material.roughness = 0.4;
-        material.envMap = studioEnvironment;
-        material.envMapIntensity = 1.25;
-        material.needsUpdate = true;
-        for (const texture of new Set([
-          material.map,
-          material.metalnessMap,
-          material.roughnessMap,
-          material.normalMap,
-        ])) {
-          if (!texture) continue;
-          texture.anisotropy = anisotropy;
-          texture.minFilter = THREE.LinearMipmapLinearFilter;
-          texture.magFilter = THREE.LinearFilter;
-          texture.needsUpdate = true;
-        }
-      }
-    });
-    return asset;
+export function finishTravelShipAsset(asset) {
+  const studioEnvironment = createShipStudioEnvironment();
+  asset.scene.traverse((part) => {
+    if (!part.isMesh) return;
+    part.castShadow = false;
+    part.receiveShadow = false;
+    for (const material of [].concat(part.material || [])) {
+      material.map = null;
+      material.metalnessMap = null;
+      material.roughnessMap = null;
+      material.normalMap = null;
+      material.emissiveMap = null;
+      material.color.set(SHIP_HULL_COLOR);
+      material.emissive?.set(SHIP_HULL_COLOR);
+      material.emissiveIntensity = 0.26;
+      material.metalness = 0.54;
+      material.roughness = 0.32;
+      material.envMap = studioEnvironment;
+      material.envMapIntensity = 0.72;
+      material.transparent = false;
+      material.opacity = 1;
+      material.depthWrite = true;
+      material.userData.parcharMetalFinish = true;
+      material.needsUpdate = true;
+    }
   });
+  return asset;
+}
+
+export function loadTravelShipAsset() {
+  return new GLTFLoader().loadAsync(SHIP_MODEL_URL).then(finishTravelShipAsset);
 }
 
 function makeCometPlume(length, radius, phase, paletteColors) {
@@ -168,6 +165,8 @@ function shipMaterial(source, color, { metalness = 0.72, roughness = 0.3 } = {})
   material.emissiveMap = null;
   material.vertexColors = false;
   material.color.set(color);
+  material.emissive?.set(color);
+  material.emissiveIntensity = 0.16;
   material.metalness = metalness;
   material.roughness = roughness;
   material.envMap = envMap;
@@ -183,8 +182,8 @@ function shipMaterial(source, color, { metalness = 0.72, roughness = 0.3 } = {})
 function addFrontPart(parent, name, geometry, material) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = name;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
   mesh.frustumCulled = false;
   parent.add(mesh);
   return mesh;
@@ -349,21 +348,6 @@ function fitForwardWindow(geometry, surface, centerY, offset) {
   return geometry;
 }
 
-function placeFrontGeometry(geometry, centerX, centerY, centerZ, side = 1) {
-  const positions = geometry.getAttribute("position");
-  for (let i = 0; i < positions.count; i++) {
-    positions.setXYZ(
-      i,
-      centerX + side * positions.getX(i),
-      centerY + positions.getY(i),
-      centerZ + positions.getZ(i),
-    );
-  }
-  positions.needsUpdate = true;
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 function createNoseDeckGeometry(surface) {
   const profile = [
       [2.55, 1.62],
@@ -411,71 +395,23 @@ function createPanelGeometry(outlinePoints, openingPoints = null) {
   return new THREE.ShapeGeometry(shape, 8);
 }
 
-function createFrontIntakeGeometry() {
-  const outerPoints = [
-      [-0.57, -0.28],
-      [0.38, -0.28],
-      [0.65, -0.1],
-      [0.65, 0.12],
-      [0.42, 0.31],
-      [-0.49, 0.31],
-      [-0.68, 0.15],
-      [-0.68, -0.13],
-    ],
-    openingPoints = [
-      [-0.45, -0.18],
-      [0.31, -0.18],
-      [0.5, -0.06],
-      [0.5, 0.08],
-      [0.32, 0.2],
-      [-0.38, 0.2],
-      [-0.49, 0.1],
-      [-0.49, -0.08],
-    ],
-    outline = polygonShape(outerPoints);
-  outline.holes.push(polygonPath(openingPoints));
-  return {
-    frame: new THREE.ExtrudeGeometry(outline, {
-      depth: 0.1,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      bevelSize: 0.025,
-      bevelThickness: 0.018,
-      steps: 1,
-      curveSegments: 8,
-    }),
-    opening: new THREE.ShapeGeometry(polygonShape(openingPoints), 8),
-  };
-}
-
 function addFrontAssembly(ship, model, sourceMaterial) {
   const surface = createSurfaceSamplers(model),
-    orangeMetal = shipMaterial(sourceMaterial, "#d48a45", {
-      metalness: 0.78,
-      roughness: 0.28,
-    }),
-    brightTitanium = shipMaterial(sourceMaterial, "#b9c0c1", {
-      metalness: 0.84,
-      roughness: 0.24,
-    }),
-    darkTitanium = shipMaterial(sourceMaterial, "#343c42", {
-      metalness: 0.78,
-      roughness: 0.3,
-    }),
-    vectorCore = new THREE.MeshStandardMaterial({
-      color: "#073444",
-      emissive: "#14bde7",
-      emissiveIntensity: 1.4,
-      metalness: 0.58,
-      roughness: 0.22,
-    }),
-    cockpitArmor = shipMaterial(sourceMaterial, "#d8cfb6", {
-      metalness: 0.52,
-      roughness: 0.36,
-    }),
-    cockpitTrim = shipMaterial(sourceMaterial, "#292f35", {
+    orangeMetal = shipMaterial(sourceMaterial, SHIP_HULL_COLOR, {
       metalness: 0.72,
       roughness: 0.3,
+    }),
+    brightTitanium = shipMaterial(sourceMaterial, "#e69139", {
+      metalness: 0.76,
+      roughness: 0.28,
+    }),
+    cockpitArmor = shipMaterial(sourceMaterial, "#e2a04c", {
+      metalness: 0.68,
+      roughness: 0.32,
+    }),
+    cockpitTrim = shipMaterial(sourceMaterial, "#8a4a18", {
+      metalness: 0.7,
+      roughness: 0.31,
     }),
     cockpitGlass = new THREE.MeshPhysicalMaterial({
       color: "#102832",
@@ -662,50 +598,6 @@ function addFrontAssembly(ship, model, sourceMaterial) {
     );
   }
 
-  const intakeGeometry = createFrontIntakeGeometry();
-  for (const side of [-1, 1]) {
-    const centerX = side * 2.18, centerY = 1.08,
-      intakeName = side < 0 ? "left" : "right",
-      centerZ = (surface.front(centerX, centerY) ?? 2.9) + 0.035;
-    addFrontPart(
-      ship,
-      `pg0847-intake-${intakeName}-armored-rim`,
-      placeFrontGeometry(intakeGeometry.frame.clone(), centerX, centerY, centerZ, side),
-      brightTitanium,
-    );
-    addFrontPart(
-      ship,
-      `pg0847-intake-${intakeName}-shadow-cavity`,
-      placeFrontGeometry(intakeGeometry.opening.clone(), centerX, centerY, centerZ + 0.025, side),
-      darkTitanium,
-    );
-    addFrontPart(
-      ship,
-      `pg0847-vector-core-${intakeName}`,
-      placeFrontGeometry(
-        new THREE.BoxGeometry(0.22, 0.13, 0.018),
-        centerX,
-        centerY,
-        centerZ + 0.046,
-        side,
-      ),
-      vectorCore,
-    );
-    for (let slot = 0; slot < 5; slot++) {
-      addFrontPart(
-        ship,
-        `pg0847-intake-${intakeName}-louver-${slot + 1}`,
-        placeFrontGeometry(
-          new THREE.BoxGeometry(0.88 - Math.abs(slot - 2) * 0.1, 0.028, 0.016),
-          centerX,
-          centerY - 0.2 + slot * 0.09,
-          centerZ + 0.055,
-          side,
-        ),
-        slot === 2 ? brightTitanium : darkTitanium,
-      );
-    }
-  }
 }
 
 export function createTravelShip(asset) {
@@ -737,8 +629,8 @@ export function createTravelShip(asset) {
   verticalScale.updateMatrixWorld(true);
   model.traverse((part) => {
     if (part.isMesh) {
-      part.castShadow = true;
-      part.receiveShadow = true;
+      part.castShadow = false;
+      part.receiveShadow = false;
       part.frustumCulled = false;
     }
   });

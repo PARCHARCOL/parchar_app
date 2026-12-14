@@ -67,7 +67,7 @@ export async function createPlanet(
   const [astronautAsset, shipAsset] = await Promise.all([
     loadAstronautAsset(renderer).catch(() => null),
     landed
-      ? loadTravelShipAsset(renderer).catch((error) => {
+      ? loadTravelShipAsset().catch((error) => {
           console.error("Parchar spacecraft asset could not be loaded", error);
           return null;
         })
