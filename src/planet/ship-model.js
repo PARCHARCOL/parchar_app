@@ -6,7 +6,7 @@ import { SHIP_LENGTH_TO_WINGSPAN, SHIP_MODEL_LENGTH } from "./spec";
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0.09;
 export const SHIP_VERTICAL_SCALE = 1;
-export const SHIP_HULL_COLOR = "#d7822c";
+export const SHIP_HULL_COLOR = "#f0c98d";
 export { SHIP_MODEL_LENGTH };
 
 const SHIP_MODEL_URL = "/models/parchar-spacecraft-trellis.glb";
@@ -69,11 +69,11 @@ export function finishTravelShipAsset(asset) {
       material.emissiveMap = null;
       material.color.set(SHIP_HULL_COLOR);
       material.emissive?.set(SHIP_HULL_COLOR);
-      material.emissiveIntensity = 0.26;
-      material.metalness = 0.54;
-      material.roughness = 0.32;
+      material.emissiveIntensity = 0.18;
+      material.metalness = 0.48;
+      material.roughness = 0.42;
       material.envMap = studioEnvironment;
-      material.envMapIntensity = 0.72;
+      material.envMapIntensity = 0.62;
       material.transparent = false;
       material.opacity = 1;
       material.depthWrite = true;
@@ -209,7 +209,15 @@ function polygonShape(points) {
 
 function createSurfaceSamplers(model) {
   model.updateMatrixWorld(true);
-  const buildField = (vertices, triangles, axisX, axisY, axisValue, step = 0.2) => {
+  const buildField = (
+    vertices,
+    triangles,
+    axisX,
+    axisY,
+    axisValue,
+    step = 0.2,
+    preferHighest = true,
+  ) => {
       const bins = new Map();
       for (let offset = 0; offset < triangles.length; offset += 3) {
         const ia = triangles[offset] * 3, ib = triangles[offset + 1] * 3, ic = triangles[offset + 2] * 3,
@@ -235,7 +243,7 @@ function createSurfaceSamplers(model) {
       return (x, y) => {
         const candidates = bins.get(Math.floor(x / step) * 16384 + Math.floor(y / step));
         if (!candidates) return null;
-        let highest = -Infinity;
+        let selected = preferHighest ? -Infinity : Infinity;
         for (const offset of candidates) {
           const ia = triangles[offset] * 3, ib = triangles[offset + 1] * 3,
             ic = triangles[offset + 2] * 3,
@@ -252,12 +260,15 @@ function createSurfaceSamplers(model) {
             wa * vertices[ia + axisValue] +
             wb * vertices[ib + axisValue] +
             wc * vertices[ic + axisValue];
-          highest = Math.max(highest, value);
+          selected = preferHighest ? Math.max(selected, value) : Math.min(selected, value);
         }
-        return highest === -Infinity ? null : highest;
+        return selected === (preferHighest ? -Infinity : Infinity) ? null : selected;
       };
     },
-    topFields = [], frontFields = [], vertex = new THREE.Vector3();
+    topFields = [],
+    bottomFields = [],
+    frontFields = [],
+    vertex = new THREE.Vector3();
   model.traverse((part) => {
     const positions = part.isMesh && part.geometry?.getAttribute("position");
     if (!positions) return;
@@ -274,14 +285,18 @@ function createSurfaceSamplers(model) {
         ? index.array
         : Uint32Array.from({ length: positions.count }, (_, i) => i);
     topFields.push(buildField(vertices, triangles, 0, 2, 1));
+    bottomFields.push(buildField(vertices, triangles, 0, 2, 1, 0.2, false));
     frontFields.push(buildField(vertices, triangles, 0, 1, 2));
   });
 
   const topRaycaster = new THREE.Raycaster(),
+    bottomRaycaster = new THREE.Raycaster(),
     frontRaycaster = new THREE.Raycaster(),
     topDirection = new THREE.Vector3(0, -1, 0),
+    bottomDirection = new THREE.Vector3(0, 1, 0),
     frontDirection = new THREE.Vector3(0, 0, -1),
     topCache = new Map(),
+    bottomCache = new Map(),
     frontCache = new Map(),
     exactSurface = (cache, fields, raycaster, x, y, origin, direction, coordinate) => {
       const key = `${x.toFixed(3)},${y.toFixed(3)}`;
@@ -300,6 +315,8 @@ function createSurfaceSamplers(model) {
   return {
     top: (x, z) =>
       exactSurface(topCache, topFields, topRaycaster, x, z, new THREE.Vector3(x, 12, z), topDirection, "y"),
+    bottom: (x, z) =>
+      exactSurface(bottomCache, bottomFields, bottomRaycaster, x, z, new THREE.Vector3(x, -12, z), bottomDirection, "y"),
     front: (x, y) =>
       exactSurface(frontCache, frontFields, frontRaycaster, x, y, new THREE.Vector3(x, y, 12), frontDirection, "z"),
   };
@@ -395,17 +412,191 @@ function createPanelGeometry(outlinePoints, openingPoints = null) {
   return new THREE.ShapeGeometry(shape, 8);
 }
 
+function createSurfaceLineGeometry(paths, surface, width, offset, face = "top") {
+  const positions = [],
+    indices = [],
+    sampleSurface = face === "bottom" ? surface.bottom : surface.top;
+  for (const path of paths) {
+    const sampled = [];
+    for (let segment = 0; segment < path.length - 1; segment++) {
+      const [startX, startZ] = path[segment],
+        [endX, endZ] = path[segment + 1],
+        length = Math.hypot(endX - startX, endZ - startZ),
+        steps = Math.max(1, Math.ceil(length / 0.18));
+      for (let step = 0; step < steps; step++) {
+        const t = step / steps;
+        sampled.push([
+          THREE.MathUtils.lerp(startX, endX, t),
+          THREE.MathUtils.lerp(startZ, endZ, t),
+        ]);
+      }
+    }
+    sampled.push(path[path.length - 1]);
+
+    for (let segment = 0; segment < sampled.length - 1; segment++) {
+      const [ax, az] = sampled[segment],
+        [bx, bz] = sampled[segment + 1],
+        dx = bx - ax,
+        dz = bz - az,
+        length = Math.hypot(dx, dz) || 1,
+        nx = (-dz / length) * (width / 2),
+        nz = (dx / length) * (width / 2),
+        centerAY = sampleSurface(ax, az),
+        centerBY = sampleSurface(bx, bz);
+      if (centerAY === null || centerBY === null) continue;
+      const firstIndex = positions.length / 3,
+        addVertex = (x, z, fallbackY) => {
+          const y = sampleSurface(x, z);
+          positions.push(x, (y ?? fallbackY) + offset, z);
+        };
+      addVertex(ax + nx, az + nz, centerAY);
+      addVertex(ax - nx, az - nz, centerAY);
+      addVertex(bx + nx, bz + nz, centerBY);
+      addVertex(bx - nx, bz - nz, centerBY);
+      indices.push(
+        firstIndex,
+        firstIndex + 2,
+        firstIndex + 1,
+        firstIndex + 1,
+        firstIndex + 2,
+        firstIndex + 3,
+      );
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createForwardPanelLineGeometry(paths, surface, width, offset) {
+  const positions = [],
+    indices = [];
+  for (const path of paths) {
+    const sampled = [];
+    for (let segment = 0; segment < path.length - 1; segment++) {
+      const [startX, startY] = path[segment],
+        [endX, endY] = path[segment + 1],
+        length = Math.hypot(endX - startX, endY - startY),
+        steps = Math.max(1, Math.ceil(length / 0.18));
+      for (let step = 0; step < steps; step++) {
+        const t = step / steps;
+        sampled.push([
+          THREE.MathUtils.lerp(startX, endX, t),
+          THREE.MathUtils.lerp(startY, endY, t),
+        ]);
+      }
+    }
+    sampled.push(path[path.length - 1]);
+
+    for (let segment = 0; segment < sampled.length - 1; segment++) {
+      const [ax, ay] = sampled[segment],
+        [bx, by] = sampled[segment + 1],
+        dx = bx - ax,
+        dy = by - ay,
+        length = Math.hypot(dx, dy) || 1,
+        nx = (-dy / length) * (width / 2),
+        ny = (dx / length) * (width / 2),
+        centerAZ = surface.front(ax, ay),
+        centerBZ = surface.front(bx, by);
+      if (centerAZ === null || centerBZ === null) continue;
+      const firstIndex = positions.length / 3,
+        addVertex = (x, y, fallbackZ) => {
+          const z = surface.front(x, y);
+          positions.push(x, y, (z ?? fallbackZ) + offset);
+        };
+      addVertex(ax + nx, ay + ny, centerAZ);
+      addVertex(ax - nx, ay - ny, centerAZ);
+      addVertex(bx + nx, by + ny, centerBZ);
+      addVertex(bx - nx, by - ny, centerBZ);
+      indices.push(
+        firstIndex,
+        firstIndex + 2,
+        firstIndex + 1,
+        firstIndex + 1,
+        firstIndex + 2,
+        firstIndex + 3,
+      );
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function addHullPanelLines(ship, surface) {
+  const paths = [
+      [[-1.46, 2.78], [-1.66, 3.36], [-1.8, 3.98], [-1.72, 4.58], [-1.38, 5.2], [-0.72, 5.86]],
+      [[1.46, 2.78], [1.66, 3.36], [1.8, 3.98], [1.72, 4.58], [1.38, 5.2], [0.72, 5.86]],
+      [[-2.55, 2.14], [-1.82, 2.0], [-0.92, 1.9], [0, 1.86], [0.92, 1.9], [1.82, 2.0], [2.55, 2.14]],
+      [[-4.18, 1.43], [-3.48, 1.4], [-2.72, 1.22], [-2.06, 1.0]],
+      [[4.18, 1.43], [3.48, 1.4], [2.72, 1.22], [2.06, 1.0]],
+      [[-3.62, 0.24], [-2.98, 0.32], [-2.42, 0.5], [-1.92, 0.66]],
+      [[3.62, 0.24], [2.98, 0.32], [2.42, 0.5], [1.92, 0.66]],
+      [[-3.76, 0.54], [-3.02, 0.5], [-2.86, 0.94], [-3.57, 1.05], [-3.76, 0.54]],
+      [[3.76, 0.54], [3.02, 0.5], [2.86, 0.94], [3.57, 1.05], [3.76, 0.54]],
+      [[-1.12, -1.48], [-1.06, -2.08], [-0.92, -2.7], [-0.72, -3.32], [-0.62, -4.08]],
+      [[1.12, -1.48], [1.06, -2.08], [0.92, -2.7], [0.72, -3.32], [0.62, -4.08]],
+      [[-0.68, -4.0], [0, -4.22], [0.68, -4.0]],
+    ],
+    edge = new THREE.MeshStandardMaterial({
+      color: "#edc48a",
+      emissive: "#8c6032",
+      emissiveIntensity: 0.1,
+      metalness: 0.42,
+      roughness: 0.48,
+      side: THREE.DoubleSide,
+    }),
+    seam = new THREE.MeshStandardMaterial({
+      color: "#624321",
+      emissive: "#40280f",
+      emissiveIntensity: 0.08,
+      metalness: 0.24,
+      roughness: 0.72,
+      side: THREE.DoubleSide,
+    });
+
+  addFrontPart(ship, "pg0847-hull-panel-edge-highlights", createSurfaceLineGeometry(paths, surface, 0.07, 0.032), edge);
+  addFrontPart(ship, "pg0847-hull-panel-seams", createSurfaceLineGeometry(paths, surface, 0.03, 0.05), seam);
+
+  const forwardPaths = [
+    [[-1.02, 1.1], [-1.1, 1.43], [-1.04, 1.9], [-0.72, 2.06], [0.72, 2.06], [1.04, 1.9], [1.1, 1.43], [1.02, 1.1]],
+    [[-1.65, 0.45], [-1.38, 0.69], [-1.18, 0.92], [-1.02, 1.1]],
+    [[1.65, 0.45], [1.38, 0.69], [1.18, 0.92], [1.02, 1.1]],
+    [[-2.72, 0.54], [-2.35, 0.67], [-1.98, 0.8], [-1.65, 0.91]],
+    [[2.72, 0.54], [2.35, 0.67], [1.98, 0.8], [1.65, 0.91]],
+  ];
+  addFrontPart(ship, "pg0847-hull-forward-panel-edges", createForwardPanelLineGeometry(forwardPaths, surface, 0.07, 0.032), edge);
+  addFrontPart(ship, "pg0847-hull-forward-panel-seams", createForwardPanelLineGeometry(forwardPaths, surface, 0.03, 0.05), seam);
+
+  const undersidePaths = [
+    [[0, 5.2], [-0.48, 4.15], [-0.72, 3.0], [-0.75, 1.7], [-0.58, 0.35], [-0.46, -1.2], [0, -2.8]],
+    [[0, 5.2], [0.48, 4.15], [0.72, 3.0], [0.75, 1.7], [0.58, 0.35], [0.46, -1.2], [0, -2.8]],
+    [[-4.1, 1.5], [-3.35, 1.35], [-2.7, 1.12], [-2.1, 0.95]],
+    [[4.1, 1.5], [3.35, 1.35], [2.7, 1.12], [2.1, 0.95]],
+    [[-3.65, 0.28], [-2.95, 0.32], [-2.4, 0.48], [-1.85, 0.62]],
+    [[3.65, 0.28], [2.95, 0.32], [2.4, 0.48], [1.85, 0.62]],
+  ];
+  addFrontPart(ship, "pg0847-hull-underside-panel-edges", createSurfaceLineGeometry(undersidePaths, surface, 0.07, -0.032, "bottom"), edge);
+  addFrontPart(ship, "pg0847-hull-underside-panel-seams", createSurfaceLineGeometry(undersidePaths, surface, 0.03, -0.05, "bottom"), seam);
+}
+
 function addFrontAssembly(ship, model, sourceMaterial) {
   const surface = createSurfaceSamplers(model),
     orangeMetal = shipMaterial(sourceMaterial, SHIP_HULL_COLOR, {
       metalness: 0.72,
       roughness: 0.3,
     }),
-    brightTitanium = shipMaterial(sourceMaterial, "#e69139", {
+    brightTitanium = shipMaterial(sourceMaterial, "#edc48a", {
       metalness: 0.76,
       roughness: 0.28,
     }),
-    cockpitArmor = shipMaterial(sourceMaterial, "#e2a04c", {
+    cockpitArmor = shipMaterial(sourceMaterial, "#e2b272", {
       metalness: 0.68,
       roughness: 0.32,
     }),
@@ -434,6 +625,7 @@ function addFrontAssembly(ship, model, sourceMaterial) {
     });
 
   addFrontPart(ship, "pg0847-armored-nose-deck", createNoseDeckGeometry(surface), orangeMetal);
+  addHullPanelLines(ship, surface);
 
   const cockpitOutline = [
       [-1.38, 3.62], [1.38, 3.62], [1.7, 4.02], [1.45, 5.08],

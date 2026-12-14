@@ -90,6 +90,12 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.ok(Math.abs(model.parent.scale.y - 1) < 1e-6);
   assert.ok(Math.abs(new THREE.Box3().setFromObject(model).min.y + SHIP_SURFACE_OFFSET) < 1e-5);
   const noseDeck = ship.getObjectByName("pg0847-armored-nose-deck"),
+    hullPanelLines = ship.getObjectByName("pg0847-hull-panel-seams"),
+    hullPanelEdges = ship.getObjectByName("pg0847-hull-panel-edge-highlights"),
+    forwardPanelLines = ship.getObjectByName("pg0847-hull-forward-panel-seams"),
+    forwardPanelEdges = ship.getObjectByName("pg0847-hull-forward-panel-edges"),
+    undersidePanelLines = ship.getObjectByName("pg0847-hull-underside-panel-seams"),
+    undersidePanelEdges = ship.getObjectByName("pg0847-hull-underside-panel-edges"),
     cockpitRoof = ship.getObjectByName("pg0847-sealed-cockpit-armored-roof"),
     cockpitCenter = ship.getObjectByName("pg0847-sealed-cockpit-center-armor"),
     cockpitSideLeft = ship.getObjectByName("pg0847-sealed-cockpit-side-window-left"),
@@ -106,6 +112,14 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
       ship.getObjectByName("pg0847-sealed-cockpit-orange-shell"),
     );
   assert.ok(noseDeck?.isMesh && noseDeck.geometry.getAttribute("position").count >= 180);
+  assert.ok(hullPanelLines?.isMesh && hullPanelLines.geometry.getAttribute("position").count > 300);
+  assert.ok(hullPanelEdges?.isMesh && hullPanelEdges.geometry.getIndex().count > 300);
+  assert.ok(forwardPanelLines?.isMesh && forwardPanelLines.geometry.getIndex().count > 100);
+  assert.ok(forwardPanelEdges?.isMesh && forwardPanelEdges.geometry.getIndex().count > 100);
+  assert.ok(undersidePanelLines?.isMesh && undersidePanelLines.geometry.getIndex().count > 100);
+  assert.ok(undersidePanelEdges?.isMesh && undersidePanelEdges.geometry.getIndex().count > 100);
+  assert.equal(hullPanelLines.castShadow, false);
+  assert.equal(hullPanelEdges.receiveShadow, false);
   assert.ok(cockpitRoof?.isMesh && cockpitCenter?.isMesh && cockpitFront?.isMesh);
   assert.ok(cockpitSideLeft?.isMesh && cockpitSideRight?.isMesh && cockpitViewport?.isMesh);
   assert.ok(cockpitRimLeft?.isMesh && cockpitGasketLeft?.isMesh && cockpitFastener?.isMesh);
@@ -178,9 +192,9 @@ test("the source GLB keeps its high-resolution maps while the original PG-0847 s
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v297/);
-  assert.match(planetPage, /planet\.bundle\.js\?v=72/);
-  assert.match(creativePage, /planet\.bundle\.js\?v=72/);
+  assert.match(worker, /parchar-shell-v298/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=73/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=73/);
   assert.match(planetPage, /planeta\.css\?v=21/);
   assert.match(creativePage, /planeta\.css\?v=21/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
@@ -188,7 +202,7 @@ test("the source GLB keeps its high-resolution maps while the original PG-0847 s
   assert.match(worker, /cache\.put\(request, responseCopy\)/);
 });
 
-test("runtime ship finish is uniform orange metal without shadow casting", () => {
+test("runtime ship finish applies a clean sandy orange metal coat without baked shading", () => {
   const THREE = require("three"),
     { finishTravelShipAsset, SHIP_HULL_COLOR } = loadModule("ship-model.js"),
     texture = new THREE.Texture(),
@@ -207,9 +221,9 @@ test("runtime ship finish is uniform orange metal without shadow casting", () =>
   assert.equal(finishTravelShipAsset(asset), asset);
   assert.equal(material.color.getHexString(), SHIP_HULL_COLOR.slice(1));
   assert.equal(material.emissive.getHexString(), SHIP_HULL_COLOR.slice(1));
-  assert.equal(material.emissiveIntensity, 0.26);
-  assert.equal(material.metalness, 0.54);
-  assert.equal(material.roughness, 0.32);
+  assert.equal(material.emissiveIntensity, 0.18);
+  assert.equal(material.metalness, 0.48);
+  assert.equal(material.roughness, 0.42);
   assert.equal(material.map, null);
   assert.equal(material.metalnessMap, null);
   assert.equal(material.roughnessMap, null);
@@ -243,7 +257,7 @@ test("ship scale stays larger than the walking astronaut", () => {
   assert.match(model, /part\.castShadow = false/);
   assert.match(model, /part\.receiveShadow = false/);
   assert.match(model, /createShipStudioEnvironment/);
-  assert.match(model, /material\.envMapIntensity = 0\.72/);
+  assert.match(model, /material\.envMapIntensity = 0\.62/);
   assert.match(model, /material\.map = null/);
   assert.match(model, /material\.normalMap = null/);
   assert.match(model, /part\.castShadow = false/);
