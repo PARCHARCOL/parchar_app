@@ -297,9 +297,9 @@ test("landed rockets use a clear upper-surface site away from the house and play
     const spawnDistance = landing.distanceTo(spawn) * 18;
     assert.ok(spawnDistance > 4.5);
     for (const landmark of layout.landmarks)
-      assert.ok(landing.distanceTo(landmark.normal) * 18 >= landmark.radius + 4.3);
+      assert.ok(landing.distanceTo(landmark.normal) * 18 >= landmark.radius + 6.2);
     for (const tree of layout.trees)
-      assert.ok(landing.distanceTo(tree.normal) * 18 >= tree.scale * 0.24 + 3.6);
+      assert.ok(landing.distanceTo(tree.normal) * 18 >= tree.scale * 0.24 + 5.7);
     assert.ok(walker.locate(landing.toArray(), 0.36), `seed=${seed} has no clear viewing spot`);
   }
 });

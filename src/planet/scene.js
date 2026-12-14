@@ -67,7 +67,7 @@ export async function createPlanet(
   const [astronautAsset, shipAsset] = await Promise.all([
     loadAstronautAsset(renderer).catch(() => null),
     landed
-      ? loadTravelShipAsset().catch((error) => {
+      ? loadTravelShipAsset(renderer).catch((error) => {
           console.error("Parchar spacecraft asset could not be loaded", error);
           return null;
         })
@@ -247,12 +247,13 @@ export async function createPlanet(
     lastChatAnchor = 0,
     focusedSite = null,
     state = walker.step(1 / 60, input, false),
-    distance = landed ? (small ? 11.4 : 6.5) : 5.4,
-    pitch = 0.28,
+    distance = landed ? (small ? 11.4 : 8.5) : 5.4,
+    pitch = landed ? 0.45 : 0.28,
     paused = false,
     disposed = false,
     shipAboard = false,
     shipApproach = false,
+    inspectionShip = false,
     shipDeparture = null,
     frame,
     last = performance.now(),
@@ -291,10 +292,14 @@ export async function createPlanet(
       .copy(state.normal)
       .addScaledVector(shipNormal, -state.normal.dot(shipNormal))
       .normalize();
-    const rearApproach = dockForward.clone().negate();
-    dockRight.crossVectors(shipNormal, rearApproach).normalize();
-    dockBasis.makeBasis(dockRight, shipNormal, rearApproach);
+    const displayForward = dockForward
+      .clone()
+      .applyAxisAngle(shipNormal, Math.PI * 0.2);
+    dockRight.crossVectors(shipNormal, displayForward).normalize();
+    dockBasis.makeBasis(dockRight, shipNormal, displayForward);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
+    focusedSite = shipNormal.clone();
+    inspectionShip = true;
   }
   const remoteActors = new Map(),
     pendingSpeech = new Map(),
@@ -602,19 +607,29 @@ export async function createPlanet(
       state.forward,
       state.normal,
     );
-    viewLook.copy(state.position).addScaledVector(state.normal, 0.75);
-    targetEye
-      .copy(viewLook)
-      .addScaledVector(state.forward, -distance * Math.cos(pitch))
-      .addScaledVector(state.normal, distance * Math.sin(pitch) + 0.35)
-      .addScaledVector(cameraSide, distance * 0.12);
-    if (care.active) {
-      targetEye.addScaledVector(cameraSide, distance * 0.55);
-      viewLook.addScaledVector(state.forward, 0.45);
-    }
-    if (focusedSite && !care.active) {
-      viewLook.copy(focusedSite).multiplyScalar(RADIUS + 0.7);
-      targetEye.addScaledVector(cameraSide, distance * 0.65);
+    if (inspectionShip && dockedShip) {
+      const shotScale = (distance / 11.4) * 1.65;
+      viewLook.copy(shipNormal).multiplyScalar(RADIUS + 1.3);
+      targetEye
+        .copy(viewLook)
+        .addScaledVector(shipNormal, 10 * shotScale)
+        .addScaledVector(dockForward, 12 * shotScale)
+        .addScaledVector(dockRight, 6 * shotScale);
+    } else {
+      viewLook.copy(state.position).addScaledVector(state.normal, 0.75);
+      targetEye
+        .copy(viewLook)
+        .addScaledVector(state.forward, -distance * Math.cos(pitch))
+        .addScaledVector(state.normal, distance * Math.sin(pitch) + 0.35)
+        .addScaledVector(cameraSide, distance * 0.12);
+      if (care.active) {
+        targetEye.addScaledVector(cameraSide, distance * 0.55);
+        viewLook.addScaledVector(state.forward, 0.45);
+      }
+      if (focusedSite && !care.active) {
+        viewLook.copy(focusedSite).multiplyScalar(RADIUS + 2.4);
+        targetEye.addScaledVector(cameraSide, distance * 0.65);
+      }
     }
     targetEye.copy(walker.cameraPosition(viewLook, targetEye));
   }
@@ -653,14 +668,15 @@ export async function createPlanet(
     input.x = input.y = 0;
     keys.clear();
     touches.clear();
-    focusedSite = shipNormal.clone().multiplyScalar(RADIUS + 0.6);
+    focusedSite = shipNormal.clone();
+    inspectionShip = true;
     if (mode !== "walk") switchMode("walk");
     transition = null;
     orbit.enabled = false;
     walkCamera();
     camera.position.copy(targetEye);
     currentLook.copy(viewLook);
-    camera.up.copy(state.normal);
+    camera.up.copy(inspectionShip ? shipNormal : state.normal);
     camera.lookAt(currentLook);
     host.dataset.shipPhase = "approaching";
     return true;
@@ -807,7 +823,10 @@ export async function createPlanet(
         move.y = Math.max(0.28, Math.cos(angle));
       }
     }
-    if (move.x || move.y) focusedSite = null;
+    if (move.x || move.y) {
+      focusedSite = null;
+      inspectionShip = false;
+    }
     state = walker.step(
       dt,
       shipAboard || shipDeparture ? { x: 0, y: 0 } : move,
@@ -820,7 +839,9 @@ export async function createPlanet(
       walkCamera();
       camera.position.lerp(targetEye, 1 - Math.exp(-dt * 9));
       currentLook.lerp(viewLook, 1 - Math.exp(-dt * 14));
-      camera.up.lerp(state.normal, 1 - Math.exp(-dt * 12)).normalize();
+      camera.up
+        .lerp(inspectionShip ? shipNormal : state.normal, 1 - Math.exp(-dt * 12))
+        .normalize();
       camera.lookAt(currentLook);
     } else {
       orbit.update();
@@ -909,7 +930,7 @@ export async function createPlanet(
   const wheel = (e) => {
     if (mode !== "walk" || shipAboard || shipDeparture) return;
     e.preventDefault();
-    distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.006, 3.2, 14);
+    distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.006, 3.2, 18);
   };
   renderer.domElement.addEventListener("wheel", wheel, { passive: false });
   const down = (e) => {
@@ -931,7 +952,7 @@ export async function createPlanet(
       distance = THREE.MathUtils.clamp(
         distance + (dragDistance - d) * 0.018,
         3.2,
-        14,
+        18,
       );
       dragDistance = d;
     } else {
@@ -1090,6 +1111,7 @@ export async function createPlanet(
       orbit.enabled = false;
       state = walker.step(1 / 60, { x: 0, y: 0 }, false);
       focusedSite = new THREE.Vector3(...normal).normalize();
+      inspectionShip = false;
       walkCamera();
       camera.position.copy(targetEye);
       currentLook.copy(viewLook);
@@ -1129,7 +1151,7 @@ export async function createPlanet(
     },
     zoom: (amount) => {
       if (mode === "walk")
-        distance = THREE.MathUtils.clamp(distance + amount, 3.2, 14);
+        distance = THREE.MathUtils.clamp(distance + amount, 3.2, 18);
       else {
         camera.position.multiplyScalar(amount > 0 ? 1.12 : 0.89);
         const length = THREE.MathUtils.clamp(

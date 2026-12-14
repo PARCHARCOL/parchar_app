@@ -134,7 +134,7 @@ export function chooseLandingNormal(layout) {
         normal.distanceTo(landmark.normal) * RADIUS -
           landmark.radius -
           SHIP_LANDING_CLEARANCE_RADIUS -
-          1.25,
+          1.75,
       );
     for (const tree of layout.trees)
       clearance = Math.min(
@@ -142,7 +142,7 @@ export function chooseLandingNormal(layout) {
         normal.distanceTo(tree.normal) * RADIUS -
           tree.scale * 0.24 -
           SHIP_LANDING_CLEARANCE_RADIUS -
-          0.55,
+          1.5,
       );
     if (clearance <= 0) continue;
     const score = clearance - normal.distanceTo(preferred) * RADIUS * 0.08;

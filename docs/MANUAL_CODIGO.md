@@ -24,9 +24,9 @@ Este manual explica como iniciar, comprobar, compilar y desplegar la aplicacion,
 
 ## Nave del universo
 
-La escena carga `public/models/parchar-spacecraft-trellis.glb` desde `src/planet/ship-model.js`. Es una reconstruccion 3D gratuita a partir de una sola vista de referencia; no recupera detalles invisibles ni garantiza una copia exacta del diseño. El acabado sustituye los mapas con sombreado horneado por pintura naranja arena metalica uniforme; las juntas de panel y los biseles se generan como geometria adherida a las superficies superior, frontal e inferior del fuselaje, las alas y la cola para conservar el trazado legible sin sombras pintadas. Las mallas no proyectan ni reciben sombras dinamicas. La nave usa reflejos de estudio calidos y mantiene la proporcion vertical original para no deformar el fuselaje; largo objetivo 12,8 m y envergadura 9,5 m, con limites recalculados para apoyar el tren de aterrizaje. La trompa se inclina 5 grados hacia arriba. La zona de piloto transparente y su asiento/consola se sustituyen por una cubierta opaca mas ancha, marco perimetral metalizado, fijaciones, placa central y cristales oscuros con reflejo; el panel frontal se ajusta a la trompa y se omiten los modulos luminosos artificiales separados del fuselaje. La imagen no especifica escala fisica, por lo que se iguala la proporcion largo/envergadura de la vista superior. La seleccion del sitio de aterrizaje reserva espacio para la envergadura y el obstaculo de caminata conserva un radio acotado al fuselaje. En celulares la camara comienza mas lejos para encuadrar la envergadura completa y permite zoom hasta 14 m. Al aterrizar, el astronauta inicia fuera del radio de colision y el boton de aproximacion lo acerca antes de abordar. La calidad automatica ofrece mas resolucion y reduce carga si cae el rendimiento; Detalle permite subirla manualmente. El GLB original PG-0847 permanece en `public/models/parchar-spacecraft.glb` como respaldo. La nave activa conserva el efecto de cola de cometa y los controles existentes de aterrizaje, abordaje y despegue. El GLB refinado pesa unos 9,2 MB y no se precarga al abrir la app: el service worker lo guarda despues de su primera descarga al visitar el planeta.
+La nave activa se construye como geometria 3D en `src/planet/procedural-ship.js`; `src/planet/ship-model.js` la orienta, ajusta a largo 12,8 m y envergadura 9,5 m, la apoya en el planeta y controla motores, tren de aterrizaje y cola de cometa. Ya no depende de las texturas borrosas del GLB: casco curvo con normales, alas barridas con bisel, juntas y paneles como geometria, cuatro motores con toberas y anillos, tren retractil y cabina de vidrio azul con marcos y divisores metalicos. El material metalico PBR y el reflejo de estudio conservan volumen y brillo; las lineas visibles son geometria sobre casco y alas. Se usa la proporcion largo/envergadura de la referencia superior porque esta no define una escala fisica. Los GLB anteriores permanecen como respaldo, pero no se cargan en el juego. La seleccion de aterrizaje reserva espacio alrededor de alas y objetos del planeta. Al entrar, la camara muestra la nave completa en una vista elevada de tres cuartos; al empezar a caminar vuelve al seguimiento normal del astronauta. El zoom manual permite acercar o alejar. Al aterrizar, el astronauta inicia fuera del radio de colision y el boton de aproximacion lo acerca antes de abordar. La calidad automatica ofrece mas resolucion y reduce carga si cae el rendimiento; Detalle permite subirla manualmente. El efecto de cometa solo se genera durante el vuelo y tiene una cantidad limitada de segmentos, sin dejar rutas permanentes en el espacio.
 
-Para refinar mapas de otra fuente sin cambiar la geometria, usa `node scripts/refine-spacecraft-textures.js <fuente.glb> <salida.glb>`. El proceso conserva las dimensiones, vuelve a empaquetar los buffer views y marca el acabado; no vuelve a procesar un modelo ya refinado.
+Los modelos GLB anteriores y el script `scripts/refine-spacecraft-textures.js` se conservan como herramientas de referencia, no como fuente activa de la nave del juego.
 
 ## Flujo de una solicitud
 
@@ -61,9 +61,9 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 <!-- BEGIN JOSIDIA REGISTRY -->
 
-- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **178**.
-- Entradas con huella SHA-256 (fuentes y configuracion): **180**.
-- SHA-256 de CODIGO_SHA256.txt: cc38a3a8cbdd0b0091204e7086ca59b483235215e7ff5d426becf7f5a2bfc610.
+- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **179**.
+- Entradas con huella SHA-256 (fuentes y configuracion): **181**.
+- SHA-256 de CODIGO_SHA256.txt: 63fa30ea9fa935bb2bdb7e57426f639b4f4f1a0b0852344db61b6b156d61ad4c.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 
