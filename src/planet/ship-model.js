@@ -320,6 +320,20 @@ function fitTopPanelGeometry(geometry, surface, offset = 0) {
   return geometry;
 }
 
+function addTopFasteners(parent, prefix, points, surface, material, offset = 0.19) {
+  points.forEach(([x, z], index) => {
+    const y = surface.top(x, z);
+    if (y === null) throw new Error("Unable to fit cockpit fasteners to the hull.");
+    const fastener = addFrontPart(
+      parent,
+      `${prefix}-${index + 1}`,
+      new THREE.CylinderGeometry(0.035, 0.035, 0.018, 10),
+      material,
+    );
+    fastener.position.set(x, y + offset, z);
+  });
+}
+
 function fitForwardWindow(geometry, surface, centerY, offset) {
   const positions = geometry.getAttribute("position"),
     fallback = surface.front(0, centerY) ?? 5.2;
@@ -462,21 +476,40 @@ function addFrontAssembly(ship, model, sourceMaterial) {
     cockpitTrim = shipMaterial(sourceMaterial, "#292f35", {
       metalness: 0.72,
       roughness: 0.3,
+    }),
+    cockpitGlass = new THREE.MeshPhysicalMaterial({
+      color: "#102832",
+      emissive: "#102631",
+      emissiveIntensity: 0.16,
+      metalness: 0.28,
+      roughness: 0.14,
+      clearcoat: 1,
+      clearcoatRoughness: 0.055,
+      envMap: sourceMaterial?.envMap || null,
+      envMapIntensity: 1.05,
+      transparent: false,
+      opacity: 1,
+      depthWrite: true,
+      side: THREE.DoubleSide,
+    }),
+    cockpitGlassGasket = shipMaterial(sourceMaterial, "#11191e", {
+      metalness: 0.48,
+      roughness: 0.42,
     });
 
   addFrontPart(ship, "pg0847-armored-nose-deck", createNoseDeckGeometry(surface), orangeMetal);
 
   const cockpitOutline = [
-      [-1.05, 3.65], [1.05, 3.65], [1.32, 4.02], [1.12, 5.08],
-      [0.62, 5.54], [-0.62, 5.54], [-1.12, 5.08], [-1.32, 4.02],
+      [-1.38, 3.62], [1.38, 3.62], [1.7, 4.02], [1.45, 5.08],
+      [0.74, 5.54], [-0.74, 5.54], [-1.45, 5.08], [-1.7, 4.02],
     ],
     cockpitInner = [
-      [-0.84, 3.83], [0.84, 3.83], [1.02, 4.08], [0.9, 4.97],
-      [0.5, 5.35], [-0.5, 5.35], [-0.9, 4.97], [-1.02, 4.08],
+      [-1.12, 3.82], [1.12, 3.82], [1.32, 4.08], [1.18, 4.97],
+      [0.61, 5.35], [-0.61, 5.35], [-1.18, 4.97], [-1.32, 4.08],
     ],
     cockpitCenterPlate = [
-      [-0.54, 3.98], [0.54, 3.98], [0.68, 4.2], [0.55, 4.98],
-      [0.35, 5.2], [-0.35, 5.2], [-0.55, 4.98], [-0.68, 4.2],
+      [-0.56, 3.97], [0.56, 3.97], [0.64, 4.2], [0.57, 4.96],
+      [0.36, 5.2], [-0.36, 5.2], [-0.57, 4.96], [-0.64, 4.2],
     ];
   addFrontPart(
     ship,
@@ -504,17 +537,56 @@ function addFrontAssembly(ship, model, sourceMaterial) {
   );
 
   for (const side of [-1, 1]) {
-    const sideWindow = [
-      [side * 0.98, 4.18], [side * 0.68, 4.08], [side * 0.48, 4.31],
-      [side * 0.56, 4.88], [side * 0.77, 5.02], [side * 0.94, 4.64],
-    ];
+    const sideWindowFrame = [
+        [side * 1.4, 4.17], [side * 1.1, 4.08], [side * 0.72, 4.3],
+        [side * 0.78, 4.9], [side * 1.06, 5.03], [side * 1.32, 4.65],
+      ],
+      sideWindowGasket = [
+        [side * 1.31, 4.23], [side * 1.1, 4.17], [side * 0.81, 4.35],
+        [side * 0.87, 4.83], [side * 1.05, 4.93], [side * 1.23, 4.65],
+      ],
+      sideWindow = [
+        [side * 1.25, 4.27], [side * 1.12, 4.23], [side * 0.9, 4.39],
+        [side * 0.95, 4.78], [side * 1.05, 4.86], [side * 1.17, 4.63],
+      ];
+    addFrontPart(
+      ship,
+      `pg0847-sealed-cockpit-window-rim-${side < 0 ? "left" : "right"}`,
+      fitTopPanelGeometry(
+        createPanelGeometry(sideWindowFrame, sideWindowGasket),
+        surface,
+        0.16,
+      ),
+      brightTitanium,
+    );
+    addFrontPart(
+      ship,
+      `pg0847-sealed-cockpit-window-gasket-${side < 0 ? "left" : "right"}`,
+      fitTopPanelGeometry(
+        createPanelGeometry(sideWindowGasket, sideWindow),
+        surface,
+        0.175,
+      ),
+      cockpitGlassGasket,
+    );
     addFrontPart(
       ship,
       `pg0847-sealed-cockpit-side-window-${side < 0 ? "left" : "right"}`,
-      fitTopPanelGeometry(createPanelGeometry(sideWindow), surface, 0.155),
-      darkTitanium,
+      fitTopPanelGeometry(createPanelGeometry(sideWindow), surface, 0.19),
+      cockpitGlass,
     );
   }
+
+  addTopFasteners(
+    ship,
+    "pg0847-cockpit-edge-fastener",
+    [
+      [-1.34, 3.9], [1.34, 3.9], [-1.45, 4.82], [1.45, 4.82],
+      [-0.66, 5.4], [0.66, 5.4],
+    ],
+    surface,
+    brightTitanium,
+  );
 
   const centerSensor = [
     [-0.17, 5.23], [0.17, 5.23], [0.14, 5.31], [-0.14, 5.31],
@@ -526,18 +598,18 @@ function addFrontAssembly(ship, model, sourceMaterial) {
     cockpitTrim,
   );
 
-  const cockpitFrontY = 1.16,
+  const cockpitFrontY = 8.7,
     frontOutline = [
-      [-0.57, -0.27], [0.57, -0.27], [0.56, 0.12], [0.3, 0.34],
-      [-0.3, 0.34], [-0.56, 0.12],
+      [-0.86, -0.32], [0.86, -0.32], [0.82, 0.12], [0.42, 0.4],
+      [-0.42, 0.4], [-0.82, 0.12],
     ],
     frontInner = [
-      [-0.47, -0.18], [0.47, -0.18], [0.46, 0.09], [0.25, 0.25],
-      [-0.25, 0.25], [-0.46, 0.09],
+      [-0.72, -0.23], [0.72, -0.23], [0.69, 0.09], [0.34, 0.29],
+      [-0.34, 0.29], [-0.69, 0.09],
     ],
     frontPanel = [
-      [-0.24, -0.12], [0.24, -0.12], [0.22, 0.12], [0.12, 0.2],
-      [-0.12, 0.2], [-0.22, 0.12],
+      [-0.34, -0.16], [0.34, -0.16], [0.31, 0.1], [0.17, 0.2],
+      [-0.17, 0.2], [-0.31, 0.1],
     ];
   addFrontPart(
     ship,
@@ -574,8 +646,8 @@ function addFrontAssembly(ship, model, sourceMaterial) {
   );
   for (const side of [-1, 1]) {
     const frontViewport = [
-      [side * 0.44, -0.12], [side * 0.31, -0.13],
-      [side * 0.3, 0.08], [side * 0.4, 0.16],
+      [side * 0.68, -0.14], [side * 0.49, -0.16],
+      [side * 0.46, 0.06], [side * 0.61, 0.17],
     ];
     addFrontPart(
       ship,
@@ -586,7 +658,7 @@ function addFrontAssembly(ship, model, sourceMaterial) {
         cockpitFrontY,
         0.085,
       ),
-      darkTitanium,
+      cockpitGlass,
     );
   }
 

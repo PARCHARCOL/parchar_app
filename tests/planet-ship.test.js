@@ -91,8 +91,14 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
     cockpitCenter = ship.getObjectByName("pg0847-sealed-cockpit-center-armor"),
     cockpitSideLeft = ship.getObjectByName("pg0847-sealed-cockpit-side-window-left"),
     cockpitSideRight = ship.getObjectByName("pg0847-sealed-cockpit-side-window-right"),
+    cockpitRimLeft = ship.getObjectByName("pg0847-sealed-cockpit-window-rim-left"),
+    cockpitGasketLeft = ship.getObjectByName("pg0847-sealed-cockpit-window-gasket-left"),
     cockpitFront = ship.getObjectByName("pg0847-sealed-cockpit-front-armor"),
     cockpitViewport = ship.getObjectByName("pg0847-sealed-cockpit-front-viewport-left"),
+    cockpitFastener = ship.getObjectByName("pg0847-cockpit-edge-fastener-1"),
+    cockpitBounds = new THREE.Box3().setFromObject(
+      ship.getObjectByName("pg0847-sealed-cockpit-orange-shell"),
+    ),
     leftIntake = ship.getObjectByName("pg0847-intake-left-armored-rim"),
     rightIntake = ship.getObjectByName("pg0847-intake-right-armored-rim"),
     leftBounds = new THREE.Box3().setFromObject(leftIntake),
@@ -102,9 +108,18 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.ok(noseDeck?.isMesh && noseDeck.geometry.getAttribute("position").count >= 180);
   assert.ok(cockpitRoof?.isMesh && cockpitCenter?.isMesh && cockpitFront?.isMesh);
   assert.ok(cockpitSideLeft?.isMesh && cockpitSideRight?.isMesh && cockpitViewport?.isMesh);
+  assert.ok(cockpitRimLeft?.isMesh && cockpitGasketLeft?.isMesh && cockpitFastener?.isMesh);
+  assert.ok(cockpitBounds.getSize(new THREE.Vector3()).x > 3.3);
+  assert.ok(
+    new THREE.Box3().setFromObject(cockpitSideLeft).getSize(new THREE.Vector3()).x > 0.3,
+  );
+  assert.ok(new THREE.Box3().setFromObject(cockpitFront).min.z > 0);
   assert.equal(cockpitRoof.material.transparent, false);
   assert.equal(cockpitCenter.material.transparent, false);
   assert.equal(cockpitFront.material.transparent, false);
+  assert.equal(cockpitSideLeft.material.isMeshPhysicalMaterial, true);
+  assert.equal(cockpitSideLeft.material.transparent, false);
+  assert.equal(cockpitSideLeft.material.clearcoat, 1);
   assert.equal(cockpitSideLeft.material.opacity, 1);
   assert.equal(cockpitViewport.material.opacity, 1);
   assert.equal(ship.getObjectByName("pg0847-raised-canopy-frame"), undefined);
@@ -166,9 +181,9 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v293/);
-  assert.match(planetPage, /planet\.bundle\.js\?v=68/);
-  assert.match(creativePage, /planet\.bundle\.js\?v=68/);
+  assert.match(worker, /parchar-shell-v294/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=69/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=69/);
   assert.match(planetPage, /planeta\.css\?v=21/);
   assert.match(creativePage, /planeta\.css\?v=21/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
