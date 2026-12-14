@@ -82,10 +82,16 @@ export default function PrivateChat({
       validSession();
     };
     window.addEventListener("storage", changed);
+    window.addEventListener("parchar:client-session-change", changed);
+    window.addEventListener("pageshow", changed);
+    window.addEventListener("focus", changed);
     return () => {
       alive.current = false;
       stopMic();
       window.removeEventListener("storage", changed);
+      window.removeEventListener("parchar:client-session-change", changed);
+      window.removeEventListener("pageshow", changed);
+      window.removeEventListener("focus", changed);
     };
   }, []);
   useEffect(() => {

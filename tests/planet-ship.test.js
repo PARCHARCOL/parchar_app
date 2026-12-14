@@ -118,17 +118,19 @@ test("takeoff keeps a short-lived comet instead of a persistent route line", () 
     trail = createTakeoffTrail(scene);
   assert.equal(trail.mesh.visible, false);
   assert.equal(trail.head.visible, false);
-  for (let i = 0; i < 37; i++) trail.update(new THREE.Vector3(0, i * 3, 0), i * 100);
+  trail.update(new THREE.Vector3(0, 0, 0));
+  for (let i = 1; i < 37; i++)
+    trail.update(new THREE.Vector3(0, i * 3, 0));
   assert.equal(trail.mesh.visible, true);
   assert.equal(trail.head.visible, true);
-  assert.equal(trail.mesh.count, 36);
-  assert.equal(trail.mesh.frustumCulled, false);
-  assert.match(source, /SEGMENTS = 36/);
-  assert.match(source, /SAMPLE_INTERVAL_MS = 70/);
+  assert.equal(trail.mesh.scale.y, 108);
+  assert.equal(trail.mesh.children.length, 2);
+  assert.equal(trail.mesh.children[0].geometry.type, "CylinderGeometry");
+  assert.match(source, /new THREE\.CylinderGeometry\(0\.52, 0\.006, 1, 24, 1, true\)/);
+  assert.doesNotMatch(source, /InstancedMesh|SAMPLE_INTERVAL_MS/);
   trail.clear();
   assert.equal(trail.mesh.visible, false);
   assert.equal(trail.head.visible, false);
-  assert.equal(trail.mesh.count, 0);
 });
 
 test("planet avatars use the detailed orange astronaut suit from front and back", () => {
@@ -183,13 +185,19 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /function boardShip\(\)/);
   assert.match(scene, /function disembarkShip\(\)/);
   assert.match(scene, /function departShip\(onFinish\)/);
-  assert.match(scene, /dockedShip\.visible = true/);
+  assert.match(scene, /function departShip\(onFinish\)[\s\S]*dockedShip\.visible = true/);
   assert.match(scene, /dockedShipScale = 1/);
   assert.match(view, /aria-label="Subir a la nave"/);
   assert.match(view, /aria-label="Bajar de la nave"/);
   assert.match(view, /aria-label="Despegar"/);
-  assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position, now\)/);
+  assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position\)/);
   assert.match(scene, /takeoffTrail\?\.clear\(\)/);
+  const takeoffTrail = fs.readFileSync(path.join(__dirname, "../src/planet/takeoff-trail.js"), "utf8");
+  assert.match(
+    takeoffTrail,
+    /new THREE\.CylinderGeometry\(0\.52, 0\.006, 1, 24, 1, true\)/,
+  );
+  assert.doesNotMatch(takeoffTrail, /InstancedMesh|SAMPLE_INTERVAL_MS/);
 });
 
 test("walker can place the astronaut at a clear custom distance from the ship", () => {

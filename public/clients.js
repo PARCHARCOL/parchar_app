@@ -148,12 +148,14 @@ function saveSession(token, client) {
       client,
     })
   );
+  window.dispatchEvent(new Event("parchar:client-session-change"));
 }
 
 function clearSession() {
   localStorage.removeItem(SESSION_KEY);
   currentToken = "";
   currentClient = null;
+  window.dispatchEvent(new Event("parchar:client-session-change"));
 }
 
 function loadSession() {

@@ -23,6 +23,7 @@ import { useTravelFeed } from "./travel-api";
 import Modal from "../spatial-wall/Modal";
 import PlanetSearch from "./PlanetSearch";
 import { useGuide, GuideTour, GuideReplay } from "./Guide";
+import useClientSession from "./use-client-session";
 
 export default function UniverseView({
   memory,
@@ -34,6 +35,7 @@ export default function UniverseView({
   sharingFailed,
 }) {
   const guide = useGuide();
+  const authSession = useClientSession();
   const visit = (next) => {
     guide?.completeScope("universe");
     onVisit(next);
@@ -99,14 +101,16 @@ export default function UniverseView({
   }, [ids, revision, !!journey]);
   useEffect(() => {
     const controller = new AbortController();
-    if (!session().token) {
+    if (!authSession.token) {
       setMine(null);
       setMineLoaded(true);
       return () => controller.abort();
     }
     setMineLoaded(false);
+    const requestToken = authSession.token;
     planetApi("/me", { signal: controller.signal })
       .then((result) => {
+        if (session().token !== requestToken) return;
         setMine(result);
         setMineLoaded(true);
       })
@@ -117,7 +121,7 @@ export default function UniverseView({
         }
       });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, authSession.token, authSession.client?.id]);
   useEffect(() => {
     if (!ready) return;
     if (!journey) {
@@ -201,7 +205,7 @@ export default function UniverseView({
     const next = mine?.planetId && worldFromId(mine.planetId);
     if (!next) {
       setMyPlanetNotice(
-        session().token
+        authSession.token
           ? "Esta cuenta todavía no tiene un planeta propio asignado."
           : "Inicia sesión o crea tu cuenta para consultar tu planeta.",
       );
@@ -338,7 +342,7 @@ export default function UniverseView({
           onClose={() => setMyPlanetNotice("")}
         >
           <p>{myPlanetNotice}</p>
-          {!session().token && (
+          {!authSession.token && (
             <a className="pl-enter" href={loginUrl()}>
               Iniciar sesión o crear cuenta
               <ArrowRight size={18} />

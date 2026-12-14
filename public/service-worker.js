@@ -1,5 +1,5 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
-const CACHE_NAME = "parchar-shell-v306";
+const CACHE_NAME = "parchar-shell-v307";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [
@@ -34,7 +34,7 @@ const CORE_ASSETS = [
   "/bike-navigation.js",
   "/vendor/leaflet/leaflet.css",
   "/vendor/leaflet/leaflet.js",
-  "/clients.js?v=99",
+  "/clients.js?v=100",
   "/admin.js",
   "/password-visibility.js",
   "/social.js",

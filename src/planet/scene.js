@@ -706,7 +706,7 @@ export async function createPlanet(
   function departShip(onFinish) {
     if (!dockedShip || !shipAboard || shipDeparture) return false;
     shipAboard = false;
-    dockedShip.visible = false;
+    dockedShip.visible = true;
     host.dataset.shipAboard = "false";
     if (mode !== "orbit") switchMode("orbit");
     const liftRight = new THREE.Vector3().crossVectors(dockForward, shipNormal).normalize(),
@@ -777,7 +777,7 @@ export async function createPlanet(
         eased,
       );
       dockedShip.userData.setEnginePower(0.1 + eased * 0.9);
-      takeoffTrail?.update(dockedShip.position, now);
+      takeoffTrail?.update(dockedShip.position);
       host.dataset.shipPhase = "takeoff";
       if (progress >= 1) {
         const finish = shipDeparture.onFinish;

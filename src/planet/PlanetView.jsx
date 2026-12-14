@@ -30,6 +30,7 @@ import BackpackPanel from "./BackpackPanel";
 import catalog from "../../lib/planet-works";
 import AvatarConversation from "./AvatarConversation";
 import { useGuide, GuideTour, GuideReplay } from "./Guide";
+import useClientSession from "./use-client-session";
 const PLACES = {
   casa: "Una casa junto al sendero del jardín.",
   fuente: "Agua y piedra en un rincón del planeta.",
@@ -38,6 +39,7 @@ const PLACES = {
 };
 export default function PlanetView({ world, landed = false, onExit, onNavigate }) {
   const guide = useGuide();
+  const authSession = useClientSession();
   const host = useRef(null),
     engine = useRef(null),
     stick = useRef(null),
@@ -66,17 +68,22 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
   const [avatarChat, setAvatarChat] = useState(null),
     [dialogueContext, setDialogueContext] = useState(null),
     bubbleRef = useRef(null);
-  const authToken = session().token;
+  const authToken = authSession.token;
   useEffect(() => {
     if (ready) engine.current?.setChatAnchor(bubbleRef.current);
     return () => engine.current?.setChatAnchor(null);
   }, [avatarChat, ready]);
   useEffect(() => {
-    if (!session().token) return;
+    if (!authToken) {
+      setInventory(null);
+      setPet("dog");
+      return;
+    }
     let active = true;
+    const requestToken = authToken;
     planetApi("/me")
       .then((data) => {
-        if (active) {
+        if (active && session().token === requestToken) {
           setInventory(data);
           setPet(data.profile?.pet || "dog");
         }
@@ -85,7 +92,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     return () => {
       active = false;
     };
-  }, []);
+  }, [authToken]);
   useEffect(() => {
     if (ready) engine.current?.setPet(pet);
   }, [ready, pet]);
@@ -723,7 +730,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
                 <button
                   key={kind}
                   aria-pressed={pet === kind}
-                  disabled={petSaving || !session().token}
+                  disabled={petSaving || !authToken}
                   onClick={() => choosePet(kind)}
                 >
                   <Icon size={28} />
@@ -731,7 +738,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
                 </button>
               ))}
             </div>
-            {!session().token && (
+            {!authToken && (
               <small>Inicia sesion para guardar tu mascota.</small>
             )}
             {petError && <p role="alert">{petError}</p>}

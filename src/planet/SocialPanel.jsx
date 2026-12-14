@@ -31,6 +31,7 @@ import {
 import catalog from "../../lib/planet-works";
 import PrivateChat from "./PrivateChat";
 import { useGuide, GuideTour, GuideReplay } from "./Guide";
+import useClientSession from "./use-client-session";
 const REACTIONS = [
   ["like", "Me gusta", ThumbsUp],
   ["love", "Me encanta", Heart],
@@ -65,6 +66,7 @@ export default function SocialPanel({
   initialDialogue,
 }) {
   const guide = useGuide();
+  const authSession = useClientSession();
   const [data, setData] = useState(snapshot),
     [dashboard, setDashboard] = useState(null),
     [tab, setTab] = useState(initialDialogue ? "dialogue" : "posts"),
@@ -77,9 +79,9 @@ export default function SocialPanel({
     [message, setMessage] = useState(""),
     [confirmMove, setConfirmMove] = useState(false),
     [alias, setAlias] = useState(
-      session().client?.fullName?.split(" ")[0]?.slice(0, 24) || "",
+      authSession.client?.fullName?.split(" ")[0]?.slice(0, 24) || "",
     ),
-    [needLogin, setNeedLogin] = useState(!session().token);
+    [needLogin, setNeedLogin] = useState(!authSession.token);
   const [moderationChecks, setModerationChecks] = useState(0);
   const [moderationWake, setModerationWake] = useState(0);
   const path = planetPath(world.id),
@@ -91,14 +93,20 @@ export default function SocialPanel({
       throw new Error("El servicio del planeta aun no esta disponible.");
     setData(next);
     onChanged(next);
-    if (session().token) {
+    const requestToken = session().token;
+    if (requestToken) {
       const dash = await planetApi("/me");
-      setDashboard(dash);
-    }
+      if (session().token === requestToken) setDashboard(dash);
+    } else setDashboard(null);
     return next;
   }
   useEffect(() => {
     let alive = true;
+    setNeedLogin(!authSession.token);
+    setAlias(
+      authSession.client?.fullName?.split(" ")[0]?.slice(0, 24) || "",
+    );
+    if (!authSession.token) setDashboard(null);
     refresh().catch((e) => {
       if (alive) {
         setError(e.message);
@@ -108,7 +116,7 @@ export default function SocialPanel({
     return () => {
       alive = false;
     };
-  }, [world.id]);
+  }, [world.id, authSession.token, authSession.client?.id]);
   async function run(action, success) {
     if (busy) return;
     setBusy(true);
