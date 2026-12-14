@@ -67,10 +67,17 @@ function addMesh(parent, name, geometry, material, position, { shadow = true } =
 }
 
 function createHullGeometry() {
-  const radialSegments = 40,
+  const radialSegments = 64,
+    longitudinalSegments = 112,
     vertices = [],
     indices = [];
-  for (const [x, centerY, halfWidth, halfHeight] of HULL_PROFILE) {
+  for (let ring = 0; ring <= longitudinalSegments; ring++) {
+    const x = THREE.MathUtils.lerp(
+        HULL_PROFILE[0][0],
+        HULL_PROFILE.at(-1)[0],
+        ring / longitudinalSegments,
+      ),
+      { center: centerY, width: halfWidth, height: halfHeight } = sampleHullAt(x);
     for (let i = 0; i < radialSegments; i++) {
       const angle = (i / radialSegments) * Math.PI * 2;
       vertices.push(
@@ -80,7 +87,7 @@ function createHullGeometry() {
       );
     }
   }
-  for (let ring = 0; ring < HULL_PROFILE.length - 1; ring++) {
+  for (let ring = 0; ring < longitudinalSegments; ring++) {
     for (let i = 0; i < radialSegments; i++) {
       const next = (i + 1) % radialSegments,
         a = ring * radialSegments + i,
@@ -89,6 +96,16 @@ function createHullGeometry() {
         d = (ring + 1) * radialSegments + i;
       indices.push(a, c, d, a, b, c);
     }
+  }
+  const frontCap = vertices.length / 3,
+    front = HULL_PROFILE[0],
+    rearCap = frontCap + 1,
+    rear = HULL_PROFILE.at(-1);
+  vertices.push(front[0], front[1], 0, rear[0], rear[1], 0);
+  for (let i = 0; i < radialSegments; i++) {
+    const next = (i + 1) % radialSegments,
+      rearRing = longitudinalSegments * radialSegments;
+    indices.push(frontCap, next, i, rearCap, rearRing + i, rearRing + next);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
@@ -150,17 +167,30 @@ function addLine(parent, name, points, material, radius = 0.018, segments = 28) 
 }
 
 function sampleHullAt(x) {
-  let profile = HULL_PROFILE.findIndex((entry, index) =>
-    index < HULL_PROFILE.length - 1 && x >= entry[0] && x <= HULL_PROFILE[index + 1][0],
+  let segment = HULL_PROFILE.findIndex(
+    (entry, index) => index < HULL_PROFILE.length - 1 && x >= entry[0] && x <= HULL_PROFILE[index + 1][0],
   );
-  if (profile < 0) profile = x < HULL_PROFILE[0][0] ? 0 : HULL_PROFILE.length - 2;
-  const a = HULL_PROFILE[profile],
-    b = HULL_PROFILE[profile + 1],
+  if (segment < 0) segment = x < HULL_PROFILE[0][0] ? 0 : HULL_PROFILE.length - 2;
+  const a = HULL_PROFILE[segment],
+    b = HULL_PROFILE[segment + 1],
+    before = HULL_PROFILE[Math.max(0, segment - 1)],
+    after = HULL_PROFILE[Math.min(HULL_PROFILE.length - 1, segment + 2)],
     t = THREE.MathUtils.clamp((x - a[0]) / (b[0] - a[0]), 0, 1),
-    center = THREE.MathUtils.lerp(a[1], b[1], t),
-    width = THREE.MathUtils.lerp(a[2], b[2], t),
-    height = THREE.MathUtils.lerp(a[3], b[3], t);
-  return { center, width, height };
+    interpolate = (index) => {
+      const t2 = t * t,
+        t3 = t2 * t;
+      return 0.5 * (
+        2 * a[index] +
+        (-before[index] + b[index]) * t +
+        (2 * before[index] - 5 * a[index] + 4 * b[index] - after[index]) * t2 +
+        (-before[index] + 3 * a[index] - 3 * b[index] + after[index]) * t3
+      );
+    };
+  return {
+    center: interpolate(1),
+    width: Math.max(0.025, interpolate(2)),
+    height: Math.max(0.025, interpolate(3)),
+  };
 }
 
 function hullTopAt(x, z) {
@@ -217,11 +247,10 @@ function addHullLines(parent, material) {
       const z = side * Math.min(0.8, HULL_PROFILE.find((row) => Math.abs(row[0] - x) < 0.1)?.[2] ?? 0.85);
       return [x, hullTopAt(x, z) + 0.025, z];
     });
-    addLine(parent, `hull-longitudinal-seam-${side}`, longLine, material, 0.02, 42);
+    addLine(parent, `hull-longitudinal-seam-${side}`, longLine, material, 0.027, 56);
   }
   for (const x of [-3.6, -1.6, 0.8, 2.8, 4.5]) {
-    const profile = HULL_PROFILE.find((row) => Math.abs(row[0] - x) < 0.11),
-      width = profile?.[2] ?? 1;
+    const width = sampleHullAt(x).width;
     addLine(
       parent,
       `hull-transverse-joint-${String(x).replace("-", "m")}`,
@@ -230,8 +259,8 @@ function addHullLines(parent, material) {
         return [x, hullTopAt(x, z) + 0.026, z];
       }),
       material,
-      0.018,
-      24,
+      0.023,
+      32,
     );
   }
 }

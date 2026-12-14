@@ -63,7 +63,7 @@ test("the active ship is procedural, detailed, and no longer loads the blurry GL
   assert.equal(canopy.material.clearcoat, 1);
   assert.equal(canopy.material.color.getHexString(), "39788b");
   assert.ok(canopy.geometry.getAttribute("position").count > 500);
-  assert.ok(hull.geometry.getAttribute("normal").count > 300);
+  assert.ok(hull.geometry.getAttribute("normal").count > 7000);
   assert.equal(hull.castShadow, true);
   assert.ok(size.z > size.x);
   assert.ok(Math.abs(size.z - 12.8) < 0.02);
