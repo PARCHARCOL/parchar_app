@@ -31,7 +31,12 @@ test("JOSIDIA attribution keeps the pre-commit interpreter line first", () => {
 
 test("travel ship aligns reconstructed X-axis geometry with exhaust and retractable gear", () => {
   const THREE = require("three"),
-    { createTravelShip, SHIP_SURFACE_OFFSET, SHIP_NOSE_PITCH } = loadModule("ship-model.js"),
+    {
+      createTravelShip,
+      SHIP_SURFACE_OFFSET,
+      SHIP_NOSE_PITCH,
+      SHIP_VERTICAL_SCALE,
+    } = loadModule("ship-model.js"),
     source = new THREE.Group(),
     sourceMaterial = new THREE.MeshStandardMaterial({ color: "#cc5522", roughness: 0.35 }),
     hull = new THREE.Mesh(new THREE.BoxGeometry(10, 8, 4), sourceMaterial),
@@ -66,16 +71,21 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
   assert.ok(Math.abs(ship.position.y) < 1e-6);
   assert.ok(Math.abs(SHIP_SURFACE_OFFSET - 1.3) < 1e-6);
   assert.ok(Math.abs(ship.userData.nosePitch - SHIP_NOSE_PITCH) < 1e-6);
+  assert.equal(ship.userData.verticalScale, 3);
+  assert.equal(SHIP_VERTICAL_SCALE, 3);
   assert.ok(new THREE.Vector3(-1, 0, 0).applyQuaternion(model.quaternion).y > 0);
   assert.ok(Math.abs(flame.parent.rotation.x + SHIP_NOSE_PITCH) < 1e-6);
   assert.ok(ship.userData.modelScale > 0);
   ship.updateMatrixWorld(true);
   const modelSize = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
   assert.ok(modelSize.z >= 8.5);
-  assert.ok(modelSize.z > modelSize.x && modelSize.z > modelSize.y);
+  assert.ok(modelSize.z > modelSize.x);
   assert.ok(Math.abs(modelSize.z - 12.8) < 0.01);
   assert.ok(Math.abs(modelSize.x - 12.8 / 1.35) < 0.01);
   assert.ok(Math.abs(modelSize.z / modelSize.x - 1.35) < 0.08);
+  assert.ok(modelSize.y > modelSize.z);
+  assert.ok(Math.abs(model.parent.scale.y - 3) < 1e-6);
+  assert.ok(Math.abs(new THREE.Box3().setFromObject(model).min.y + SHIP_SURFACE_OFFSET) < 1e-5);
   const noseDeck = ship.getObjectByName("pg0847-armored-nose-deck"),
     canopy = ship.getObjectByName("pg0847-raised-canopy-frame"),
     canopyGlass = ship.getObjectByName("pg0847-smoked-canopy-glass"),
@@ -149,9 +159,9 @@ test("active TRELLIS spacecraft GLB loads high-resolution WebP maps while the or
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v291/);
-  assert.match(planetPage, /planet\.bundle\.js\?v=66/);
-  assert.match(creativePage, /planet\.bundle\.js\?v=66/);
+  assert.match(worker, /parchar-shell-v292/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=67/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=67/);
   assert.match(planetPage, /planeta\.css\?v=21/);
   assert.match(creativePage, /planeta\.css\?v=21/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);
@@ -167,11 +177,17 @@ test("ship scale stays larger than the walking astronaut and textures use anisot
     jsonLength = assetFile.readUInt32LE(12),
     gltf = JSON.parse(assetFile.toString("utf8", 20, 20 + jsonLength)),
     bounds = gltf.accessors[gltf.meshes[0].primitives[0].attributes.POSITION],
-    { SHIP_MODEL_LENGTH, SHIP_LENGTH_TO_WINGSPAN } = loadModule("ship-model.js"),
+    {
+      SHIP_MODEL_LENGTH,
+      SHIP_LENGTH_TO_WINGSPAN,
+      SHIP_VERTICAL_SCALE,
+    } = loadModule("ship-model.js"),
     scaledShipHeight =
       ((bounds.max[1] - bounds.min[1]) * SHIP_MODEL_LENGTH) /
-      (bounds.max[0] - bounds.min[0]);
+      (bounds.max[0] - bounds.min[0]) * SHIP_VERTICAL_SCALE;
   assert.match(model, /SHIP_MODEL_LENGTH/);
+  assert.match(model, /export const SHIP_VERTICAL_SCALE = 3/);
+  assert.match(model, /verticalScale\.scale\.y = SHIP_VERTICAL_SCALE/);
   assert.match(model, /targetWingSpan = SHIP_MODEL_LENGTH \/ SHIP_LENGTH_TO_WINGSPAN/);
   assert.match(model, /Math\.min\(\s*16,/);
   assert.match(model, /texture\.anisotropy = anisotropy/);

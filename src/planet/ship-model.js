@@ -5,6 +5,7 @@ import { SHIP_LENGTH_TO_WINGSPAN, SHIP_MODEL_LENGTH } from "./spec";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0.09;
+export const SHIP_VERTICAL_SCALE = 3;
 export { SHIP_MODEL_LENGTH };
 
 const SHIP_MODEL_URL = "/models/parchar-spacecraft-trellis.glb";
@@ -683,8 +684,15 @@ export function createTravelShip(asset) {
     widthScale = targetWingSpan / (sourceSize.x * modelScale);
   model.name = "parchar-spacecraft-glb";
   model.scale.set(modelScale, modelScale, modelScale * widthScale);
-  model.position.y = -SHIP_SURFACE_OFFSET - sourceBounds.min.y * modelScale;
   model.updateMatrixWorld(true);
+  const verticalScale = new THREE.Group();
+  verticalScale.name = "parchar-spacecraft-vertical-scale";
+  verticalScale.scale.y = SHIP_VERTICAL_SCALE;
+  verticalScale.add(model);
+  verticalScale.updateMatrixWorld(true);
+  const scaledBounds = new THREE.Box3().setFromObject(model);
+  verticalScale.position.y = -SHIP_SURFACE_OFFSET - scaledBounds.min.y;
+  verticalScale.updateMatrixWorld(true);
   model.traverse((part) => {
     if (part.isMesh) {
       part.castShadow = true;
@@ -692,7 +700,7 @@ export function createTravelShip(asset) {
       part.frustumCulled = false;
     }
   });
-  ship.add(model);
+  ship.add(verticalScale);
   ship.updateMatrixWorld(true);
 
   let frontMaterial = null;
@@ -792,6 +800,7 @@ export function createTravelShip(asset) {
     });
   };
   ship.userData.modelScale = modelScale;
+  ship.userData.verticalScale = SHIP_VERTICAL_SCALE;
   ship.userData.nosePitch = SHIP_NOSE_PITCH;
   ship.userData.setEnginePower(0);
   return ship;
