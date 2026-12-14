@@ -97,6 +97,9 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
     cockpitRimLeft = ship.getObjectByName("pg0847-sealed-cockpit-window-rim-left"),
     cockpitGasketLeft = ship.getObjectByName("pg0847-sealed-cockpit-window-gasket-left"),
     cockpitFront = ship.getObjectByName("pg0847-sealed-cockpit-front-armor"),
+    cockpitFrontBounds = new THREE.Box3().setFromObject(
+      ship.getObjectByName("pg0847-sealed-cockpit-front-frame"),
+    ),
     cockpitViewport = ship.getObjectByName("pg0847-sealed-cockpit-front-viewport-left"),
     cockpitFastener = ship.getObjectByName("pg0847-cockpit-edge-fastener-1"),
     cockpitBounds = new THREE.Box3().setFromObject(
@@ -111,6 +114,7 @@ test("travel ship aligns reconstructed X-axis geometry with exhaust and retracta
     new THREE.Box3().setFromObject(cockpitSideLeft).getSize(new THREE.Vector3()).x > 0.3,
   );
   assert.ok(new THREE.Box3().setFromObject(cockpitFront).min.z > 0);
+  assert.ok(cockpitFrontBounds.min.y > 1.1 && cockpitFrontBounds.max.y < 2.05);
   assert.equal(cockpitRoof.material.transparent, false);
   assert.equal(cockpitCenter.material.transparent, false);
   assert.equal(cockpitFront.material.transparent, false);
@@ -174,9 +178,9 @@ test("the source GLB keeps its high-resolution maps while the original PG-0847 s
       }),
     );
   assert.deepEqual(imageSizes, [[2048, 2048], [2048, 2048]]);
-  assert.match(worker, /parchar-shell-v296/);
-  assert.match(planetPage, /planet\.bundle\.js\?v=71/);
-  assert.match(creativePage, /planet\.bundle\.js\?v=71/);
+  assert.match(worker, /parchar-shell-v297/);
+  assert.match(planetPage, /planet\.bundle\.js\?v=72/);
+  assert.match(creativePage, /planet\.bundle\.js\?v=72/);
   assert.match(planetPage, /planeta\.css\?v=21/);
   assert.match(creativePage, /planeta\.css\?v=21/);
   assert.doesNotMatch(precache, /parchar-spacecraft-trellis\.glb/);

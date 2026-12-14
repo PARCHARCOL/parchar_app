@@ -534,7 +534,8 @@ function addFrontAssembly(ship, model, sourceMaterial) {
     cockpitTrim,
   );
 
-  const cockpitFrontY = 8.7,
+  // Keep the armored front glazing fitted to the nose instead of floating above it.
+  const cockpitFrontY = 1.55,
     frontOutline = [
       [-0.86, -0.32], [0.86, -0.32], [0.82, 0.12], [0.42, 0.4],
       [-0.42, 0.4], [-0.82, 0.12],
