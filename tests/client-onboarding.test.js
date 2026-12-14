@@ -54,4 +54,6 @@ test("la descarga de la app queda junto al encabezado y ambos accesos usan el mi
   assert.match(homeScript, /button\.id === "home-install-app-btn" && !disabled/);
   assert.match(homeScript, /installButtons\.forEach\(\(button\) => \{\s*button\.addEventListener\("click"/);
   assert.match(styles, /\.home-install-button\s*\{[\s\S]*min-height: 42px/);
+  assert.match(styles, /\.home-install-button\s*\{[\s\S]*border-inline-start: 3px solid var\(--neon-gold\)/);
+  assert.match(styles, /\.home-install-button:disabled\s*\{[\s\S]*background: rgba\(35, 8, 71, 0\.86\)/);
 });
