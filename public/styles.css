@@ -113,6 +113,40 @@ a {
   position: relative;
 }
 
+.home-install-entry {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 10px;
+}
+
+.home-install-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 226, 158, 0.9);
+  border-radius: 8px;
+  color: #2d1940;
+  background: #ffda78;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(7, 1, 18, 0.24);
+}
+
+.home-install-button:hover,
+.home-install-button:focus-visible {
+  background: #ffe6a2;
+  outline: 2px solid rgba(255, 218, 120, 0.5);
+  outline-offset: 2px;
+}
+
+.home-install-button:disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+
 .inner-top h1 {
   margin: 0;
   text-align: center;
@@ -3235,6 +3269,7 @@ body > .ad-banner {
     grid-template-columns: 1.1fr 1fr;
     grid-template-areas:
       "top top"
+      "install-entry install-entry"
       "search search"
       "buttons suggest"
       "status suggest";
@@ -3248,6 +3283,11 @@ body > .ad-banner {
 
   .home-body .top-strip {
     grid-area: top;
+  }
+
+  .home-body .home-install-entry {
+    grid-area: install-entry;
+    margin: -4px 0 0;
   }
 
   .home-body .search-bar {
@@ -4276,6 +4316,7 @@ html[data-standard-design="coral"][data-standard-design] .home-body .action-labe
   .home-body .app-shell {
     grid-template-areas:
       "top"
+      "install-entry"
       "search"
       "tone"
       "install"
@@ -4560,6 +4601,7 @@ html[data-standard-design="coral"][data-standard-design] .home-body .action-labe
   .home-body .app-shell {
     grid-template-areas:
       "top"
+      "install-entry"
       "search"
       "tone"
       "buttons"

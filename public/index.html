@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-title" content="Parchar" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/api/brand/app-icon" />
-    <link rel="stylesheet" href="/styles.css?v=187" />
+    <link rel="stylesheet" href="/styles.css?v=188" />
     <script src="/theme.js?v=119" defer></script>
   </head>
   <body class="theme-body home-body">
@@ -69,6 +69,12 @@
           </button>
         </div>
       </header>
+
+      <div class="home-install-entry">
+        <button id="home-install-app-btn" class="home-install-button" type="button" data-install-app>
+          <span data-install-label>Descargar app</span>
+        </button>
+      </div>
 
       <form id="home-search-form" class="search-bar" role="search">
         <button class="search-submit" type="submit" aria-label="Buscar">
@@ -173,8 +179,8 @@
           <p id="install-hint">Instala Parchar en tu celular para abrirla como app.</p>
         </div>
         <div class="install-actions">
-          <button id="install-app-btn" type="button" class="submit-btn">
-            Descargar app
+          <button id="install-app-btn" type="button" class="submit-btn" data-install-app>
+            <span data-install-label>Descargar app</span>
           </button>
           <button id="install-help-btn" type="button" class="ghost-btn">
             Como instalar
@@ -206,6 +212,6 @@
     <script src="/ads.js?v=120"></script>
     <script src="/update.js?v=96"></script>
     <script src="/trends.js?v=2"></script>
-    <script src="/app.js?v=123"></script>
+    <script src="/app.js?v=125"></script>
   </body>
 </html>

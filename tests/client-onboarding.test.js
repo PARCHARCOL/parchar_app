@@ -9,6 +9,8 @@ const html = fs.readFileSync(path.join(root, "public/clients.html"), "utf8");
 const script = fs.readFileSync(path.join(root, "public/clients.js"), "utf8");
 const styles = fs.readFileSync(path.join(root, "public/styles.css"), "utf8");
 const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+const home = fs.readFileSync(path.join(root, "public/index.html"), "utf8");
+const homeScript = fs.readFileSync(path.join(root, "public/app.js"), "utf8");
 
 test("el registro de cuenta Parchar explica el acceso al multiverso sin exigir negocio", () => {
   assert.match(html, /<h1>Cuenta Parchar<\/h1>/);
@@ -40,4 +42,16 @@ test("Cuenta no repite la navegacion y conserva el banner fijo", () => {
   assert.doesNotMatch(html, /<nav class="bottom-nav public-nav"/);
   assert.match(styles, /body\.clients-body > \.ad-banner\s*\{[\s\S]*position: fixed !important/);
   assert.match(styles, /\.clients-body \.app-shell\s*\{[\s\S]*padding-bottom: calc\(var\(--ad-height\)/);
+});
+
+test("la descarga de la app queda junto al encabezado y ambos accesos usan el mismo instalador", () => {
+  const topEntry = home.indexOf('id="home-install-app-btn"'),
+    search = home.indexOf('id="home-search-form"');
+  assert.ok(topEntry > -1 && topEntry < search);
+  assert.equal((home.match(/data-install-app/g) || []).length, 2);
+  assert.match(homeScript, /document\.querySelectorAll\("\[data-install-app\]"\)/);
+  assert.match(homeScript, /function setInstallButtonState\(/);
+  assert.match(homeScript, /button\.id === "home-install-app-btn" && !disabled/);
+  assert.match(homeScript, /installButtons\.forEach\(\(button\) => \{\s*button\.addEventListener\("click"/);
+  assert.match(styles, /\.home-install-button\s*\{[\s\S]*min-height: 42px/);
 });

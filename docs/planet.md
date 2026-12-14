@@ -61,6 +61,10 @@ no se borran ni se asignan automaticamente a planetas de otra persona.
   disponibilidad se consulta en lotes, sin descargar perfiles privados. Las
   consultas publicas coincidentes se agrupan durante un segundo con memoria
   acotada; una escritura invalida esa cache. Los paneles privados no se cachean.
+- Si una persona intenta elegir un planeta sin sesion, el muro ofrece por separado
+  crear una cuenta gratuita de usuario o iniciar sesion. El registro no requiere
+  crear un negocio; despues de registrarse e iniciar sesion, se conserva el planeta
+  elegido y se regresa al muro para continuar.
 - Cada sistema tiene 12 planetas, cuatro orbitas y una estrella propia: solar,
   enana roja, naranja, blanco-azulada, enana blanca o gigante roja. Las galaxias
   decorativas fijas se retiraron; se conserva el cielo estrellado.

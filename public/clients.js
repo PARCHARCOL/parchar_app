@@ -309,7 +309,8 @@ function showLoggedOutState() {
     businessSection.style.display = "none";
   }
 
-  showAuthView("login");
+  const requestedView = new URLSearchParams(location.search).get("view");
+  showAuthView(requestedView === "register" ? requestedView : "login");
   setMessage(authMessage, "Inicia sesion para continuar en Parchar.", false);
   setMessage(recoveryMessage, "", false);
   setMessage(businessMessage, "", false);

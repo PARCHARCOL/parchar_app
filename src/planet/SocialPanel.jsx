@@ -21,7 +21,13 @@ import {
   ImagePlus,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
-import { planetApi, planetPath, session, loginUrl } from "./community-api";
+import {
+  planetApi,
+  planetPath,
+  session,
+  loginUrl,
+  registerUrl,
+} from "./community-api";
 import catalog from "../../lib/planet-works";
 import PrivateChat from "./PrivateChat";
 import { useGuide, GuideTour, GuideReplay } from "./Guide";
@@ -465,13 +471,22 @@ export default function SocialPanel({
           </p>
         )}
         {needLogin && (
-          <a
-            className="pl-social-primary"
-            data-guide="social-account"
-            href={loginUrl(world.id)}
-          >
-            Iniciar sesion o crear cuenta
-          </a>
+          <div className="pl-social-auth-actions">
+            <p>
+              Para elegir este planeta, crea una cuenta gratuita de usuario. No
+              necesitas registrar un negocio.
+            </p>
+            <a
+              className="pl-social-primary"
+              data-guide="social-account"
+              href={registerUrl(world.id)}
+            >
+              Crear cuenta gratis
+            </a>
+            <a className="pl-social-auth-login" href={loginUrl(world.id)}>
+              Ya tengo cuenta: iniciar sesion
+            </a>
+          </div>
         )}
         {!data ? (
           <p>Cargando planeta...</p>

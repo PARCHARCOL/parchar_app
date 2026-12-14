@@ -57,7 +57,7 @@ const SITE_SEARCH_KEYWORDS = [
   "rodadas",
 ];
 
-const installButton = document.querySelector("#install-app-btn");
+const installButtons = [...document.querySelectorAll("[data-install-app]")];
 const installCta = document.querySelector(".install-cta");
 const installHelpButton = document.querySelector("#install-help-btn");
 const installHint = document.querySelector("#install-hint");
@@ -877,6 +877,21 @@ function setInstallMessage(text) {
   installHint.textContent = text;
 }
 
+function setInstallButtonState(text, disabled = false) {
+  installButtons.forEach((button) => {
+    const label = button.querySelector("[data-install-label]");
+    const buttonText = button.id === "home-install-app-btn" && !disabled
+      ? "Descargar app"
+      : text;
+    if (label) {
+      label.textContent = buttonText;
+    } else {
+      button.textContent = buttonText;
+    }
+    button.disabled = disabled;
+  });
+}
+
 function showInstallGuide(customText) {
   if (!installGuide || !installGuideText) return;
   installGuide.hidden = false;
@@ -895,10 +910,7 @@ function setInstalledState() {
   knownInstalled = true;
   if (installCta) installCta.hidden = true;
   hideInstallGuide();
-  if (installButton) {
-    installButton.textContent = "App instalada";
-    installButton.disabled = true;
-  }
+  setInstallButtonState("App instalada", true);
 
   if (installHelpButton) {
     installHelpButton.disabled = false;
@@ -908,10 +920,7 @@ function setInstalledState() {
 }
 
 function setIosInstallState() {
-  if (installButton) {
-    installButton.textContent = "Instalar en iPhone";
-    installButton.disabled = false;
-  }
+  setInstallButtonState("Instalar en iPhone");
 
   setInstallMessage(
     "En iPhone abre en Safari y toca Compartir > Agregar a pantalla de inicio."
@@ -919,10 +928,7 @@ function setIosInstallState() {
 }
 
 function setAndroidInAppState() {
-  if (installButton) {
-    installButton.textContent = "Abrir en Chrome";
-    installButton.disabled = false;
-  }
+  setInstallButtonState("Abrir en Chrome");
 
   setInstallMessage(
     "Para instalar en Android, abre este link en Chrome. No instales desde WhatsApp."
@@ -930,19 +936,13 @@ function setAndroidInAppState() {
 }
 
 function setPromptInstallState() {
-  if (installButton) {
-    installButton.textContent = "Descargar app";
-    installButton.disabled = false;
-  }
+  setInstallButtonState("Descargar app");
 
   setInstallMessage("Instala Parchar y abrela como app desde tu pantalla.");
 }
 
 function setManualInstallState() {
-  if (installButton) {
-    installButton.textContent = "Como instalar";
-    installButton.disabled = false;
-  }
+  setInstallButtonState("Como instalar");
 
   setInstallMessage("Tu navegador no muestra instalacion directa. Usa la guia.");
 }
@@ -990,7 +990,7 @@ async function triggerInstallPrompt() {
 }
 
 function setupInstallFlow() {
-  if (!installButton) {
+  if (!installButtons.length) {
     return;
   }
 
@@ -1029,12 +1029,14 @@ function setupInstallFlow() {
     hideInstallGuide();
   });
 
-  installButton.addEventListener("click", async () => {
-    try {
-      await triggerInstallPrompt();
-    } catch {
-      setInstallMessage("No se pudo abrir el instalador en este momento.");
-    }
+  installButtons.forEach((button) => {
+    button.addEventListener("click", async () => {
+      try {
+        await triggerInstallPrompt();
+      } catch {
+        setInstallMessage("No se pudo abrir el instalador en este momento.");
+      }
+    });
   });
 
   installHelpButton?.addEventListener("click", () => {

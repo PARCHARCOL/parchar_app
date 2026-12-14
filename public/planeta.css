@@ -546,6 +546,31 @@
   text-decoration: none;
   font-size: 16px;
 }
+.pl-social-auth-actions {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 14px;
+}
+.pl-social-auth-actions p {
+  margin: 0 0 4px;
+  color: #eadcf2;
+  line-height: 1.4;
+}
+.pl-social-auth-actions .pl-social-primary {
+  margin: 0;
+}
+.pl-social-auth-login {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border: 1px solid #b79bc3;
+  border-radius: 5px;
+  padding: 8px 12px;
+  color: #fff;
+  text-decoration: none;
+  text-align: center;
+}
 .pl-text-command {
   display: inline-flex;
   align-items: center;

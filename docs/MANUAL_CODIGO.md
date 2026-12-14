@@ -22,6 +22,15 @@ Este manual explica como iniciar, comprobar, compilar y desplegar la aplicacion,
 - `scripts/` construye bundles y recursos derivados. Los artefactos resultantes se guardan en `public/`; no se editan a mano: se modifica su fuente y se ejecuta el build correspondiente.
 - `tests/` contiene comprobaciones automatizadas. `docs/` conserva guias funcionales por modulo.
 
+## Instalar Parchar
+
+La portada muestra un acceso a la instalacion junto al encabezado y conserva la
+seccion de instalacion detallada al final. Ambos botones usan el mismo flujo de
+`public/app.js`: abre el instalador PWA cuando el navegador lo permite y, en caso
+contrario, muestra instrucciones adecuadas para Android, iPhone o escritorio. El
+acceso superior conserva el texto `Descargar app`; el estado de instalacion se
+refleja en ambos accesos cuando la app ya esta instalada.
+
 ## Nave del universo
 
 La nave activa se construye como geometria 3D en `src/planet/procedural-ship.js`; `src/planet/ship-model.js` la orienta, ajusta a largo 12,8 m y envergadura 9,5 m, la apoya en el planeta y controla motores, tren de aterrizaje y cola de cometa. Ya no depende de las texturas borrosas del GLB: casco curvo con normales, alas barridas con bisel, juntas y paneles como geometria, cuatro motores con toberas y anillos, tren retractil y cabina de vidrio azul con marcos y divisores metalicos. El material metalico PBR y el reflejo de estudio conservan volumen y brillo; las lineas visibles son geometria sobre casco y alas. Se usa la proporcion largo/envergadura de la referencia superior porque esta no define una escala fisica. Los GLB anteriores permanecen como respaldo, pero no se cargan en el juego. La seleccion de aterrizaje reserva espacio alrededor de alas y objetos del planeta. Al entrar, la camara muestra la nave completa en una vista elevada de tres cuartos; al empezar a caminar vuelve al seguimiento normal del astronauta. El zoom manual permite acercar o alejar. Al aterrizar, el astronauta inicia fuera del radio de colision y el boton de aproximacion lo acerca antes de abordar. La calidad automatica ofrece mas resolucion y reduce carga si cae el rendimiento; Detalle permite subirla manualmente. El efecto de cometa solo se genera durante el vuelo y tiene una cantidad limitada de segmentos, sin dejar rutas permanentes en el espacio.
@@ -63,7 +72,7 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 - Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **179**.
 - Entradas con huella SHA-256 (fuentes y configuracion): **181**.
-- SHA-256 de CODIGO_SHA256.txt: ee97e6e87ca8e85d7435529c6715e3aa1eff25532a281ca04180271dccb5288a.
+- SHA-256 de CODIGO_SHA256.txt: b8fb19d493f4a8a9f50ddea9f2eda7804fbf50689a05b0410f42cacd5090ecb3.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

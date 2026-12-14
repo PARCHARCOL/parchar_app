@@ -28,8 +28,16 @@ export async function planetApi(path, options = {}) {
   return data;
 }
 export const planetPath = (id) => "/" + encodeURIComponent(id);
-export const loginUrl = (worldId) =>
-  "/clients.html?next=planet&world=" +
-  encodeURIComponent(
-    worldId || new URLSearchParams(location.hash.slice(1)).get("world") || "0:0:0",
-  );
+const accountUrl = (worldId, view) => {
+  const params = new URLSearchParams({
+    next: "planet",
+    world:
+      worldId ||
+      new URLSearchParams(location.hash.slice(1)).get("world") ||
+      "0:0:0",
+  });
+  if (view) params.set("view", view);
+  return "/clients.html?" + params.toString();
+};
+export const loginUrl = (worldId) => accountUrl(worldId);
+export const registerUrl = (worldId) => accountUrl(worldId, "register");

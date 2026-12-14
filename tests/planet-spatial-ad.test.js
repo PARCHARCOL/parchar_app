@@ -76,7 +76,7 @@ test("active posts signal their planets with moons and the bottom menu stays abo
   assert.match(ads, /document\.body\.dataset\.spatialAd/);
   assert.match(css, /@media \(min-width: 1100px\) \{ \.pl-universe \.pl-navigation-modes \{ top: 12px; \} \}/);
   assert.match(html, /planet\.bundle\.js\?v=\d+/);
-  assert.match(html, /planeta\.css\?v=21/);
+  assert.match(html, /planeta\.css\?v=22/);
   assert.match(html, /ads\.js\?v=121/);
   assert.match(fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"), /parchar-shell-v\d+/);
 });
@@ -154,4 +154,19 @@ test("space advertisement mesh is an irregular, incomplete honeycomb", () => {
   assert.ok(mesh.indices.every((index) => index < mesh.positions.length / 3));
   assert.equal(mesh.edgePositions.length % 6, 0);
   assert.ok(mesh.edgePositions.length > 80 * 6);
+});
+
+test("el muro ofrece registro de usuario y devuelve a la persona al planeta elegido", () => {
+  const panel = fs.readFileSync(path.join(root, "src/planet/SocialPanel.jsx"), "utf8"),
+    accountApi = fs.readFileSync(path.join(root, "src/planet/community-api.js"), "utf8"),
+    accountPage = fs.readFileSync(path.join(root, "public/clients.js"), "utf8");
+  assert.match(panel, /cuenta gratuita de usuario/);
+  assert.match(panel, /href=\{registerUrl\(world\.id\)\}/);
+  assert.match(panel, /Ya tengo cuenta: iniciar sesion/);
+  assert.match(accountApi, /next: "planet"/);
+  assert.match(accountApi, /params\.set\("view", view\)/);
+  assert.match(accountApi, /registerUrl = \(worldId\) => accountUrl\(worldId, "register"\)/);
+  assert.match(accountPage, /requestedView === "register" \? requestedView : "login"/);
+  assert.match(accountPage, /Cuenta creada\. Iniciando sesion/);
+  assert.match(accountPage, /location\.replace\('\/planeta\.html#world='\+encodeURIComponent\(world\)\)/);
 });
