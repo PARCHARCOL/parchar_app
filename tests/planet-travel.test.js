@@ -137,9 +137,9 @@ test("the shared feed is bounded, batches 1000 reads and follows a crossing jour
   );
   assert.equal(reads() - before, 1);
   assert.ok(rows.every((r) => r.data.items.length === 1));
-  for (let i = 2; i < 40; i++) assert.equal((await start(i)).status, 201);
+  for (let i = 2; i < 140; i++) assert.equal((await start(i)).status, 201);
   const full = await call("?sx=0&sz=0");
-  assert.equal(full.data.items.length, 32);
+  assert.equal(full.data.items.length, 128);
   assert.equal(full.data.more, true);
   advance(8000);
   assert.equal((await call("?sx=0&sz=0")).data.items.length, 0);

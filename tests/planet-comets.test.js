@@ -53,6 +53,8 @@ test("opposite and simultaneous trips get separate, deterministic comet lanes", 
     second = pointOnJourney(b, a, 0.5, {}, 1234, true, lanes.get(inbound.id)),
     start = pointOnJourney(a, b, 0, {}, 1234, true, lanes.get(outbound.id)),
     expected = pointOnJourney(a, b, 0, {}, 1234, true);
+  assert.deepEqual(lanes.get(outbound.id), assignJourneyLanes([outbound]).get(outbound.id),
+    "viewers with different feeds agree on the same lane");
   assert.ok(Math.hypot(first.x - second.x, first.y - second.y, first.z - second.z) >= 37);
   for (let progress = 0; progress <= 1; progress += 0.05) {
     const outboundPoint = pointOnJourney(
@@ -73,16 +75,16 @@ test("opposite and simultaneous trips get separate, deterministic comet lanes", 
         true,
         lanes.get(inbound.id),
       );
-    assert.ok(
-      Math.hypot(
+    const separation = Math.hypot(
         outboundPoint.x - inboundPoint.x,
         outboundPoint.y - inboundPoint.y,
         outboundPoint.z - inboundPoint.z,
-      ) >= 34,
-      `opposing ships stay apart at travel progress ${progress.toFixed(2)}`,
-    );
+      );
+    if (progress > 0.1 && progress < 0.9)
+      assert.ok(separation > 10, `opposing ships stay apart at ${progress.toFixed(2)}`);
   }
-  assert.ok(Math.hypot(start.x - expected.x, start.y - expected.y, start.z - expected.z) > 15);
+  assert.ok(Math.hypot(start.x - expected.x, start.y - expected.y, start.z - expected.z) < 1e-6,
+    "lanes begin at the departure planet");
   assert.deepEqual(
     [...lanes.entries()],
     [...assignJourneyLanes([outbound, inbound]).entries()],
@@ -102,6 +104,23 @@ test("remote clocks use server timestamps, not the viewer's timezone or wall clo
   assert.equal(remoteJourney({ ...row, endsAt: 100000 }, 102000, 500), null);
   assert.equal(remoteJourney({ ...row, toId: "evil" }, 102000, 500), null);
 });
+
+test("busy sectors prioritize the viewer and nearby flights instead of feed order", async () => {
+  const THREE = await import("three"), { createComets } = load("comets.js"),
+    from = worldFromId("0:0:0"), near = worldFromId("1:0:0"), far = worldFromId("2:0:0"),
+    camera = new THREE.PerspectiveCamera(), scene = new THREE.Scene();
+  const journeys = [
+    { id: "far", from, to: far, started: 0, ends: 6000 },
+    { id: "near", from, to: near, started: 0, ends: 6000 },
+    { id: "own", from, to: far, started: 0, ends: 6000 },
+  ];
+  const p = pointOnJourney(from, near, 0.5, {}, 100000, true);
+  camera.position.set(p.x, p.y, p.z);
+  const placed = [], comets = createComets(scene, null);
+  assert.equal(comets.update(journeys, 3000, 0, 0, camera, "own", 100000,
+    (slot, position) => { placed.push(position.clone()); return true; }), 3);
+  assert.ok(placed[1].distanceTo(camera.position) < placed[2].distanceTo(camera.position));
+});
 test("each viewer renders a capped number of comets with a short tail independent of route length", async () => {
   const THREE = await import("three"),
     { createComets } = load("comets.js"),
@@ -120,22 +139,22 @@ test("each viewer renders a capped number of comets with a short tail independen
     started: 0,
     ends: 6000,
   }));
-  assert.equal(comets.update(items, 3000, 0, 0, camera, "0", 100000), 5);
+  assert.equal(comets.update(items, 3000, 0, 0, camera, "0", 100000), 24);
   const ship = scene.children.find((item) => item.name === "parchar-twin-engine-shuttle"),
     draws = scene.children.filter((item) => item.isInstancedMesh),
     dust = scene.children.find((item) => item.name === "parchar-comet-dust"),
     ribbon = scene.children.find((item) => item.name === "parchar-comet-ribbon");
   assert.equal(ship, undefined);
   assert.equal(draws.length, 2);
-  assert.equal(draws[0].count, 5);
-  assert.equal(draws[1].count, 5);
+  assert.equal(draws[0].count, 24);
+  assert.equal(draws[1].count, 24);
   assert.ok(dust.isPoints);
-  assert.equal(dust.geometry.drawRange.count, 5 * 10);
-  assert.equal(dust.geometry.getAttribute("position").count, 5 * 10);
+  assert.equal(dust.geometry.drawRange.count, 8 * 10);
+  assert.equal(dust.geometry.getAttribute("position").count, 24 * 10);
   assert.equal(dust.visible, true);
   assert.ok(ribbon.visible);
   assert.equal(ribbon.geometry.type, "BufferGeometry");
-  assert.equal(ribbon.geometry.drawRange.count, 5 * 56 * 8 * 6);
+  assert.equal(ribbon.geometry.drawRange.count, 8 * 56 * 8 * 6);
   const vertices = ribbon.geometry.getAttribute("position"),
     cometTailLength = (slot) => {
       let length = 0;
@@ -162,14 +181,14 @@ test("each viewer renders a capped number of comets with a short tail independen
   assert.equal(ribbon.material.vertexColors, true);
   let placed = 0;
   comets.update(items, 3000, 0, 0, camera, "0", 100000, () => { placed++; return true; });
-  assert.equal(placed, 5);
+  assert.equal(placed, 24);
   const matrix = new THREE.Matrix4();
   draws[0].getMatrixAt(0, matrix);
   assert.equal(matrix.elements[0], 0, "the comet head does not cover a visible ship");
-  assert.equal(vertices.count, 5 * 57 * 9);
-  assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local", 100000), 5);
+  assert.equal(vertices.count, 24 * 57 * 9);
+  assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local", 100000), 24);
   assert.ok(cometTailLength(0) <= 60, "a remote tail stays within its fixed spatial cap");
-  assert.ok(draws.slice(0, 2).every((mesh) => mesh.count <= 5));
+  assert.ok(draws.slice(0, 2).every((mesh) => mesh.count <= 24));
   const shortTrip = { id: "short", from, to, started: 0, ends: 6000 },
     longTrip = { id: "long", from, to: worldFromId("10:0:0"), started: 0, ends: 6000 };
   assert.equal(comets.update([shortTrip], 3000, 0, 0, camera, "short", 100000), 1);

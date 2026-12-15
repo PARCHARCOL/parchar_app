@@ -888,6 +888,7 @@ export function createUniverse(
     }
     refresh();
     flightShips.begin();
+    let shipSlot = 0;
     const cometCount = comets.update(
       cometJourneys,
       now,
@@ -896,9 +897,14 @@ export function createUniverse(
       camera,
       flight?.id,
       orbitTime,
-      (slot, position, previous) =>
-        ((flight && slot === 0) || position.distanceToSquared(camera.position) < 200 * 200) &&
-        flightShips.place(slot, position, previous),
+      (slot, position, previous) => {
+        const distance = position.distanceToSquared(camera.position);
+        if (!(flight && slot === 0) && distance >= 900 * 900) return false;
+        if (!flightShips.place(shipSlot, position, previous, (flight && slot === 0) || distance < 200 * 200))
+          return false;
+        shipSlot++;
+        return true;
+      },
     );
     if (cometCount || previousComets) dirty = true;
     previousComets = cometCount;
@@ -1175,7 +1181,7 @@ export function createUniverse(
     },
     sector: () => ({ sx, sz }),
     setTravels: (items) => {
-      travelers = items.slice(0, 32);
+      travelers = items.slice(0, 128);
       cometJourneys = flight ? [flight, ...travelers] : travelers;
       dirty = true;
     },

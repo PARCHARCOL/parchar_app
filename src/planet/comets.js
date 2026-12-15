@@ -4,7 +4,8 @@ import { SECTOR_SIZE } from "./worlds";
 import { assignJourneyLanes, pointOnJourney } from "./travel-path";
 
 // Rendering stays fixed per viewer, regardless of how many trips are active.
-const LIMIT = 5,
+export const MAX_VISIBLE_COMETS = 24;
+const LIMIT = MAX_VISIBLE_COMETS,
   DUST_PER_COMET = 10,
   SEGMENTS = 56,
   // Fixed world-space caps keep tails short on long interstellar routes.
@@ -175,7 +176,8 @@ export function createComets(scene, halo) {
   };
   let orbitTime = null,
     laneSource = null,
-    journeyLanes = new Map();
+    journeyLanes = new Map(),
+    ranked = [], rankAt = -Infinity, rankSource = null, rankZone = "";
   return {
     update(items, now, sx, sz, camera, ownId, sharedTime = null, placeShip = null) {
       orbitTime = sharedTime;
@@ -183,22 +185,31 @@ export function createComets(scene, halo) {
         laneSource = items;
         journeyLanes = assignJourneyLanes(items);
       }
-      const ownJourney = items.some(
-        (journey) =>
-          journey.id === ownId && now >= journey.started && now < journey.ends,
-      );
-      const remoteLimit = LIMIT - Number(ownJourney);
+      const zone = `${sx}:${sz}:${ownId}`;
+      if (rankSource !== items || rankZone !== zone || now - rankAt > 350) {
+        rankSource = items;
+        rankZone = zone;
+        rankAt = now;
+        ranked = [];
+        for (const journey of items) {
+          if (now < journey.started || now >= journey.ends) continue;
+          local(journey, (now - journey.started) / (journey.ends - journey.started), sx, sz, pos);
+          const distance = pos.distanceToSquared(camera.position), own = journey.id === ownId;
+          if (own || distance <= 2800 * 2800) ranked.push({ journey, distance, own });
+        }
+        ranked.sort((a, b) => Number(b.own) - Number(a.own) || a.distance - b.distance ||
+          String(a.journey.id).localeCompare(String(b.journey.id)));
+      }
       let count = 0,
-        remoteCount = 0,
         ribbonCount = 0,
         dustCount = 0;
 
-      for (const journey of items) {
+      for (const { journey } of ranked) {
+        if (count >= LIMIT) break;
         if (now < journey.started || now >= journey.ends) continue;
         const progress =
             (now - journey.started) / (journey.ends - journey.started),
           own = journey.id === ownId;
-        if (!own && remoteCount >= remoteLimit) continue;
         local(journey, progress, sx, sz, pos);
         if (!own && pos.distanceToSquared(camera.position) > 2800 * 2800)
           continue;
@@ -227,11 +238,13 @@ export function createComets(scene, halo) {
         glow.setMatrixAt(count, temp.matrix);
         glow.setColorAt(count, tint);
         count++;
-        if (!own) remoteCount++;
 
         // The visible ship has four nozzle-aligned plumes. Do not overlay a
         // second, detached ribbon behind it; keep ribbons for distant heads.
         if (shipVisible) continue;
+        // Only the nearest heads get trails. Other travelers remain visible
+        // without accumulating overlapping ribbons across a busy sector.
+        if (!own && ribbonCount >= 8) continue;
 
         const plumeRadius = radius;
         const tailLength = Math.min(

@@ -67,7 +67,7 @@ export function useTravelFeed(engine, ready, paused) {
           return;
         const journeys = data.items
           .filter((r) => !mine.has(r.id))
-          .slice(0, 32)
+          .slice(0, 128)
           .map((r) => remoteJourney(r, data.serverNow, received, latency))
           .filter(Boolean);
         engine.current?.setTravels(journeys);

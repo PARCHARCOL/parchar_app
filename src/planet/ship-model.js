@@ -5,6 +5,7 @@ import { RADIUS, SHIP_MODEL_LENGTH } from "./spec";
 import { createProceduralSpacecraft } from "./procedural-ship";
 import { applyHullFinish } from "./ship-finish";
 import { loadShipInsignia } from "./ship-insignia";
+import shipOutlets from "../../lib/ship-outlets.cjs";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0;
@@ -176,11 +177,7 @@ export function createTravelShip(asset) {
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
   });
   // Coordinates are in the JOSIDIA03 source model, at the four nozzle lips.
-  const outlets = [
-    [-0.7, 2.8, -9.13, 0.34, 0.31], [0.7, 2.8, -9.13, 0.34, 0.31],
-    [-2.92, 0.9, -3.02, 0.36, 0.45], [2.92, 0.9, -3.02, 0.36, 0.45],
-  ];
-  const flames = outlets.map(([x, y, z, rx, ry], index) => {
+  const flames = shipOutlets.map(([x, y, z, rx, ry], index) => {
     const outlet = new THREE.Group();
     outlet.name = `ship-exhaust-outlet-${index}`;
     outlet.position.set(x * modelScale, y * modelScale + verticalScale.position.y, z * modelScale);

@@ -36,6 +36,16 @@ async function loadJosidiaShip() {
   return new GLTFLoader().parseAsync(buffer, "");
 }
 
+test("the shared flight LOD preserves the ship and its four outlets within a bounded budget", () => {
+  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod.json"), "utf8"));
+  assert.equal(lod.positions.length, lod.normals.length);
+  assert.equal(lod.positions.length, lod.colors.length);
+  assert.ok(lod.indices.length / 3 < 10000);
+  assert.equal(lod.outlets.length, 4);
+  assert.ok(lod.indices.every(index => Number.isInteger(index) && index * 3 < lod.positions.length));
+  assert.ok(lod.outlets.every(outlet => outlet.length === 5 && outlet.every(Number.isFinite)));
+});
+
 test("el escudo Parchar se proyecta en ambos costados sin duplicarse", async () => {
   const THREE = require("three");
   const { applyShipInsignia } = loadModule("ship-insignia.js");

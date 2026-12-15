@@ -39,7 +39,7 @@ export function pointOnJourney(
   const applyLane = (progress) => {
     if (!lane) return;
     const distance = Math.hypot(to.x - from.x, to.z - from.z) || 1,
-      envelope = 0.9 + 0.1 * Math.sin(Math.PI * progress),
+      envelope = Math.sin(Math.PI * progress),
       side = Number.isFinite(lane.side) ? lane.side : 0,
       height = Number.isFinite(lane.height) ? lane.height : 0;
     out.x -= ((to.z - from.z) / distance) * side * envelope;
@@ -66,29 +66,25 @@ export function pointOnJourney(
 }
 
 export function assignJourneyLanes(journeys) {
-  const routes = new Map(),
-    lanes = new Map();
-  for (const journey of journeys || []) {
+  const lanes = new Map();
+  // The same trip must follow the same lane on every viewer, even when their
+  // nearby feeds contain different subsets of active trips.
+  const ordered = [...(journeys || [])].sort((a, b) => String(a?.id).localeCompare(String(b?.id)));
+  for (const journey of ordered) {
     if (!journey?.id || !journey.from?.id || !journey.to?.id) continue;
-    const endpoints = [journey.from.id, journey.to.id].sort(),
-      key = endpoints.join("|");
-    if (!routes.has(key)) routes.set(key, []);
-    routes.get(key).push(journey);
-  }
-  for (const group of routes.values()) {
-    group.sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    const rows = Math.ceil(group.length / 9);
-    for (let index = 0; index < group.length; index++) {
-      const journey = group[index],
-        row = Math.floor(index / 9),
-        rowLength = Math.min(9, group.length - row * 9),
-        column = index % 9,
-        direction = journey.from.id.localeCompare(journey.to.id) <= 0 ? 1 : -1;
-      lanes.set(journey.id, {
-        side: (column - (rowLength - 1) / 2) * 38 * direction,
-        height: (row - (rows - 1) / 2) * 28,
-      });
-    }
+    let hash = 2166136261;
+    for (const char of String(journey.id)) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    hash ^= hash >>> 16;
+    hash = Math.imul(hash, 0x7feb352d);
+    hash ^= hash >>> 15;
+    hash = Math.imul(hash, 0x846ca68b);
+    hash ^= hash >>> 16;
+    const slot = (hash >>> 0) % 153;
+    const direction = journey.from.id.localeCompare(journey.to.id) <= 0 ? 1 : -1;
+    lanes.set(journey.id, {
+      side: (slot % 17 - 8) * 18 * direction,
+      height: (Math.floor(slot / 17) - 4) * 14,
+    });
   }
   return lanes;
 }
