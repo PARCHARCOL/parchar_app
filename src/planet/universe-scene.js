@@ -769,7 +769,7 @@ export function createUniverse(
   function systemDistance() {
     return Math.min(
       controls.maxDistance,
-      (ORBIT_RADII.at(-1) + 100) /
+      (ORBIT_RADII[ORBIT_RADII.length - 1] + 100) /
         (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) *
           Math.min(1, camera.aspect)),
     );

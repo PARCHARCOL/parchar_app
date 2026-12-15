@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const { buildSync } = require("esbuild");
 const vm = require("node:vm");
 const path = require("node:path");
+const fs = require("node:fs");
 
 const context = { module: { exports: {} } };
 vm.runInNewContext(buildSync({
@@ -11,6 +12,11 @@ vm.runInNewContext(buildSync({
   bundle: true, platform: "node", format: "cjs", write: false,
 }).outputFiles[0].text, context);
 const { createCompatibleRenderer, GraphicsUnavailableError, graphicsErrorMessage } = context.module.exports;
+
+test("universe startup does not require newer array indexing methods", () => {
+  const scene = fs.readFileSync(path.join(__dirname, "../src/planet/universe-scene.js"), "utf8");
+  assert.doesNotMatch(scene, /\.at\(/);
+});
 
 test("retries WebGL with a low power context when the first attempt fails", () => {
   const attempts = [], gl = {};

@@ -74,7 +74,7 @@ function createHullGeometry() {
   for (let ring = 0; ring <= longitudinalSegments; ring++) {
     const x = THREE.MathUtils.lerp(
         HULL_PROFILE[0][0],
-        HULL_PROFILE.at(-1)[0],
+        HULL_PROFILE[HULL_PROFILE.length - 1][0],
         ring / longitudinalSegments,
       ),
       { center: centerY, width: halfWidth, height: halfHeight } = sampleHullAt(x);
@@ -100,7 +100,7 @@ function createHullGeometry() {
   const frontCap = vertices.length / 3,
     front = HULL_PROFILE[0],
     rearCap = frontCap + 1,
-    rear = HULL_PROFILE.at(-1);
+    rear = HULL_PROFILE[HULL_PROFILE.length - 1];
   vertices.push(front[0], front[1], 0, rear[0], rear[1], 0);
   for (let i = 0; i < radialSegments; i++) {
     const next = (i + 1) % radialSegments,
@@ -406,7 +406,7 @@ function createCanopyGeometry(profile, tStart, tEnd) {
     columns = 32,
     rows = 18;
   for (let i = 0; i <= columns; i++) {
-    const x = THREE.MathUtils.lerp(profile[0][0], profile.at(-1)[0], i / columns);
+    const x = THREE.MathUtils.lerp(profile[0][0], profile[profile.length - 1][0], i / columns);
     for (let j = 0; j <= rows; j++) {
       const t = THREE.MathUtils.lerp(tStart, tEnd, j / rows);
       vertices.push(...sampleCanopy(profile, x, t));
@@ -459,7 +459,7 @@ function addCanopy(parent, envMap) {
     points.forEach((point) => (point[1] += 0.028));
     addLine(parent, `cockpit-side-frame-${t}`, points, trim, 0.045, 52);
   }
-  for (const row of [profile[0], profile.at(-1)]) {
+  for (const row of [profile[0], profile[profile.length - 1]]) {
     const points = Array.from({ length: 17 }, (_, i) => {
       const point = sampleCanopy(profile, row[0], -0.96 + (1.92 * i) / 16);
       point[1] += 0.03;

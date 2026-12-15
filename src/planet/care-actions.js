@@ -246,7 +246,7 @@ export function createCareActions(avatar, scene) {
         leaves.instanceMatrix.needsUpdate = true;
     },
     start(kind, progress = () => {}) {
-      if (!Object.hasOwn(CARE_TASKS, kind) || action)
+      if (!Object.prototype.hasOwnProperty.call(CARE_TASKS, kind) || action)
         return Promise.resolve(null);
       return new Promise((resolve) => {
         action = { kind, time: 0, resolve, progress, bucket: -1 };
