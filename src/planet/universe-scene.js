@@ -25,6 +25,7 @@ import {
   createPlanetPreviewMaterial,
 } from "./celestial";
 import { createComets } from "./comets";
+import { createFlightShips } from "./flight-ships";
 import { assignJourneyLanes, pointOnJourney } from "./travel-path";
 import { orbitalPosition } from "./orbits";
 import { createIncompleteHoneycomb } from "./spatial-ad-mesh.cjs";
@@ -167,6 +168,7 @@ export function createUniverse(
     );
   scene.add(orbitLines);
   const comets = createComets(scene, stellarTextures.halo);
+  const flightShips = createFlightShips(scene);
   const activityMoons = makePool(
     new THREE.SphereGeometry(1, 16, 12),
     new THREE.MeshBasicMaterial({ color: "#b4fff5" }),
@@ -451,8 +453,21 @@ export function createUniverse(
   const orbitBindings = [],
     orbitPoint = {},
     orbitMatrix = new THREE.Matrix4();
-  const flightPoint = {},
-    flightOffset = new THREE.Vector3(0, 235, 390);
+  const flightPoint = {}, flightProbe = {},
+    flightDirection = new THREE.Vector3(), flightSide = new THREE.Vector3(),
+    flightUp = new THREE.Vector3(0, 1, 0), flightLook = new THREE.Vector3();
+  function updateFlightCamera(progress, target) {
+    const ahead = progress < 0.998;
+    pointOnJourney(flight.from, flight.to, ahead ? progress + 0.002 : progress - 0.002,
+      flightProbe, orbitTime, true, flight.lane);
+    flightDirection.set(flightProbe.x - flightPoint.x, flightProbe.y - flightPoint.y,
+      flightProbe.z - flightPoint.z).multiplyScalar(ahead ? 1 : -1).normalize();
+    if (flightDirection.lengthSq() < 1e-8) flightDirection.set(0, 0, 1);
+    flightSide.crossVectors(flightDirection, flightUp).normalize();
+    camera.position.copy(target).addScaledVector(flightDirection, -32)
+      .addScaledVector(flightUp, 15).addScaledVector(flightSide, 14);
+    camera.lookAt(flightLook.copy(target).addScaledVector(flightDirection, 3));
+  }
   const lastCenter = new THREE.Vector3(Infinity, 0, Infinity);
   let lastDistance = 0;
   let firstResize = true;
@@ -835,18 +850,7 @@ export function createUniverse(
         flightPoint.z - sz * SECTOR_SIZE,
       );
       controls.target.copy(target);
-      const arrival = Math.max(0, (progress - 0.82) / 0.18);
-      const departure = Math.min(1, progress / 0.08);
-      const closeOffset = new THREE.Vector3(35, 62, 95);
-      camera.position
-        .copy(target)
-        .add(
-          closeOffset.lerp(
-            flightOffset,
-            Math.min(departure, 1 - arrival * arrival * (3 - 2 * arrival)),
-          ),
-        );
-      camera.lookAt(target);
+      updateFlightCamera(progress, target);
       flight.onProgress?.(progress);
       host.dataset.travelProgress = progress.toFixed(3);
       const destination = orbitalPosition(flight.to, orbitTime, orbitPoint);
@@ -883,6 +887,7 @@ export function createUniverse(
       dirty = true;
     }
     refresh();
+    flightShips.begin();
     const cometCount = comets.update(
       cometJourneys,
       now,
@@ -891,10 +896,14 @@ export function createUniverse(
       camera,
       flight?.id,
       orbitTime,
+      (slot, position, previous) =>
+        ((flight && slot === 0) || position.distanceToSquared(camera.position) < 200 * 200) &&
+        flightShips.place(slot, position, previous),
     );
     if (cometCount || previousComets) dirty = true;
     previousComets = cometCount;
     host.dataset.comets = String(cometCount);
+    host.dataset.flightShips = String(flightShips.count);
     host.dataset.otherComets = String(
       Math.max(0, cometCount - (flight && !flight.completed ? 1 : 0)),
     );
@@ -1202,8 +1211,7 @@ export function createUniverse(
         flightPoint.z - sz * SECTOR_SIZE,
       );
       camera.up.set(0, 1, 0);
-      camera.position.copy(controls.target).add(flightOffset);
-      camera.lookAt(controls.target);
+      updateFlightCamera(0, controls.target);
       const placedSystems = new Set();
       routeAds.forEach((panel) => {
         panel.absolutePosition = null;
@@ -1392,6 +1400,7 @@ export function createUniverse(
       });
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
+      flightShips.dispose();
       stellarTextures.dispose();
       adTexture.dispose();
       renderer.dispose();

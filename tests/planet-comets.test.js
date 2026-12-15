@@ -160,6 +160,12 @@ test("each viewer renders a capped number of comets with a short tail independen
   assert.ok(widthAt(40) > widthAt(0) * 3, "the tail reads as a plume rather than a uniform beam");
   assert.ok(widthAt(56) < widthAt(32) * 0.1, "the far end fades into a point instead of a flat cut");
   assert.equal(ribbon.material.vertexColors, true);
+  let placed = 0;
+  comets.update(items, 3000, 0, 0, camera, "0", 100000, () => { placed++; return true; });
+  assert.equal(placed, 5);
+  const matrix = new THREE.Matrix4();
+  draws[0].getMatrixAt(0, matrix);
+  assert.equal(matrix.elements[0], 0, "the comet head does not cover a visible ship");
   assert.equal(vertices.count, 5 * 57 * 9);
   assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local", 100000), 5);
   assert.ok(cometTailLength(0) <= 60, "a remote tail stays within its fixed spatial cap");

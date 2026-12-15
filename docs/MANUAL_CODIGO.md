@@ -51,6 +51,9 @@ si el contexto falla, vuelve a intentarlo sin antialiasing y con bajo consumo.
 La interfaz distingue la falta de contexto grafico de otros errores de inicio.
 El arranque del universo usa indices de arreglo compatibles con navegadores
 que ofrecen WebGL 2 pero no implementan `Array.prototype.at`.
+Durante el vuelo, `src/planet/flight-ships.js` coloca el modelo de la nave
+orientado en la direccion del recorrido. La camara sigue desde atras y arriba;
+las naves cercanas usan el mismo modelo y las lejanas conservan la estela breve.
 Despues de modificar sus fuentes se debe ejecutar `npm run build:planet` y
 `npm run manual:update`.
 
@@ -96,9 +99,9 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 <!-- BEGIN JOSIDIA REGISTRY -->
 
-- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **186**.
-- Entradas con huella SHA-256 (fuentes y configuracion): **188**.
-- SHA-256 de CODIGO_SHA256.txt: 8ed84694eadc7e0f779d0bda7da037bbdf1348f53d73dd4064d3db4a736bf332.
+- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **187**.
+- Entradas con huella SHA-256 (fuentes y configuracion): **189**.
+- SHA-256 de CODIGO_SHA256.txt: 8a140a0f9a2db731dd597dd2ae31bac9dddc2936f070275f3980e5c02b0e6241.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

@@ -138,6 +138,7 @@ export function createComets(scene, halo) {
     towardCamera = new THREE.Vector3(),
     right = new THREE.Vector3(),
     dustPosition = new THREE.Vector3(),
+    shipBack = new THREE.Vector3(),
     dustNear = new THREE.Vector3(),
     dustFar = new THREE.Vector3(),
     dustRight = new THREE.Vector3(),
@@ -177,7 +178,7 @@ export function createComets(scene, halo) {
     laneSource = null,
     journeyLanes = new Map();
   return {
-    update(items, now, sx, sz, camera, ownId, sharedTime = null) {
+    update(items, now, sx, sz, camera, ownId, sharedTime = null, placeShip = null) {
       orbitTime = sharedTime;
       if (items !== laneSource) {
         laneSource = items;
@@ -214,22 +215,24 @@ export function createComets(scene, halo) {
         );
         tint.multiplyScalar(fade);
         const radius = own ? 6.8 : 2.8;
+        const shipVisible = placeShip?.(count, pos, previousPos) || false;
         temp.position.copy(pos);
         temp.quaternion.identity();
-        temp.scale.setScalar(radius);
+        temp.scale.setScalar(shipVisible ? 0 : radius);
         temp.updateMatrix();
         core.setMatrixAt(count, temp.matrix);
         core.setColorAt(count, tint);
         temp.quaternion.copy(camera.quaternion);
-        temp.scale.setScalar(radius * 9.5);
+        temp.scale.setScalar(shipVisible ? 0 : radius * 9.5);
         temp.updateMatrix();
         glow.setMatrixAt(count, temp.matrix);
         glow.setColorAt(count, tint);
         count++;
         if (!own) remoteCount++;
 
+        const plumeRadius = shipVisible ? (own ? 0.45 : 0.4) : radius;
         const tailLength = Math.min(
-            own ? LOCAL_TAIL_LENGTH : REMOTE_TAIL_LENGTH,
+            shipVisible ? (own ? 22 : 18) : (own ? LOCAL_TAIL_LENGTH : REMOTE_TAIL_LENGTH),
             pos.distanceTo(routeStart),
           ),
           vertexBase = ribbonCount * RIBBON_VERTICES,
@@ -252,6 +255,10 @@ export function createComets(scene, halo) {
             .lerp(pathSamples[segment + 1], t - segment)
             .sub(pos).multiplyScalar(lengthScale).add(pos);
         }
+        if (shipVisible) {
+          shipBack.copy(previousPos).sub(pos).normalize().multiplyScalar(6.4);
+          for (const sample of samples) sample.add(shipBack);
+        }
 
         for (let i = 0; i <= SEGMENTS; i++) {
           const point = samples[i],
@@ -260,12 +267,12 @@ export function createComets(scene, halo) {
             age = i / SEGMENTS,
             flare = (1 - Math.exp(-age * 18)) * Math.pow(1 - age, 1.15),
             width =
-              radius * (0.035 + 2.8 * flare) +
+              plumeRadius * (0.035 + 2.8 * flare) +
               0.002,
             turbulence =
               (Math.sin(age * 13 + hash * 0.00001 + now * 0.0025) * 0.3 +
                 Math.sin(age * 27 + hash * 0.00003 - now * 0.0018) * 0.11) *
-              radius *
+              plumeRadius *
               Math.pow(age, 0.72);
           direction.copy(previous).sub(next);
           if (direction.lengthSq() < 1e-8) direction.set(0, 1, 0);
@@ -309,7 +316,7 @@ export function createComets(scene, halo) {
             particleSeed = hash + particle * 19.19,
             angle = noise(particleSeed) * Math.PI * 2,
             spread =
-              radius *
+              plumeRadius *
               (0.07 + age * 0.48) *
               (0.35 + noise(particleSeed + 4.7) * 0.7);
           const sampleIndex = Math.round(age * SEGMENTS);
