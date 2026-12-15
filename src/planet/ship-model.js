@@ -45,50 +45,37 @@ export function loadTravelShipAsset() {
 }
 
 function makeCometPlume(length, radius, phase, paletteColors) {
-  const rings = 30,
-    sides = 28,
-    positions = [],
-    vertexColors = [],
-    indices = [],
-    palette = paletteColors.map((color) => new THREE.Color(color));
+  const rings = 24, sides = 5, planes = 3;
+  const positions = [], vertexColors = [], indices = [];
+  const lateral = [-1, -0.5, 0, 0.5, 1], opacity = [0, 0.28, 0.8, 0.28, 0];
+  const palette = paletteColors.map((color) => new THREE.Color(color));
 
-  for (let ring = 0; ring <= rings; ring++) {
-    const t = ring / rings,
-      taper = Math.pow(1 - t, 0.72) * (0.94 + Math.sin(t * 22 + phase) * 0.09),
-      colorAt = t * (palette.length - 1),
-      colorIndex = Math.min(palette.length - 2, Math.floor(colorAt)),
-      color = palette[colorIndex]
-        .clone()
-        .lerp(palette[colorIndex + 1], colorAt - colorIndex),
-      centerX = Math.sin(t * 9 + phase) * t * t * radius * 0.18,
-      centerY = Math.cos(t * 12 + phase) * t * t * radius * 0.14;
-
-    for (let side = 0; side <= sides; side++) {
-      const angle = (side / sides) * Math.PI * 2,
-        edge =
-          1 +
-          0.13 * Math.sin(angle * 3 + t * 18 + phase) +
-          0.07 * Math.sin(angle * 5 - t * 27 + phase),
-        r = radius * taper * edge;
-      positions.push(
-        centerX + Math.cos(angle) * r,
-        centerY + Math.sin(angle) * r,
-        -length * t,
-      );
-      vertexColors.push(color.r, color.g, color.b);
-      if (ring < rings && side < sides) {
-        const a = ring * (sides + 1) + side,
-          b = a + sides + 1;
-        indices.push(a, b, a + 1, b, b + 1, a + 1);
+  // Crossed, feathered strips give the plume volume without a hard cone edge.
+  for (let plane = 0; plane < planes; plane++) {
+    for (let ring = 0; ring <= rings; ring++) {
+      const t = ring / rings;
+      const taper = (0.72 + Math.sin(t * Math.PI) * 1.35) * Math.pow(1 - t, 0.8);
+      const colorAt = t * (palette.length - 1);
+      const colorIndex = Math.min(palette.length - 2, Math.floor(colorAt));
+      const color = palette[colorIndex].clone().lerp(palette[colorIndex + 1], colorAt - colorIndex);
+      const angle = plane * Math.PI / planes;
+      const centerX = Math.sin(t * 9 + phase) * t * t * radius * 0.12;
+      const centerY = Math.cos(t * 12 + phase) * t * t * radius * 0.1;
+      for (let side = 0; side < sides; side++) {
+        const r = radius * taper * lateral[side];
+        positions.push(centerX + Math.cos(angle) * r, centerY + Math.sin(angle) * r, -length * t);
+        vertexColors.push(color.r, color.g, color.b, opacity[side] * Math.pow(1 - t, 1.25));
+        if (ring < rings && side < sides - 1) {
+          const a = plane * (rings + 1) * sides + ring * sides + side, b = a + sides;
+          indices.push(a, b, a + 1, b, b + 1, a + 1);
+        }
       }
     }
   }
-
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(vertexColors, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(vertexColors, 4));
   geometry.setIndex(indices);
-  geometry.computeVertexNormals();
   return geometry;
 }
 
@@ -172,83 +159,57 @@ export function createTravelShip(asset) {
 
   const plume = new THREE.Group();
   plume.name = "spacecraft-comet-exhaust";
-  plume.rotation.x = -SHIP_NOSE_PITCH;
-  const exhaustPoints = [];
-  model.traverse((part) => {
-    if (/^tobera trasera\b/i.test(part.name))
-      exhaustPoints.push(ship.worldToLocal(part.getWorldPosition(new THREE.Vector3())));
-  });
-  const exhaustZ = exhaustPoints.length
-    ? exhaustPoints.reduce((sum, point) => sum + point.z, 0) / exhaustPoints.length
-    : sourceBounds.min.z * modelScale;
-  const exhaustY = exhaustPoints.length
-    ? exhaustPoints.reduce((sum, point) => sum + point.y, 0) / exhaustPoints.length
-    : 0;
-  plume.position.set(0, exhaustY, exhaustZ - 0.24);
   plume.visible = false;
-  const outer = addPlumePart(
-      plume,
-      "comet-fire-tail",
-      makeCometPlume(8.4, 0.88, 0.7, [
-        "#ffc95e",
-        "#ff9d3b",
-        "#ff6d2b",
-        "#e74720",
-        "#a82c19",
-      ]),
-      0.72,
-    ),
-    core = addPlumePart(
-      plume,
-      "comet-fire-core",
-      makeCometPlume(5.8, 0.34, 2.3, [
-        "#fff9e7",
-        "#ffe9bb",
-        "#ffb256",
-        "#ff6a29",
-        "#d83a19",
-      ]),
-      0.92,
-    );
-  core.position.z = -0.035;
-  const cometGlow = new THREE.Mesh(
-    new THREE.SphereGeometry(0.58, 20, 14),
-    new THREE.MeshBasicMaterial({
-      color: "#ff8a38",
-      transparent: true,
-      opacity: 0.22,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  );
-  cometGlow.name = "comet-fire-glow";
-  plume.add(cometGlow);
-  const cometHead = new THREE.Mesh(
-    new THREE.SphereGeometry(0.34, 20, 14),
-    new THREE.MeshBasicMaterial({
-      color: "#fff2d5",
-      transparent: true,
-      opacity: 0.96,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  );
-  cometHead.name = "comet-fire-head";
-  plume.add(cometHead);
+  const outerGeometry = makeCometPlume(1, 1, 0.7,
+    ["#ffb44f", "#ff8734", "#f45924", "#bb3820", "#76251b"]);
+  const coreGeometry = makeCometPlume(1, 1, 2.3,
+    ["#fff9e7", "#ffe9bb", "#ffb256", "#ff6a29", "#d83a19"]);
+  const diskGeometry = new THREE.CircleGeometry(1, 32);
+  const diskColors = [];
+  for (let i = 0; i < diskGeometry.attributes.position.count; i++) {
+    const color = new THREE.Color(i === 0 ? "#fff4c9" : "#ff6725");
+    diskColors.push(color.r, color.g, color.b);
+  }
+  diskGeometry.setAttribute("color", new THREE.Float32BufferAttribute(diskColors, 3));
+  const diskMaterial = new THREE.MeshBasicMaterial({
+    vertexColors: true, side: THREE.DoubleSide, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  });
+  // Coordinates are in the JOSIDIA03 source model, at the four nozzle lips.
+  const outlets = [
+    [-0.7, 2.8, -9.13, 0.34, 0.31], [0.7, 2.8, -9.13, 0.34, 0.31],
+    [-2.92, 0.9, -3.02, 0.36, 0.45], [2.92, 0.9, -3.02, 0.36, 0.45],
+  ];
+  const flames = outlets.map(([x, y, z, rx, ry], index) => {
+    const outlet = new THREE.Group();
+    outlet.name = `ship-exhaust-outlet-${index}`;
+    outlet.position.set(x * modelScale, y * modelScale + verticalScale.position.y, z * modelScale);
+    const disk = new THREE.Mesh(diskGeometry, diskMaterial);
+    disk.name = `ship-engine-glow-${index}`;
+    disk.scale.set(rx * modelScale, ry * modelScale, 1);
+    outlet.add(disk);
+    const flame = new THREE.Group();
+    flame.scale.set(rx * modelScale, ry * modelScale, 3.8);
+    const outer = addPlumePart(flame, "comet-fire-tail", outerGeometry, 0.48);
+    const core = addPlumePart(flame, "comet-fire-core", coreGeometry, 0.85);
+    outer.scale.set(2.2, 2.2, 1);
+    core.scale.set(0.4, 0.4, 0.52);
+    outlet.add(flame);
+    plume.add(outlet);
+    return { flame, outer, core };
+  });
   ship.add(plume);
 
   ship.userData.setEnginePower = (value) => {
     const power = THREE.MathUtils.clamp(Number(value) || 0, 0, 1);
     ship.userData.enginePower = power;
     plume.visible = power > 0.025;
-    plume.scale.set(0.82 + power * 0.18, 0.82 + power * 0.18, 0.2 + power * 0.95);
-    outer.material.opacity = 0.58 + power * 0.28;
-    core.material.opacity = 0.7 + power * 0.24;
-    cometHead.scale.setScalar(0.82 + power * 0.28);
-    cometGlow.material.opacity = 0.1 + power * 0.2;
-    cometGlow.scale.setScalar(0.75 + power * 0.35);
+    flames.forEach(({ flame, outer, core }, index) => {
+      flame.scale.z = 0.3 + power * (2.2 + index * 0.03);
+      outer.material.opacity = 0.12 + power * 0.28;
+      core.material.opacity = 0.22 + power * 0.38;
+    });
+    diskMaterial.opacity = 0.35 + power * 0.65;
     landingGear.forEach((gear) => (gear.visible = power < 0.98));
   };
   ship.userData.modelScale = modelScale;

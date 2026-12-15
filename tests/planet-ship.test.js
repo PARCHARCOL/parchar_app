@@ -84,11 +84,17 @@ test("the active JOSIDIA03 model loads with PBR glass, hull and retractable gear
   assert.ok(Math.abs(gaps.front) < 0.03, "front foot touches the planet");
   assert.ok(Math.abs(gaps.rear) < 0.03, "rear feet touch the planet");
   const flame = ship.getObjectByName("comet-fire-tail");
-  assert.equal(flame.parent.visible, false);
+  const exhaust = ship.getObjectByName("spacecraft-comet-exhaust");
+  assert.ok(flame);
+  assert.equal(exhaust.visible, false);
+  assert.equal(exhaust.children.length, 4);
+  assert.equal(new Set(exhaust.children.map(outlet => outlet.position.x)).size, 4);
   ship.userData.setEnginePower(1);
-  assert.equal(flame.parent.visible, true);
+  assert.equal(exhaust.visible, true);
+  assert.ok(exhaust.children.every(outlet => outlet.children[0].name.startsWith("ship-engine-glow-")));
   assert.ok(gear.every(part => !part.visible));
   ship.userData.setEnginePower(0);
+  assert.equal(exhaust.visible, false);
   assert.ok(gear.every(part => part.visible));
 });
 
@@ -131,6 +137,8 @@ test("flight comets stay near each traveler and disappear on arrival", () => {
       assert.ok(vertex.distanceTo(head) < (ownId === "traveler" ? 115 : 70));
     }
   }
+  assert.equal(comets.update([journey], 5000, 0, 0, camera, "traveler", null, () => true), 1);
+  assert.equal(ribbon.visible, false, "visible ships do not get a detached second tail");
   assert.equal(comets.update([journey], 10000, 0, 0, camera, "traveler"), 0);
   assert.equal(ribbon.visible, false);
   assert.equal(ribbon.geometry.drawRange.count, 0);

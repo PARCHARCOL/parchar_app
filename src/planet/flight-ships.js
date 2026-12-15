@@ -16,8 +16,6 @@ export function createFlightShips(scene) {
       if (disposed) return;
       template = createTravelShip(asset);
       template.userData.setEnginePower(1);
-      const centralPlume = template.getObjectByName("spacecraft-comet-exhaust");
-      if (centralPlume) centralPlume.visible = false;
     }).catch(() => {}).finally(() => { loading = false; });
   }
 

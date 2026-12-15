@@ -101,7 +101,7 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 - Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **187**.
 - Entradas con huella SHA-256 (fuentes y configuracion): **189**.
-- SHA-256 de CODIGO_SHA256.txt: 666ba749d23d86ce47e0a991ddfdaa28f317dbbfae51e3b7ab6b3785afb4b1c7.
+- SHA-256 de CODIGO_SHA256.txt: 67905c7f2847b5d0f11b80a0e6282f4084bfcddb4e1b3228ef340443c643b918.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

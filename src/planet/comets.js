@@ -138,7 +138,6 @@ export function createComets(scene, halo) {
     towardCamera = new THREE.Vector3(),
     right = new THREE.Vector3(),
     dustPosition = new THREE.Vector3(),
-    shipBack = new THREE.Vector3(),
     dustNear = new THREE.Vector3(),
     dustFar = new THREE.Vector3(),
     dustRight = new THREE.Vector3(),
@@ -230,9 +229,13 @@ export function createComets(scene, halo) {
         count++;
         if (!own) remoteCount++;
 
-        const plumeRadius = shipVisible ? (own ? 0.45 : 0.4) : radius;
+        // The visible ship has four nozzle-aligned plumes. Do not overlay a
+        // second, detached ribbon behind it; keep ribbons for distant heads.
+        if (shipVisible) continue;
+
+        const plumeRadius = radius;
         const tailLength = Math.min(
-            shipVisible ? (own ? 22 : 18) : (own ? LOCAL_TAIL_LENGTH : REMOTE_TAIL_LENGTH),
+            own ? LOCAL_TAIL_LENGTH : REMOTE_TAIL_LENGTH,
             pos.distanceTo(routeStart),
           ),
           vertexBase = ribbonCount * RIBBON_VERTICES,
@@ -255,11 +258,6 @@ export function createComets(scene, halo) {
             .lerp(pathSamples[segment + 1], t - segment)
             .sub(pos).multiplyScalar(lengthScale).add(pos);
         }
-        if (shipVisible) {
-          shipBack.copy(previousPos).sub(pos).normalize().multiplyScalar(6.4);
-          for (const sample of samples) sample.add(shipBack);
-        }
-
         for (let i = 0; i <= SEGMENTS; i++) {
           const point = samples[i],
             previous = samples[Math.max(0, i - 1)],
