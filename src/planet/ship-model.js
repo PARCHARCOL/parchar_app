@@ -1,7 +1,9 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import * as THREE from "three";
-import { SHIP_LENGTH_TO_WINGSPAN, SHIP_MODEL_LENGTH } from "./spec";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { SHIP_MODEL_LENGTH } from "./spec";
 import { createProceduralSpacecraft } from "./procedural-ship";
+import { applyHullFinish } from "./ship-finish";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0.09;
@@ -9,14 +11,31 @@ export const SHIP_VERTICAL_SCALE = 1;
 export const SHIP_HULL_COLOR = "#c9823e";
 export { SHIP_MODEL_LENGTH };
 
-const SHIP_SOURCE_ORIENTATION = new THREE.Matrix4().makeRotationY(Math.PI / 2);
 const SHIP_LOCAL_PITCH = new THREE.Quaternion().setFromAxisAngle(
   new THREE.Vector3(1, 0, 0),
   -SHIP_NOSE_PITCH,
 );
 
-export async function loadTravelShipAsset() {
-  return { scene: createProceduralSpacecraft() };
+let shipAssetPromise;
+
+export function loadTravelShipAsset() {
+  if (!shipAssetPromise) {
+    shipAssetPromise = new GLTFLoader()
+      .loadAsync("/models/josidia03-exploracion-v1.glb")
+      .then((asset) => {
+        applyHullFinish(asset.scene);
+        return asset;
+      })
+      .catch((error) => {
+        shipAssetPromise = null;
+        console.error("No se pudo cargar JOSIDIA03; se usara la nave de respaldo.", error);
+        const scene = new THREE.Group(), fallback = createProceduralSpacecraft();
+        fallback.rotation.y = Math.PI / 2;
+        scene.add(fallback);
+        return { scene };
+      });
+  }
+  return shipAssetPromise;
 }
 
 function makeCometPlume(length, radius, phase, paletteColors) {
@@ -93,17 +112,13 @@ export function createTravelShip(asset) {
   ship.name = "parchar-user-spacecraft";
 
   const model = asset.scene.clone(true);
-  model.quaternion.copy(SHIP_LOCAL_PITCH).multiply(
-    new THREE.Quaternion().setFromRotationMatrix(SHIP_SOURCE_ORIENTATION),
-  );
+  model.quaternion.copy(SHIP_LOCAL_PITCH);
   model.updateMatrixWorld(true);
   const sourceBounds = new THREE.Box3().setFromObject(model),
     sourceSize = sourceBounds.getSize(new THREE.Vector3()),
-    modelScale = SHIP_MODEL_LENGTH / sourceSize.z,
-    targetWingSpan = SHIP_MODEL_LENGTH / SHIP_LENGTH_TO_WINGSPAN,
-    widthScale = targetWingSpan / (sourceSize.x * modelScale);
-  model.name = "parchar-spacecraft-procedural-model";
-  model.scale.set(modelScale, modelScale, modelScale * widthScale);
+    modelScale = SHIP_MODEL_LENGTH / sourceSize.z;
+  model.name = "parchar-spacecraft-josidia03";
+  model.scale.setScalar(modelScale);
   model.updateMatrixWorld(true);
   const verticalScale = new THREE.Group();
   verticalScale.name = "parchar-spacecraft-vertical-scale";
@@ -119,8 +134,8 @@ export function createTravelShip(asset) {
     part.castShadow = true;
     part.receiveShadow = true;
     part.frustumCulled = false;
-    if (/^pata\b/i.test(part.name) || part.parent?.name.toLowerCase().startsWith("pata "))
-      landingGear.push(part.parent || part);
+    if (/^pata(?:\b|_)/i.test(part.name)) landingGear.push(part);
+    else if (/^pata(?:\b|_)/i.test(part.parent?.name || "")) landingGear.push(part);
   });
   ship.add(verticalScale);
 
@@ -208,7 +223,7 @@ export function createTravelShip(asset) {
   ship.userData.modelScale = modelScale;
   ship.userData.verticalScale = SHIP_VERTICAL_SCALE;
   ship.userData.nosePitch = SHIP_NOSE_PITCH;
-  ship.userData.procedural = true;
+  ship.userData.model = model.name;
   ship.userData.setEnginePower(0);
   return ship;
 }

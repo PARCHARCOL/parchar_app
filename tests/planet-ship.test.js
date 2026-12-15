@@ -29,84 +29,53 @@ test("JOSIDIA attribution keeps the pre-commit interpreter line first", () => {
   assert.match(governance, /file === "\.githooks\/pre-commit"/);
 });
 
-test("the active ship is procedural, detailed, and no longer loads the blurry GLB", async () => {
-  const THREE = require("three"),
-    { createTravelShip, loadTravelShipAsset, SHIP_SURFACE_OFFSET, SHIP_NOSE_PITCH } =
-      loadModule("ship-model.js"),
-    asset = await loadTravelShipAsset(),
-    ship = createTravelShip(asset),
-    model = ship.getObjectByName("parchar-spacecraft-procedural-model"),
-    names = [];
-  ship.traverse((part) => names.push(part.name));
-  assert.equal(asset.scene.name, "pg0847-procedural-metal-spacecraft");
-  assert.equal(ship.userData.procedural, true);
-  assert.ok(model && model !== asset.scene);
-  assert.ok(names.includes("pressure-hull"));
-  assert.ok(names.includes("starboard-swept-wing"));
-  assert.ok(names.includes("port-swept-wing"));
-  assert.ok(names.includes("cockpit-blue-glass"));
-  assert.ok(names.includes("cockpit-side-frame--0.955"));
-  assert.ok(names.includes("nose-viewport-glass"));
-  assert.ok(names.includes("wing-panel-seam-1-0"));
-  assert.ok(names.includes("nacelle-nozzle-inner-1"));
-  assert.ok(names.includes("landing-foot-delantera"));
-  assert.ok(names.filter((name) => name.startsWith("Tobera trasera ")).length === 4);
+async function loadJosidiaShip() {
+  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+  const bytes = fs.readFileSync(path.join(__dirname, "../public/models/josidia03-exploracion-v1.glb"));
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  return new GLTFLoader().parseAsync(buffer, "");
+}
 
-  const canopy = ship.getObjectByName("cockpit-blue-glass"),
-    hull = ship.getObjectByName("pressure-hull"),
-    bounds = new THREE.Box3().setFromObject(model),
-    size = bounds.getSize(new THREE.Vector3()),
-    flame = ship.getObjectByName("comet-fire-tail"),
-    gear = ship.getObjectByName("Pata delantera"),
-    exhaust = ship.getObjectByName("spacecraft-comet-exhaust");
-  assert.equal(canopy.material.isMeshPhysicalMaterial, true);
-  assert.equal(canopy.material.clearcoat, 1);
-  assert.equal(canopy.material.color.getHexString(), "39788b");
-  assert.ok(canopy.geometry.getAttribute("position").count > 500);
-  assert.ok(hull.geometry.getAttribute("normal").count > 7000);
-  assert.equal(hull.castShadow, true);
-  assert.ok(size.z > size.x);
-  assert.ok(Math.abs(size.z - 12.8) < 0.02);
-  assert.ok(Math.abs(size.x - 12.8 / 1.35) < 0.03);
-  assert.ok(size.y > 2.08 * 1.45);
-  assert.ok(Math.abs(bounds.min.y + SHIP_SURFACE_OFFSET) < 0.02);
-  assert.ok(Math.abs(ship.userData.nosePitch - SHIP_NOSE_PITCH) < 1e-6);
-  assert.ok(exhaust.position.z < -4);
+test("the active JOSIDIA03 model loads with PBR glass, hull and retractable gear", async () => {
+  const THREE = require("three");
+  const { createTravelShip, SHIP_SURFACE_OFFSET } = loadModule("ship-model.js");
+  const asset = await loadJosidiaShip(), ship = createTravelShip(asset);
+  const model = ship.getObjectByName("parchar-spacecraft-josidia03");
+  const materials = [];
+  model.traverse(part => { if (part.material) materials.push(part.material); });
+  assert.ok(materials.some(m => /vidrio blindado oliva/i.test(m.name) && m.roughness < 0.2));
+  assert.ok(materials.some(m => /blindaje ceramico/i.test(m.name) && m.metalness > 0.2));
+  const bounds = new THREE.Box3().setFromObject(model);
+  const size = bounds.getSize(new THREE.Vector3());
+  assert.ok(Math.abs(size.z - 12.8) < 0.03);
+  assert.ok(Math.abs(bounds.min.y + SHIP_SURFACE_OFFSET) < 0.03);
+  const gear = [];
+  model.traverse(part => { if (part.isMesh && /^Pata/i.test(part.name)) gear.push(part); });
+  assert.ok(gear.length > 0);
+  const flame = ship.getObjectByName("comet-fire-tail");
   assert.equal(flame.parent.visible, false);
-  assert.equal(ship.userData.enginePower, 0);
-  assert.ok(gear?.isGroup && gear.visible);
   ship.userData.setEnginePower(1);
-  assert.equal(ship.userData.enginePower, 1);
   assert.equal(flame.parent.visible, true);
-  assert.ok(flame.parent.scale.z > 1);
-  assert.equal(gear.visible, false);
+  assert.ok(gear.every(part => !part.visible));
   ship.userData.setEnginePower(0);
-  assert.equal(gear.visible, true);
-
-  const modelSource = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8"),
-    proceduralSource = fs.readFileSync(path.join(__dirname, "../src/planet/procedural-ship.js"), "utf8");
-  assert.match(modelSource, /createProceduralSpacecraft\(\)/);
-  assert.doesNotMatch(modelSource, /GLTFLoader|parchar-spacecraft-trellis\.glb/);
-  assert.match(proceduralSource, /MeshPhysicalMaterial/);
-  assert.match(proceduralSource, /createCanopyGeometry/);
+  assert.ok(gear.every(part => part.visible));
 });
 
-test("the spacecraft model keeps a balanced hull span, readable glazing, and native panel seams", async () => {
-  const THREE = require("three"),
-    { createTravelShip, loadTravelShipAsset, SHIP_MODEL_LENGTH } = loadModule("ship-model.js"),
-    { SHIP_LENGTH_TO_WINGSPAN } = loadModule("spec.js"),
-    ship = createTravelShip(await loadTravelShipAsset()),
-    model = ship.getObjectByName("parchar-spacecraft-procedural-model"),
-    size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()),
-    wingSeams = [];
-  ship.traverse((part) => {
-    if (part.name.startsWith("wing-panel-seam")) wingSeams.push(part);
-  });
+test("the active ship uses the versioned model and preserves its proportions", async () => {
+  const THREE = require("three");
+  const { createTravelShip, SHIP_MODEL_LENGTH } = loadModule("ship-model.js");
+  const asset = await loadJosidiaShip();
+  const original = new THREE.Box3().setFromObject(asset.scene).getSize(new THREE.Vector3());
+  const ship = createTravelShip(asset);
+  const model = ship.getObjectByName("parchar-spacecraft-josidia03");
   assert.equal(SHIP_MODEL_LENGTH, 12.8);
-  assert.equal(SHIP_LENGTH_TO_WINGSPAN, 1.35);
-  assert.ok(Math.abs(size.z / size.x - 1.35) < 0.01);
-  assert.ok(wingSeams.length >= 8);
-  assert.ok(wingSeams.every((line) => line.geometry.getAttribute("position").count >= 40));
+  assert.ok(Math.abs(model.scale.x - model.scale.y) < 1e-8);
+  assert.ok(Math.abs(model.scale.z - model.scale.y) < 1e-8);
+  assert.ok(original.z > original.x);
+  const source = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8");
+  assert.match(source, /GLTFLoader/);
+  assert.match(source, /josidia03-exploracion-v1\.glb/);
+  assert.match(source, /createProceduralSpacecraft/);
   assert.match(fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"), /loadTravelShipAsset\(renderer\)/);
 });
 

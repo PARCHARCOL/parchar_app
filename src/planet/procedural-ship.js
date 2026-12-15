@@ -14,7 +14,7 @@ const HULL_PROFILE = [
   [6.4, -0.1, 0.48, 0.4],
 ];
 
-function createStudioEnvironment() {
+export function createStudioEnvironment() {
   const width = 256,
     height = 128,
     pixels = new Uint8Array(width * height * 4);

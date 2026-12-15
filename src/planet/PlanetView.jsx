@@ -1,5 +1,5 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import {
   ArrowLeft,
   Footprints,
@@ -20,6 +20,7 @@ import {
   Cat,
   Dog,
   X,
+  Box,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
 import { BIOMES } from "./worlds";
@@ -31,6 +32,7 @@ import catalog from "../../lib/planet-works";
 import AvatarConversation from "./AvatarConversation";
 import { useGuide, GuideTour, GuideReplay } from "./Guide";
 import useClientSession from "./use-client-session";
+const ShipPreview = lazy(() => import("./ShipPreview"));
 const PLACES = {
   casa: "Una casa junto al sendero del jardín.",
   fuente: "Agua y piedra en un rincón del planeta.",
@@ -63,6 +65,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     [petSaving, setPetSaving] = useState(false),
     [petError, setPetError] = useState("");
   const [aboard, setAboard] = useState(false),
+    [shipPreview, setShipPreview] = useState(false),
     [shipNotice, setShipNotice] = useState(""),
     [departing, setDeparting] = useState(false);
   const [avatarChat, setAvatarChat] = useState(null),
@@ -425,6 +428,9 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
         </div>
         {landed && !settings && !social && !bag && !task && !avatarChat && !place && (
           <div className="pl-header-ship-actions" role="group" aria-label="Acciones de nave">
+            <button className="pl-icon" type="button" title="Ver nave" aria-label="Ver nave" onClick={() => setShipPreview(true)}>
+              <Box size={19} />
+            </button>
             {!aboard ? (
               <button
                 className="pl-ship-command"
@@ -494,6 +500,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
           <Settings2 size={22} />
         </button>
       </header>
+      {shipPreview && <Suspense fallback={null}><ShipPreview onClose={() => setShipPreview(false)} /></Suspense>}
       {landed && shipNotice && !settings && !social && !bag && !task && !avatarChat && !place && (
         <div className="pl-ship-status" role="status">{shipNotice}</div>
       )}

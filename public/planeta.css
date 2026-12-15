@@ -1199,3 +1199,41 @@ body.planet-body > .ad-banner.ad-compact .ad-cta {
   .pl-post-kind-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pl-post-kind-picker button { padding-inline: 5px; font-size: 13px; }
 }
+
+.pl-ship-preview {
+  width: min(960px, calc(100vw - 24px));
+  height: min(680px, calc(100dvh - 24px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid #806694;
+  border-radius: 8px;
+  background: #273337;
+  color: #fff;
+  overflow: hidden;
+}
+.pl-ship-preview[open] { display: flex; flex-direction: column; }
+.pl-ship-preview::backdrop { background: #100b18c9; }
+.pl-ship-preview > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: #39224f;
+}
+.pl-ship-preview h2 { margin: 0; font-size: 18px; }
+.pl-ship-preview header > div { display: flex; gap: 8px; }
+.pl-ship-preview button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #806694;
+  border-radius: 6px;
+  background: #49315f;
+  color: #fff;
+  cursor: pointer;
+}
+.pl-ship-preview-canvas { position: relative; flex: 1; min-height: 0; }
+.pl-ship-preview-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.pl-ship-preview-canvas p { position: absolute; inset: 12px auto auto 16px; z-index: 1; }

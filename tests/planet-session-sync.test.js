@@ -36,7 +36,8 @@ test("una sesion revocada por el servidor se limpia sin borrar una cuenta inicia
   assert.match(social, /setNeedLogin\(!authSession\.token\)/);
   assert.match(social, /if \(session\(\)\.token === requestToken\) setDashboard\(dash\)/);
   assert.match(clients, /clients\.js\?v=100/);
-  assert.match(html, /planet\.bundle\.js\?v=79/);
-  assert.match(worker, /parchar-shell-v307/);
+  assert.match(html, /planet\.bundle\.js\?v=\d+/);
+  assert.match(worker, /parchar-shell-v\d+/);
+  assert.match(worker, /josidia03-exploracion-v1\.glb/);
   assert.match(worker, /clients\.js\?v=100/);
 });
