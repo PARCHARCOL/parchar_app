@@ -68,6 +68,17 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     [shipPreview, setShipPreview] = useState(false),
     [shipNotice, setShipNotice] = useState(""),
     [departing, setDeparting] = useState(false);
+  const [appUpdate, setAppUpdate] = useState("");
+  async function updateParchar() {
+    if (appUpdate === "Actualizando...") return;
+    setAppUpdate("Actualizando...");
+    try {
+      if (!window.parcharUpdateNow) throw new Error("No se pudo iniciar la actualizacion. Reabre Parchar e intenta de nuevo.");
+      await window.parcharUpdateNow();
+    } catch (error) {
+      setAppUpdate(error.message || "No se pudo actualizar. Intenta de nuevo.");
+    }
+  }
   const [avatarChat, setAvatarChat] = useState(null),
     [dialogueContext, setDialogueContext] = useState(null),
     bubbleRef = useRef(null);
@@ -793,6 +804,16 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
               <option value="high">Detalle</option>
             </select>
           </label>
+          <button
+            className="pl-reset"
+            type="button"
+            disabled={appUpdate === "Actualizando..."}
+            onClick={updateParchar}
+          >
+            <RotateCcw size={18} />
+            {appUpdate === "Actualizando..." ? appUpdate : "Actualizar Parchar"}
+          </button>
+          {appUpdate && appUpdate !== "Actualizando..." && <p role="alert">{appUpdate}</p>}
           <button
             className="pl-reset"
             onClick={() => {

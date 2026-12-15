@@ -122,6 +122,43 @@ function reloadForUpdate() {
   window.location.replace(target.href);
 }
 
+function waitForWorker(worker, states) {
+  return new Promise((resolve, reject) => {
+    const finish = () => {
+      if (!states.includes(worker.state) && worker.state !== "redundant") return;
+      window.clearTimeout(timer);
+      worker.removeEventListener("statechange", finish);
+      if (worker.state === "redundant") reject(new Error("No se pudo instalar la version."));
+      else resolve();
+    };
+    const timer = window.setTimeout(() => {
+      worker.removeEventListener("statechange", finish);
+      reject(new Error("La actualizacion tardo demasiado. Intenta de nuevo."));
+    }, 60000);
+    worker.addEventListener("statechange", finish);
+    finish();
+  });
+}
+
+window.parcharUpdateNow = async function () {
+  if ("serviceWorker" in navigator) {
+    const registration = await navigator.serviceWorker.register("/service-worker.js", {
+      scope: "/",
+      updateViaCache: "none",
+    });
+    updateRegistration = registration;
+    await registration.update();
+    if (registration.installing)
+      await waitForWorker(registration.installing, ["installed", "activating", "activated"]);
+    const waiting = registration.waiting;
+    if (waiting) {
+      waiting.postMessage({ type: "SKIP_WAITING" });
+      await waitForWorker(waiting, ["activated"]);
+    }
+  }
+  reloadForUpdate();
+};
+
 function showUpdateBanner(registration) {
   if (updateDismissed) {
     return;
@@ -182,6 +219,7 @@ async function registerUpdateWorker() {
         )
     );
 
+    if (registration.installing) watchInstallingWorker(registration);
     await registration.update();
 
     window.setInterval(

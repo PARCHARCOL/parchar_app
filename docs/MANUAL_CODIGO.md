@@ -42,6 +42,11 @@ modelo utilizado en el planeta. Permite girar, acercar y restablecer la vista.
 Despues de modificar sus fuentes se debe ejecutar `npm run build:planet` y
 `npm run manual:update`.
 
+En Ajustes del planeta, `Actualizar Parchar` comprueba e instala el service
+worker antes de recargar sin borrar la sesion. El worker activa la version
+nueva despues de guardar sus recursos. `Ver nave` identifica la revision
+visible del modelo para comprobarla desde el celular.
+
 El apoyo de la nave usa los limites reales de los vertices. El tren adapta sus
 extremos a la curvatura del planeta sin cambiar el casco; al despegar se oculta
 el tren. La prueba de contacto verifica las patas delanteras y traseras.
@@ -79,9 +84,9 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 <!-- BEGIN JOSIDIA REGISTRY -->
 
-- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **183**.
-- Entradas con huella SHA-256 (fuentes y configuracion): **185**.
-- SHA-256 de CODIGO_SHA256.txt: 22cd68f9cb8b6d6d64a0a713038699701af7231a1ddc8e168b97dd8a5c4620e8.
+- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **184**.
+- Entradas con huella SHA-256 (fuentes y configuracion): **186**.
+- SHA-256 de CODIGO_SHA256.txt: 4ef7f1eb35770b15e4b626a0522880c02bd7325911098d640a67931295d96472.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

@@ -1,5 +1,5 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
-const CACHE_NAME = "parchar-shell-v311";
+const CACHE_NAME = "parchar-shell-v312";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [
@@ -88,6 +88,7 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) => cache.addAll(CORE_ASSETS))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -134,6 +135,16 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
+    if (url.searchParams.has("app-refresh")) {
+      event.respondWith(
+        fetch(new Request(request, { cache: "no-store" })).catch(async () => {
+          const cache = await caches.open(CACHE_NAME);
+          return (await cache.match(url.pathname, { ignoreSearch: true })) ||
+            (await cache.match(OFFLINE_URL));
+        })
+      );
+      return;
+    }
     const refresh = fetch(request).then(async (response) => {
       if (response.status === 200) {
         const html = await response.clone().text();
