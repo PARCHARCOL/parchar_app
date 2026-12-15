@@ -1113,20 +1113,28 @@ body.planet-body[data-spatial-ad="true"] > .ad-banner {
 
 @media (max-width: 700px) {
   .pl-modes {
-    left: auto;
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    flex-direction: column;
-    z-index: 5;
+    left: 50%;
+    right: auto;
+    top: 76px;
+    transform: translateX(-50%);
+    flex-direction: row;
+    z-index: 4;
   }
   .pl-modes button {
-    justify-content: flex-start;
-    min-width: 104px;
+    justify-content: center;
+    min-width: 92px;
     min-height: 46px;
     padding: 8px 9px;
     font-size: 13px;
   }
+  .pl-near { top: 130px; }
+  .pl-ship-status { top: 176px; }
+}
+
+@media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) {
+  .pl-modes { top: 60px; }
+  .pl-near { top: 110px; }
+  .pl-ship-status { top: 152px; }
 }
 
 [data-guide-active="true"] {

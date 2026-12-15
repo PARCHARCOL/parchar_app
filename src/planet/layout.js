@@ -82,6 +82,8 @@ export function obstaclesFor(layout) {
       normal: t.normal.toArray(),
       height: 0.7,
       radius: 0.24 * t.scale,
+      cameraHeight: 3.1 * t.scale,
+      cameraRadius: 1.65 * t.scale,
     })),
     {
       normal: layout.landmarks[0].normal.toArray(),
@@ -100,11 +102,18 @@ export function obstaclesFor(layout) {
   ];
 }
 
-export function landingShipObstacle(normal, scale = 1) {
+export function landingShipObstacle(normal, scale = 1, forward = null, footprint = null) {
   return {
     normal: normal.toArray(),
     height: 1.35 * scale,
     radius: SHIP_COLLISION_RADIUS * scale,
+    ...(forward && footprint?.length ? {
+      forward: forward.toArray(),
+      boxes: footprint.map((r) => ({
+        half: [r.halfX * scale, 1.5 * scale, r.halfZ * scale],
+        offset: [r.x * scale, 0, r.z * scale],
+      })),
+    } : {}),
   };
 }
 

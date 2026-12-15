@@ -32,6 +32,7 @@ import {
 import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
 import { createCompatibleRenderer, GraphicsContextLostError } from "./renderer";
 import graphicsQuality from "./graphics-quality.cjs";
+import { distanceToShip } from "./ship-collision";
 
 export async function createPlanet(
   host,
@@ -174,7 +175,8 @@ export async function createPlanet(
   const astronautActive = Boolean(
     astronautAsset && upgradeExplorer(avatar, astronautAsset),
   );
-  let shipNormal = dockNormal.clone();
+  let shipNormal = dockNormal.clone(),
+    shipFootprintForward = dockForward.clone();
   scene.add(avatar.group, pet.group);
   if (dockedShip) {
     dockBasis.makeBasis(dockRight, dockNormal, dockForward);
@@ -291,7 +293,6 @@ export async function createPlanet(
   if (landed && dockedShip && walker.locate(dockNormal.toArray())) {
     state = walker.step(1 / 60, { x: 0, y: 0 }, false);
     shipNormal.copy(dockNormal);
-    walker.addObstacle(landingShipObstacle(shipNormal, dockedShipScale));
     dockForward
       .copy(state.normal)
       .addScaledVector(shipNormal, -state.normal.dot(shipNormal))
@@ -302,9 +303,6 @@ export async function createPlanet(
       .copy(shipNormal)
       .multiplyScalar(RADIUS + SHIP_SURFACE_OFFSET * dockedShipScale);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
-    if (!walker.locate(shipNormal.toArray(), 0.55))
-      walker.locate(dockNormal.toArray(), 0.62);
-    state = walker.step(1 / 60, { x: 0, y: 0 }, false);
     dockForward
       .copy(state.normal)
       .addScaledVector(shipNormal, -state.normal.dot(shipNormal))
@@ -312,9 +310,13 @@ export async function createPlanet(
     const displayForward = dockForward
       .clone()
       .applyAxisAngle(shipNormal, Math.PI * 0.2);
+    shipFootprintForward.copy(displayForward);
     dockRight.crossVectors(shipNormal, displayForward).normalize();
     dockBasis.makeBasis(dockRight, shipNormal, displayForward);
     dockedShip.quaternion.setFromRotationMatrix(dockBasis);
+    walker.addObstacle(landingShipObstacle(
+      shipNormal, dockedShipScale, shipFootprintForward, dockedShip.userData.collisionFootprint,
+    ));
     focusedSite = shipNormal.clone();
     inspectionShip = true;
   }
@@ -646,7 +648,12 @@ export async function createPlanet(
         targetEye.addScaledVector(cameraSide, distance * 0.65);
       }
     }
-    targetEye.copy(walker.cameraPosition(viewLook, targetEye));
+    if (!inspectionShip) targetEye.copy(walker.cameraPosition(viewLook, targetEye));
+  }
+  function distanceFromShip() {
+    if (!dockedShip) return Infinity;
+    return distanceToShip(state.position, shipNormal, shipFootprintForward,
+      dockedShip.userData.collisionFootprint, dockedShipScale);
   }
   function switchMode(next) {
     if (disposed || shipAboard || next === mode) return;
@@ -699,7 +706,7 @@ export async function createPlanet(
   }
   function boardShip() {
     if (!dockedShip || shipDeparture) return false;
-    if (state.normal.distanceTo(shipNormal) * RADIUS > 4.2 || shipApproach)
+    if (distanceFromShip() > 1.6 || shipApproach)
       return false;
     if (mode !== "walk") switchMode("walk");
     input.x = input.y = 0;
@@ -821,8 +828,8 @@ export async function createPlanet(
       const towardShip = shipNormal
           .clone()
           .addScaledVector(state.normal, -shipNormal.dot(state.normal)),
-        approachDistance = state.normal.distanceTo(shipNormal) * RADIUS;
-      if (approachDistance <= 4) {
+        approachDistance = distanceFromShip();
+      if (approachDistance <= 1.5) {
         shipApproach = false;
         move.x = move.y = 0;
         host.dataset.shipPhase = "nearby";
@@ -864,7 +871,7 @@ export async function createPlanet(
     stage.ripples.forEach((r, i) => {
       r.material.opacity = 0.2 + Math.sin(elapsed * 1.2 - i) * 0.1;
     });
-    stage.cull(camera.position, mode === "walk" ? currentLook : null);
+    stage.cull(camera.position);
     spaceSky.update(camera, now, night);
     postMarkers.update(camera);
     if (chatElement?.isConnected && now - lastChatAnchor > 80) {

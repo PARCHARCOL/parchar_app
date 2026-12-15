@@ -6,6 +6,7 @@ import { createProceduralSpacecraft } from "./procedural-ship";
 import { applyHullFinish } from "./ship-finish";
 import { loadShipInsignia } from "./ship-insignia";
 import shipOutlets from "../../lib/ship-outlets.cjs";
+import { shipFootprint } from "./ship-collision";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0;
@@ -157,6 +158,7 @@ export function createTravelShip(asset) {
   });
   landingGear.forEach(fitLandingGearToSurface);
   ship.add(verticalScale);
+  ship.userData.collisionFootprint = shipFootprint(ship);
 
   const plume = new THREE.Group();
   plume.name = "spacecraft-comet-exhaust";

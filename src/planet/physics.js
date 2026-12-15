@@ -1,9 +1,10 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import * as CANNON from "cannon-es";
-import { Vector3, Quaternion } from "three";
+import { Matrix4, Vector3, Quaternion } from "three";
 import { RADIUS, PLAYER_RADIUS, SPEED } from "./spec";
 
 export function createWalker(obstacles = []) {
+  obstacles = [...obstacles];
   const world = new CANNON.World({
     gravity: new CANNON.Vec3(),
     frictionGravity: new CANNON.Vec3(0, -18, 0),
@@ -23,18 +24,37 @@ export function createWalker(obstacles = []) {
     const normal = new Vector3(...obstacle.normal).normalize(),
       center = normal.clone().multiplyScalar(RADIUS + (obstacle.height || 0));
     const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), normal);
-    const shape = obstacle.half
-      ? new CANNON.Box(new CANNON.Vec3(...obstacle.half))
-      : new CANNON.Sphere(obstacle.radius);
+    if (obstacle.forward) {
+      const forward = new Vector3(...obstacle.forward).normalize();
+      const right = new Vector3().crossVectors(normal, forward).normalize();
+      q.setFromRotationMatrix(new Matrix4().makeBasis(right, normal, forward));
+    }
     const body = new CANNON.Body({
       mass: 0,
-      shape,
       position: new CANNON.Vec3(...center.toArray()),
       quaternion: new CANNON.Quaternion(q.x, q.y, q.z, q.w),
       collisionFilterGroup: 2,
       collisionFilterMask: 4,
     });
+    if (obstacle.boxes?.length) {
+      for (const box of obstacle.boxes)
+        body.addShape(new CANNON.Box(new CANNON.Vec3(...box.half)), new CANNON.Vec3(...box.offset));
+    } else {
+      body.addShape(obstacle.half
+        ? new CANNON.Box(new CANNON.Vec3(...obstacle.half))
+        : new CANNON.Sphere(obstacle.radius));
+    }
     world.addBody(body);
+    if (obstacle.cameraRadius) {
+      // Canopies move the camera, but only the trunk blocks the walker.
+      world.addBody(new CANNON.Body({
+        mass: 0,
+        shape: new CANNON.Sphere(obstacle.cameraRadius),
+        position: new CANNON.Vec3(...normal.clone().multiplyScalar(RADIUS + obstacle.cameraHeight).toArray()),
+        collisionFilterGroup: 8,
+        collisionFilterMask: 4,
+      }));
+    }
     obstacles.push({ ...obstacle, normal: normal.toArray() });
     return body;
   }
@@ -91,14 +111,20 @@ export function createWalker(obstacles = []) {
         .multiplyScalar(Math.cos(offset))
         .addScaledVector(side, Math.sin(offset))
         .normalize();
-      if (
-        obstacles.some(
-          (o) =>
-            candidate.distanceTo(new Vector3(...o.normal).normalize()) *
-              RADIUS <
-            (o.radius || Math.hypot(...o.half)) + PLAYER_RADIUS + 0.5,
-        )
-      )
+      if (obstacles.some((o) => {
+        const n = new Vector3(...o.normal).normalize();
+        if (o.boxes?.length && o.forward && candidate.dot(n) > 0) {
+          const forward = new Vector3(...o.forward).normalize();
+          const right = new Vector3().crossVectors(n, forward).normalize();
+          const point = candidate.clone().multiplyScalar(RADIUS);
+          const x = point.dot(right), z = point.dot(forward);
+          return o.boxes.some(({ half, offset }) =>
+            Math.hypot(Math.max(0, Math.abs(x - offset[0]) - half[0]),
+              Math.max(0, Math.abs(z - offset[2]) - half[2])) < PLAYER_RADIUS + 0.5);
+        }
+        return candidate.distanceTo(n) * RADIUS <
+          (o.radius || Math.hypot(...o.half)) + PLAYER_RADIUS + 0.5;
+      }))
         continue;
       normal.copy(candidate);
       forward.copy(target).projectOnPlane(normal).normalize();
@@ -160,23 +186,19 @@ export function createWalker(obstacles = []) {
     };
   }
   function cameraPosition(from, to) {
-    const hit = new CANNON.RaycastResult();
-    if (
-      world.raycastClosest(
-        new CANNON.Vec3(...from.toArray()),
-        new CANNON.Vec3(...to.toArray()),
-        { collisionFilterMask: 2, skipBackfaces: true },
-        hit,
-      )
-    ) {
-      const direction = to.clone().sub(from).normalize();
-      return new Vector3(
-        hit.hitPointWorld.x,
-        hit.hitPointWorld.y,
-        hit.hitPointWorld.z,
-      ).addScaledVector(direction, -0.35);
-    }
-    return to;
+    const direction = to.clone().sub(from).normalize();
+    let nearest = Infinity;
+    world.raycastAll(
+      new CANNON.Vec3(...from.toArray()), new CANNON.Vec3(...to.toArray()),
+      { collisionFilterMask: 10 }, (hit) => {
+        // Ignore exit hits when the look target is already inside a canopy.
+        if (hit.hitNormalWorld.x * direction.x + hit.hitNormalWorld.y * direction.y +
+          hit.hitNormalWorld.z * direction.z >= 0) return;
+        nearest = Math.min(nearest, hit.distance);
+      },
+    );
+    return Number.isFinite(nearest)
+      ? from.clone().addScaledVector(direction, Math.max(0.15, nearest - 0.35)) : to;
   }
   return {
     step,

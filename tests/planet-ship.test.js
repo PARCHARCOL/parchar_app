@@ -76,6 +76,11 @@ test("the active JOSIDIA03 model loads with PBR glass, hull and retractable gear
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
   assert.ok(Math.abs(size.z - 12.8) < 0.03);
+  const footprint = ship.userData.collisionFootprint;
+  assert.ok(footprint.length > 0 && footprint.length < 200);
+  assert.ok(Math.max(...footprint.map(r => r.z + r.halfZ)) >= bounds.max.z);
+  assert.ok(Math.min(...footprint.map(r => r.z - r.halfZ)) <= bounds.min.z);
+  assert.ok(Math.max(...footprint.map(r => r.x + r.halfX)) >= bounds.max.x);
   const gear = [];
   model.traverse(part => { if (part.isMesh && /^Pata/i.test(part.name)) gear.push(part); });
   assert.ok(gear.length > 0);

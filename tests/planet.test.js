@@ -217,6 +217,49 @@ test("solid obstacles cannot be crossed and reset restores the surface start", (
   assert.equal(walker.body.position.x, 0);
   assert.ok(walker.body.position.y > 18.4);
 });
+
+test("ship footprint blocks the wings as well as the center", () => {
+  const THREE = require("three"),
+    { shipFootprint, distanceToShip } = load("ship-collision.js"),
+    ship = new THREE.Group(),
+    hull = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 10)),
+    wing = new THREE.Mesh(new THREE.BoxGeometry(10, 1, 2));
+  ship.add(hull, wing);
+  const footprint = shipFootprint(ship), normal = new THREE.Vector3(0, 1, 0),
+    forward = new THREE.Vector3(0, 0, 1),
+    obstacle = landingShipObstacle(normal, 1, forward, footprint),
+    walker = createWalker([obstacle]);
+  assert.ok(footprint.length > 1);
+  assert.equal(distanceToShip(new THREE.Vector3(4, 18.46, 0), normal, forward, footprint), 0);
+  assert.ok(distanceToShip(new THREE.Vector3(4, 18.46, 4), normal, forward, footprint) > 1);
+  const hit = walker.cameraPosition(new THREE.Vector3(4, 18.5, -4), new THREE.Vector3(4, 18.5, 4));
+  assert.ok(hit.z < -1, `camera crossed wing: ${hit.z}`);
+  const start = new THREE.Vector3(4, Math.sqrt(18.46 ** 2 - 4 ** 2 - 4 ** 2), -4);
+  walker.body.position.set(...start.toArray());
+  walker.forward.set(0, 0, 1).projectOnPlane(start.clone().normalize()).normalize();
+  let state;
+  for (let i = 0; i < 90; i++) state = walker.step(1 / 60, { x: 0, y: 1 });
+  assert.ok(state.position.z < -0.8, `avatar crossed wing: ${state.position.z}`);
+});
+
+test("tree canopies constrain the camera without blocking the walker", () => {
+  const THREE = require("three"), normal = [0, 1, 0],
+    walker = createWalker([{ normal, height: 0.7, radius: 0.24, cameraHeight: 3.1, cameraRadius: 1.65 }]);
+  const eye = walker.cameraPosition(new THREE.Vector3(0, 21.1, -4), new THREE.Vector3(0, 21.1, 4));
+  assert.ok(eye.z < -1.65);
+  assert.ok(walker.world.bodies.some(body => body.collisionFilterGroup === 8));
+});
+
+test("nearby crowns remain visible when the camera looks through them", () => {
+  const THREE = require("three"), { createHorizonCuller } = load("visibility.js");
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial(), 1);
+  mesh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 21, 0));
+  const cull = createHorizonCuller([mesh], new THREE.Group());
+  cull(new THREE.Vector3(0, 21, 0), new THREE.Vector3(0, 19, 0));
+  assert.equal(mesh.count, 1);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+});
 test("a delayed tab frame cannot drop the player through the planet", () => {
   const w = createWalker();
   for (let i = 0; i < 30; i++) w.step(8, { x: 0, y: 1 });
