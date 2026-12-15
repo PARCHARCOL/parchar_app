@@ -31,6 +31,7 @@ import {
 } from "./ship-model.js";
 import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
 import { createCompatibleRenderer, GraphicsContextLostError } from "./renderer";
+import graphicsQuality from "./graphics-quality.cjs";
 
 export async function createPlanet(
   host,
@@ -52,7 +53,7 @@ export async function createPlanet(
     dockedShipScale = 1,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = createCompatibleRenderer(THREE, {
-    antialias: !small && !safeGraphics,
+    antialias: !safeGraphics,
     alpha: false,
     powerPreference: small || safeGraphics ? "low-power" : "high-performance",
   });
@@ -276,6 +277,7 @@ export async function createPlanet(
     transition = null,
     quality = "auto",
     low = false,
+    adaptiveRatio = Infinity,
     slow = 0,
     statsTime = last,
     statsFrames = 0,
@@ -537,6 +539,7 @@ export async function createPlanet(
   function resize() {
     const w = host.clientWidth,
       h = host.clientHeight;
+    updatePixelRatio();
     renderer.setSize(w, h, false);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
@@ -563,23 +566,19 @@ export async function createPlanet(
       renderer.render(scene, camera);
     }
   }
+  function updatePixelRatio() {
+    const ratio = graphicsQuality.pixelRatio({
+      deviceRatio: devicePixelRatio, width: host.clientWidth, height: host.clientHeight,
+      small, software, safe: safeGraphics, quality, adaptive: adaptiveRatio,
+    });
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+  }
   function setQuality(value) {
     quality = ["auto", "low", "high"].includes(value) ? value : "auto";
-    low = safeGraphics || quality === "low" || (quality === "auto" && (software || small));
-    const pixelRatio =
-      low
-        ? 1
-        : quality === "high"
-          ? small
-            ? 2
-            : 1.75
-          : low
-            ? 1
-            : small
-              ? 2
-              : 1.45;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatio));
-    renderer.shadowMap.enabled = !low;
+    adaptiveRatio = Infinity;
+    slow = 0;
+    low = safeGraphics || software || quality === "low";
+    renderer.shadowMap.enabled = !low && !small;
     onQuality(low ? "Ligero" : quality === "high" ? "Detalle alto" : "Detalle adaptable");
     resize();
   }
@@ -914,8 +913,9 @@ export async function createPlanet(
       if (quality === "auto" && !low) {
         slow = fps < 24 ? slow + 0.8 : Math.max(0, slow - 0.8);
         if (slow > 5) {
+          // Preserve fine ship lines on phones; reduce scene work before raster detail.
+          adaptiveRatio = 1.5;
           low = true;
-          renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1));
           renderer.shadowMap.enabled = false;
           onQuality("Ligero automático");
           resize();

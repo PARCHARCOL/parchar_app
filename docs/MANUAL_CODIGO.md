@@ -99,9 +99,9 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 <!-- BEGIN JOSIDIA REGISTRY -->
 
-- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **191**.
-- Entradas con huella SHA-256 (fuentes y configuracion): **193**.
-- SHA-256 de CODIGO_SHA256.txt: 29b9eade02d5a136e5e7713b9a0dee2003d0a9fff7871fc50499e0238dcc90d6.
+- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **193**.
+- Entradas con huella SHA-256 (fuentes y configuracion): **195**.
+- SHA-256 de CODIGO_SHA256.txt: d068fc321fdf1011da6c05d3a9b1fc3d8aa5d455d77c87dd1ef8a16a4a66aa3a.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

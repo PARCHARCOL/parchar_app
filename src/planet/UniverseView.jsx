@@ -66,13 +66,18 @@ export default function UniverseView({
   journeyRef.current = journey;
   useTravelFeed(engine, ready, manage);
   useLayoutEffect(() => {
-    document.body.dataset.spatialAd = "true";
-    document.querySelector(".planet-body > .ad-banner video")?.pause();
-    return () => {
+    if (journey) {
       delete document.body.dataset.spatialAd;
       window.refreshParcharAds?.();
+    } else {
+      document.body.dataset.spatialAd = "true";
+      document.querySelector(".planet-body > .ad-banner video")?.pause();
+    }
+    return () => {
+      delete document.body.dataset.spatialAd;
     };
-  }, []);
+  }, [!!journey]);
+  useLayoutEffect(() => () => window.refreshParcharAds?.(), []);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/public/feature?slot=universe", {

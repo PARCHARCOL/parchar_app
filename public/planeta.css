@@ -152,6 +152,7 @@
 .pl-scene {
   position: absolute;
   inset: 0;
+  bottom: var(--ad-height);
   touch-action: none;
 }
 .pl-scene canvas {
@@ -850,7 +851,7 @@
 }
 .pl-compat-catalog {
   position: absolute;
-  inset: 92px 16px 16px;
+  inset: 92px 16px calc(var(--ad-height) + 16px);
   width: min(560px, calc(100% - 32px));
   margin: 0 auto;
   padding: 16px;

@@ -32,6 +32,7 @@ import { createIncompleteHoneycomb } from "./spatial-ad-mesh.cjs";
 import { spatialAdScale } from "./spatial-ad-layout.cjs";
 import { travelAdProgresses } from "./travel-ad-stops.cjs";
 import { createCompatibleRenderer } from "./renderer";
+import graphicsQuality from "./graphics-quality.cjs";
 
 export function createUniverse(
   host,
@@ -50,8 +51,8 @@ export function createUniverse(
   const small = host.clientWidth < 700,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = createCompatibleRenderer(THREE, {
-    antialias: !small,
-    powerPreference: "high-performance",
+    antialias: true,
+    powerPreference: small ? "low-power" : "high-performance",
   });
   const gl = renderer.getContext(),
     debug = gl.getExtension("WEBGL_debug_renderer_info"),
@@ -60,9 +61,6 @@ export function createUniverse(
       /swiftshader|llvmpipe|basic render|software/i.test(
         gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
       );
-  renderer.setPixelRatio(
-    Math.min(devicePixelRatio || 1, software ? 0.65 : small ? 1 : 1.25),
-  );
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.3;
@@ -802,6 +800,10 @@ export function createUniverse(
   function resize() {
     const w = host.clientWidth,
       h = Math.max(1, host.clientHeight);
+    const ratio = graphicsQuality.pixelRatio({
+      deviceRatio: devicePixelRatio, width: w, height: h, small, software,
+    });
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();

@@ -36,6 +36,7 @@ function getFinishTexture() {
   finishTexture.magFilter = THREE.LinearFilter;
   finishTexture.minFilter = THREE.LinearMipMapLinearFilter;
   finishTexture.generateMipmaps = true;
+  finishTexture.anisotropy = 4;
   finishTexture.needsUpdate = true;
   return finishTexture;
 }
@@ -47,6 +48,13 @@ export function applyHullFinish(root) {
     for (const mat of Array.isArray(part.material) ? part.material : [part.material]) {
       if (!mat || processed.has(mat)) continue;
       processed.add(mat);
+      if (/Juntas de blindaje|Titanio expuesto \| borde fino/i.test(mat.name)) {
+        // Separate fine panel trim from the hull at grazing camera angles.
+        mat.polygonOffset = true;
+        mat.polygonOffsetFactor = -1;
+        mat.polygonOffsetUnits = -1;
+        mat.needsUpdate = true;
+      }
       if (mat.isMeshStandardMaterial) {
         mat.envMap = environment;
         mat.envMapIntensity = /vidrio|cristal/i.test(mat.name) ? 1.7 : 1.1;
