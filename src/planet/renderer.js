@@ -7,6 +7,13 @@ export class GraphicsUnavailableError extends Error {
   }
 }
 
+export class GraphicsContextLostError extends Error {
+  constructor() {
+    super("WebGL context lost");
+    this.name = "GraphicsContextLostError";
+  }
+}
+
 export function createCompatibleRenderer(THREE, options, makeCanvas = () => document.createElement("canvas")) {
   const settings = { alpha: false, ...options };
   const attempts = [settings, { ...settings, antialias: false, powerPreference: "low-power" }];

@@ -1,6 +1,6 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { graphicsErrorMessage } from "./renderer";
+import { graphicsErrorMessage, GraphicsContextLostError } from "./renderer";
 import {
   ArrowLeft,
   Footprints,
@@ -48,6 +48,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     engine = useRef(null),
     stick = useRef(null),
     [ready, setReady] = useState(false),
+    [graphicsAttempt, setGraphicsAttempt] = useState(0),
     [error, setError] = useState(""),
     [mode, setMode] = useState(landed ? "walk" : "orbit"),
     [frontView, setFrontView] = useState(false),
@@ -310,15 +311,28 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
   }, [world.id, ready, mode, authToken, aboard]);
   useEffect(() => {
     let alive = true;
+    let instance = null;
+    const recoverGraphics = () => {
+      if (!alive) return;
+      setReady(false);
+      if (graphicsAttempt === 0) {
+        setError("");
+        setGraphicsAttempt(1);
+      } else {
+        setError("El navegador interrumpio el 3D incluso en modo ligero. Abre Parchar en Chrome o Firefox actualizado e intenta de nuevo.");
+      }
+    };
     import("./scene")
       .then(async ({ createPlanet }) => {
         if (!alive) return;
         try {
-          const instance = await createPlanet(host.current, {
+          instance = await createPlanet(host.current, {
             world,
             landed,
+            safeGraphics: graphicsAttempt > 0,
             onReady: () => {},
-            onError: setError,
+            onError: (message) => { if (alive) setError(message); },
+            onContextLost: recoverGraphics,
             onMode: setMode,
             onNear: setNear,
             onShipPhase: (phase) => {
@@ -344,20 +358,28 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
           engine.current = instance;
           setReady(true);
         } catch (e) {
+          if (!alive) return;
+          if (e instanceof GraphicsContextLostError) {
+            recoverGraphics();
+            return;
+          }
           console.error(e);
           setError(graphicsErrorMessage(e, "el planeta"));
         }
       })
-      .catch(() =>
-        setError(
+      .catch(() => {
+        if (alive) setError(
           "No pudimos abrir el planeta. Revisa tu conexión e inténtalo de nuevo.",
-        ),
-      );
+        );
+      });
     return () => {
       alive = false;
-      engine.current?.dispose();
+      if (instance) {
+        instance.dispose();
+        if (engine.current === instance) engine.current = null;
+      }
     };
-  }, []);
+  }, [graphicsAttempt]);
   useEffect(() => {
     if (ready && landed) engine.current?.setMode("walk");
   }, [ready, landed]);

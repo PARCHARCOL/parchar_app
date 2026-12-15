@@ -30,13 +30,14 @@ import {
   SHIP_SURFACE_OFFSET,
 } from "./ship-model.js";
 import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
-import { createCompatibleRenderer } from "./renderer";
+import { createCompatibleRenderer, GraphicsContextLostError } from "./renderer";
 
 export async function createPlanet(
   host,
   {
     onReady,
     onError,
+    onContextLost,
     onMode,
     onNear,
     onShipPhase = () => {},
@@ -44,28 +45,35 @@ export async function createPlanet(
     onPostSelect = () => {},
     world = HOME_WORLD,
     landed = false,
+    safeGraphics = false,
   },
 ) {
   const small = host.clientWidth < 700,
     dockedShipScale = 1,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = createCompatibleRenderer(THREE, {
-    antialias: true,
+    antialias: !small && !safeGraphics,
     alpha: false,
-    powerPreference: "high-performance",
+    powerPreference: small || safeGraphics ? "low-power" : "high-performance",
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.28;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !small && !safeGraphics;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.setAttribute(
     "aria-label",
     "Planeta de Parchar en tres dimensiones",
   );
   renderer.domElement.setAttribute("role", "img");
+  let initializationLost = false;
+  const initializationLoss = (event) => {
+    event.preventDefault();
+    initializationLost = true;
+  };
+  renderer.domElement.addEventListener("webglcontextlost", initializationLoss);
   const [astronautAsset, shipAsset] = await Promise.all([
-    loadAstronautAsset(renderer).catch(() => null),
+    safeGraphics ? Promise.resolve(null) : loadAstronautAsset(renderer).catch(() => null),
     landed
       ? loadTravelShipAsset(renderer).catch((error) => {
           console.error("Parchar spacecraft asset could not be loaded", error);
@@ -73,6 +81,12 @@ export async function createPlanet(
         })
       : Promise.resolve(null),
   ]);
+  renderer.domElement.removeEventListener("webglcontextlost", initializationLoss);
+  if (initializationLost || renderer.getContext().isContextLost()) {
+    renderer.dispose();
+    renderer.domElement.remove();
+    throw new GraphicsContextLostError();
+  }
   if (landed && !shipAsset)
     onError("No se pudo cargar el modelo 3D de la nave. Revisa tu conexión e inténtalo de nuevo.");
   const gl = renderer.getContext(),
@@ -98,7 +112,7 @@ export async function createPlanet(
   const sun = new THREE.DirectionalLight("#fff0ce", 3.2);
   sun.position.set(35, 55, 30);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+  sun.shadow.mapSize.set(small ? 512 : 2048, small ? 512 : 2048);
   sun.shadow.camera.left = sun.shadow.camera.bottom = -29;
   sun.shadow.camera.right = sun.shadow.camera.top = 29;
   sun.shadow.camera.near = 1;
@@ -551,9 +565,9 @@ export async function createPlanet(
   }
   function setQuality(value) {
     quality = ["auto", "low", "high"].includes(value) ? value : "auto";
-    low = quality === "low" || (quality === "auto" && software);
+    low = safeGraphics || quality === "low" || (quality === "auto" && (software || small));
     const pixelRatio =
-      quality === "low"
+      low
         ? 1
         : quality === "high"
           ? small
@@ -1053,13 +1067,13 @@ export async function createPlanet(
   document.addEventListener("visibilitychange", blur);
   const lost = (e) => {
     e.preventDefault();
-    onError(
-      "El navegador interrumpió el 3D. Puedes volver a abrir el planeta.",
-    );
     paused = true;
+    if (onContextLost) onContextLost();
+    else onError("El navegador interrumpio el 3D. Puedes volver a abrir el planeta.");
   };
   renderer.domElement.addEventListener("webglcontextlost", lost);
   setQuality("auto");
+  host.dataset.graphicsMode = safeGraphics ? "safe" : small ? "mobile" : "default";
   resize();
   updateEnvironment(performance.now());
   if (landed) {
