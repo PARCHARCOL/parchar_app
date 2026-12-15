@@ -46,6 +46,9 @@ En Recorrer, el control de rostro alterna entre la vista frontal y trasera del
 astronauta. El vuelo no dibuja una linea desde el origen: la estela corta se
 mueve con cada viajero y desaparece al llegar. El numero de estelas visibles
 se limita por visor para evitar saturar el espacio compartido.
+`src/planet/renderer.js` intenta iniciar WebGL 2 con las opciones normales y,
+si el contexto falla, vuelve a intentarlo sin antialiasing y con bajo consumo.
+La interfaz distingue la falta de contexto grafico de otros errores de inicio.
 Despues de modificar sus fuentes se debe ejecutar `npm run build:planet` y
 `npm run manual:update`.
 
@@ -91,9 +94,9 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 <!-- BEGIN JOSIDIA REGISTRY -->
 
-- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **184**.
-- Entradas con huella SHA-256 (fuentes y configuracion): **186**.
-- SHA-256 de CODIGO_SHA256.txt: f2764d392e4ff8e41c4d30300c3c2eef18c926d9f283bc1eb54893d41a850323.
+- Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **186**.
+- Entradas con huella SHA-256 (fuentes y configuracion): **188**.
+- SHA-256 de CODIGO_SHA256.txt: 598208dcae3d443c1d98ced7ee78fe8cce34bfccc434480e191394843fca7a0e.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

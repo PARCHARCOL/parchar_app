@@ -30,6 +30,7 @@ import {
   SHIP_SURFACE_OFFSET,
 } from "./ship-model.js";
 import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
+import { createCompatibleRenderer } from "./renderer";
 
 export async function createPlanet(
   host,
@@ -48,7 +49,7 @@ export async function createPlanet(
   const small = host.clientWidth < 700,
     dockedShipScale = 1,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const renderer = new THREE.WebGLRenderer({
+  const renderer = createCompatibleRenderer(THREE, {
     antialias: true,
     alpha: false,
     powerPreference: "high-performance",

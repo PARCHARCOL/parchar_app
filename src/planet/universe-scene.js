@@ -30,6 +30,7 @@ import { orbitalPosition } from "./orbits";
 import { createIncompleteHoneycomb } from "./spatial-ad-mesh.cjs";
 import { spatialAdScale } from "./spatial-ad-layout.cjs";
 import { travelAdProgresses } from "./travel-ad-stops.cjs";
+import { createCompatibleRenderer } from "./renderer";
 
 export function createUniverse(
   host,
@@ -47,7 +48,7 @@ export function createUniverse(
 ) {
   const small = host.clientWidth < 700,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const renderer = new THREE.WebGLRenderer({
+  const renderer = createCompatibleRenderer(THREE, {
     antialias: !small,
     powerPreference: "high-performance",
   });

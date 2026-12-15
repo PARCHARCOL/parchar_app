@@ -1,5 +1,6 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { graphicsErrorMessage } from "./renderer";
 import {
   ArrowLeft,
   Footprints,
@@ -344,7 +345,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
           setReady(true);
         } catch (e) {
           console.error(e);
-          setError("No pudimos activar el 3D en este navegador.");
+          setError(graphicsErrorMessage(e, "el planeta"));
         }
       })
       .catch(() =>

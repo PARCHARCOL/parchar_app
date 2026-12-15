@@ -24,6 +24,7 @@ import Modal from "../spatial-wall/Modal";
 import PlanetSearch from "./PlanetSearch";
 import { useGuide, GuideTour, GuideReplay } from "./Guide";
 import useClientSession from "./use-client-session";
+import { graphicsErrorMessage } from "./renderer";
 
 export default function UniverseView({
   memory,
@@ -183,7 +184,7 @@ export default function UniverseView({
           });
         } catch (e) {
           console.error(e);
-          setError("No pudimos activar el 3D en este navegador.");
+          setError(graphicsErrorMessage(e, "el universo"));
         }
       })
       .catch(() => {
