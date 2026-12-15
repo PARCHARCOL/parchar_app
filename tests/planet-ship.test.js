@@ -31,7 +31,7 @@ test("JOSIDIA attribution keeps the pre-commit interpreter line first", () => {
 
 async function loadJosidiaShip() {
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-  const bytes = fs.readFileSync(path.join(__dirname, "../public/models/josidia03-exploracion-v1.glb"));
+  const bytes = fs.readFileSync(path.join(__dirname, "../public/models/josidia03-cola-v2.glb"));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   return new GLTFLoader().parseAsync(buffer, "");
 }
@@ -88,7 +88,7 @@ test("the active ship uses the versioned model and preserves its proportions", a
   assert.ok(original.z > original.x);
   const source = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8");
   assert.match(source, /GLTFLoader/);
-  assert.match(source, /josidia03-exploracion-v1\.glb/);
+  assert.match(source, /josidia03-cola-v2\.glb/);
   assert.match(source, /createProceduralSpacecraft/);
   assert.match(fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"), /loadTravelShipAsset\(renderer\)/);
 });

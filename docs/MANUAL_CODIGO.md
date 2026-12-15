@@ -33,7 +33,7 @@ refleja en ambos accesos cuando la app ya esta instalada.
 
 ## Nave del universo
 
-La nave activa se carga desde `public/models/josidia03-exploracion-v1.glb` mediante `src/planet/ship-model.js`. El modelo incluye cabina, paneles, branquias, sondas decorativas y modulos de navegacion. Se ajusta a 12,8 m de largo sin deformar sus proporciones y se apoya en el planeta. `src/planet/ship-finish.js` aplica reflejos de estudio y variacion de desgaste al material del casco. Si falla la descarga se usa la geometria procedural de `src/planet/procedural-ship.js` como respaldo. La nave controla motores, tren de aterrizaje y cola de cometa. La seleccion de aterrizaje reserva espacio alrededor de alas y objetos del planeta. Al entrar, la camara muestra la nave completa en una vista elevada de tres cuartos; al empezar a caminar vuelve al seguimiento normal del astronauta. El zoom manual permite acercar o alejar. Al aterrizar, el astronauta inicia fuera del radio de colision y el boton de aproximacion lo acerca antes de abordar. La calidad automatica ofrece mas resolucion y reduce carga si cae el rendimiento; Detalle permite subirla manualmente. El efecto de cometa solo se genera durante el vuelo y tiene una cantidad limitada de segmentos, sin dejar rutas permanentes en el espacio.
+La nave activa se carga desde `public/models/josidia03-cola-v2.glb` mediante `src/planet/ship-model.js`. El modelo incluye cabina, paneles, branquias, sondas decorativas y modulos de navegacion. La cola se estrecha en la union con el techo y se ensancha hacia el extremo; los radiadores inferiores siguen la superficie curva. Se ajusta a 12,8 m de largo sin deformar sus proporciones y se apoya en el planeta. `src/planet/ship-finish.js` aplica reflejos de estudio y variacion de desgaste al material del casco. Si falla la descarga se usa la geometria procedural de `src/planet/procedural-ship.js` como respaldo. La nave controla motores, tren de aterrizaje y cola de cometa. La seleccion de aterrizaje reserva espacio alrededor de alas y objetos del planeta. Al entrar, la camara muestra la nave completa en una vista elevada de tres cuartos; al empezar a caminar vuelve al seguimiento normal del astronauta. El zoom manual permite acercar o alejar. Al aterrizar, el astronauta inicia fuera del radio de colision y el boton de aproximacion lo acerca antes de abordar. La calidad automatica ofrece mas resolucion y reduce carga si cae el rendimiento; Detalle permite subirla manualmente. El efecto de cometa solo se genera durante el vuelo y tiene una cantidad limitada de segmentos, sin dejar rutas permanentes en el espacio.
 
 Los modelos GLB anteriores y el script `scripts/refine-spacecraft-textures.js` se conservan como herramientas de referencia, no como fuente activa de la nave del juego.
 
@@ -81,7 +81,7 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 - Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **183**.
 - Entradas con huella SHA-256 (fuentes y configuracion): **185**.
-- SHA-256 de CODIGO_SHA256.txt: 3f0c98285be81f62359ead27189d971312dfbd92a4dc8bb3ac570facd3d65e1e.
+- SHA-256 de CODIGO_SHA256.txt: 22cd68f9cb8b6d6d64a0a713038699701af7231a1ddc8e168b97dd8a5c4620e8.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 
