@@ -49,10 +49,11 @@ export function createUniverse(
   },
 ) {
   const small = host.clientWidth < 700,
+    mobile = graphicsQuality.detectMobileGraphics(host.clientWidth),
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = createCompatibleRenderer(THREE, {
     antialias: true,
-    powerPreference: small ? "low-power" : "high-performance",
+    powerPreference: mobile ? "low-power" : "high-performance",
   });
   const gl = renderer.getContext(),
     debug = gl.getExtension("WEBGL_debug_renderer_info"),
@@ -407,7 +408,7 @@ export function createUniverse(
   );
   scene.add(marker);
   const spaceSky = createCosmicSky(scene, {
-    small,
+    small: mobile,
     reduced,
     pixelRatio: renderer.getPixelRatio(),
   });
@@ -801,7 +802,7 @@ export function createUniverse(
     const w = host.clientWidth,
       h = Math.max(1, host.clientHeight);
     const ratio = graphicsQuality.pixelRatio({
-      deviceRatio: devicePixelRatio, width: w, height: h, small, software,
+      deviceRatio: devicePixelRatio, width: w, height: h, small, mobile, software,
     });
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
@@ -820,12 +821,13 @@ export function createUniverse(
   function tick(now) {
     if (disposed) return;
     frame = requestAnimationFrame(tick);
+    if (mobile && now - last < 1000 / 30 - 0.5) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (paused || document.hidden) return;
     if (
       !reduced &&
-      now - lastOrbitFrame >= (software ? 100 : small ? 66 : 40)
+      now - lastOrbitFrame >= (software ? 100 : mobile ? 50 : 40)
     ) {
       orbitTime = Date.now();
       lastOrbitFrame = now;
@@ -958,7 +960,7 @@ export function createUniverse(
       spatialAdVisible = true;
     }
     syncSpatialAdPlayback();
-    if (spatialAdVisible && now - lastAdRender >= (small ? 66 : 40)) {
+    if (spatialAdVisible && now - lastAdRender >= (mobile ? 66 : 40)) {
       lastAdRender = now;
       dirty = true;
     }

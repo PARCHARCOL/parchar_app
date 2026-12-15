@@ -50,17 +50,18 @@ export async function createPlanet(
   },
 ) {
   const small = host.clientWidth < 700,
+    mobile = graphicsQuality.detectMobileGraphics(host.clientWidth),
     dockedShipScale = 1,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = createCompatibleRenderer(THREE, {
     antialias: !safeGraphics,
     alpha: false,
-    powerPreference: small || safeGraphics ? "low-power" : "high-performance",
+    powerPreference: mobile || safeGraphics ? "low-power" : "high-performance",
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.28;
-  renderer.shadowMap.enabled = !small && !safeGraphics;
+  renderer.shadowMap.enabled = !mobile && !safeGraphics;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.setAttribute(
     "aria-label",
@@ -113,7 +114,7 @@ export async function createPlanet(
   const sun = new THREE.DirectionalLight("#fff0ce", 3.2);
   sun.position.set(35, 55, 30);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(small ? 512 : 2048, small ? 512 : 2048);
+  sun.shadow.mapSize.set(mobile ? 512 : 2048, mobile ? 512 : 2048);
   sun.shadow.camera.left = sun.shadow.camera.bottom = -29;
   sun.shadow.camera.right = sun.shadow.camera.top = 29;
   sun.shadow.camera.near = 1;
@@ -215,7 +216,7 @@ export async function createPlanet(
   scene.add(contactShadow);
   const spaceSky = createSpaceSky(scene, {
     radius: 420,
-    small,
+    small: mobile,
     reduced,
     onReady: () => {
       host.dataset.skyReady = "true";
@@ -569,7 +570,7 @@ export async function createPlanet(
   function updatePixelRatio() {
     const ratio = graphicsQuality.pixelRatio({
       deviceRatio: devicePixelRatio, width: host.clientWidth, height: host.clientHeight,
-      small, software, safe: safeGraphics, quality, adaptive: adaptiveRatio,
+      small, mobile, software, safe: safeGraphics, quality, adaptive: adaptiveRatio,
     });
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
   }
@@ -578,7 +579,7 @@ export async function createPlanet(
     adaptiveRatio = Infinity;
     slow = 0;
     low = safeGraphics || software || quality === "low";
-    renderer.shadowMap.enabled = !low && !small;
+    renderer.shadowMap.enabled = !low && !mobile;
     onQuality(low ? "Ligero" : quality === "high" ? "Detalle alto" : "Detalle adaptable");
     resize();
   }
@@ -771,7 +772,7 @@ export async function createPlanet(
       last = now;
       return;
     }
-    if (small && now - rendered < 1000 / 40) return;
+    if (mobile && now - rendered < 1000 / 30 - 0.5) return;
     const dt = Math.min(0.2, (now - last) / 1000);
     last = rendered = now;
     elapsed += dt;
@@ -1073,7 +1074,7 @@ export async function createPlanet(
   };
   renderer.domElement.addEventListener("webglcontextlost", lost);
   setQuality("auto");
-  host.dataset.graphicsMode = safeGraphics ? "safe" : small ? "mobile" : "default";
+  host.dataset.graphicsMode = safeGraphics ? "safe" : mobile ? "mobile" : "default";
   resize();
   updateEnvironment(performance.now());
   if (landed) {
