@@ -219,7 +219,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.doesNotMatch(scene, /createTakeoffTrail|takeoffTrail/);
   assert.match(scene, /dockedShip\.userData\.setEnginePower\(/);
   assert.match(scene, /showFront = frontView/);
-  assert.match(view, /Ver astronauta de frente/);
+  assert.match(view, /Vista frontal del astronauta/);
 });
 
 test("walker can place the astronaut at a clear custom distance from the ship", () => {

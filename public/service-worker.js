@@ -1,5 +1,5 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
-const CACHE_NAME = "parchar-shell-v323";
+const CACHE_NAME = "parchar-shell-v324";
 const OFFLINE_URL = "/offline.html";
 
 const CORE_ASSETS = [

@@ -335,7 +335,11 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
             onReady: () => {},
             onError: (message) => { if (alive) setError(message); },
             onContextLost: recoverGraphics,
-            onMode: setMode,
+            onMode: (next) => {
+              setMode(next);
+              if (next !== "walk") setFrontView(false);
+            },
+            onAvatarView: setFrontView,
             onNear: setNear,
             onShipPhase: (phase) => {
               setShipNotice(
@@ -575,12 +579,10 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
               <Footprints size={19} />
               Recorrer
             </button>
-          </div>
-          <div className="pl-tools">
             {mode === "walk" && !aboard && !departing && (
               <button
-                className="pl-icon"
-                aria-label={frontView ? "Ver astronauta desde atrás" : "Ver astronauta de frente"}
+                className="pl-avatar-view"
+                aria-label="Vista frontal del astronauta"
                 title={frontView ? "Vista trasera" : "Vista frontal"}
                 aria-pressed={frontView}
                 disabled={!!task}
@@ -590,9 +592,12 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
                   engine.current.setFrontView(next);
                 }}
               >
-                <ScanFace size={22} />
+                <ScanFace size={19} />
+                {frontView ? "Espalda" : "Frente"}
               </button>
             )}
+          </div>
+          <div className="pl-tools">
             <button
               className="pl-icon"
               data-guide="planet-bag"
@@ -936,7 +941,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
         scope="planet"
         rootRef={host}
         ready={ready && !error}
-        blocked={settings || social || !!place || bag || !!task || !!avatarChat || aboard}
+        blocked={settings || social || !!place || bag || !!task || !!avatarChat || aboard || frontView}
       />
       {avatarChat && (
         <AvatarConversation

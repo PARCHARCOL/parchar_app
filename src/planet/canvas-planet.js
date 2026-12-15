@@ -54,6 +54,10 @@ export function createCanvasPlanet(host, options) {
   function setMode(next) {
     if (!["walk", "orbit"].includes(next) || next === mode) return;
     mode = next;
+    if (next !== "walk" && front) {
+      front = false;
+      options.onAvatarView?.(false);
+    }
     input.x = input.y = 0;
     keys.clear();
     host.dataset.mode = mode;
@@ -163,8 +167,15 @@ export function createCanvasPlanet(host, options) {
     } else if (type === "avatar") {
       ctx.strokeStyle = item.color; ctx.lineWidth = Math.max(2, s * 0.24); ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(p.x-r*0.4,p.y); ctx.lineTo(top.x,top.y+r*0.3); ctx.lineTo(p.x+r*0.4,p.y); ctx.stroke();
+      if (!item.front) {
+        ctx.fillStyle = "#76502e";
+        ctx.fillRect(top.x - r * 0.66, top.y + r * 0.7, r * 1.32, r * 1.65);
+      }
       ellipse(top.x,top.y,r*0.55,r*0.55,"#27323a");
-      ellipse(top.x-r*0.12,top.y-r*0.1,r*0.36,r*0.29,"#607079");
+      if (item.front) {
+        ellipse(top.x, top.y, r * 0.43, r * 0.32, "#b58c48");
+        ellipse(top.x-r*0.12,top.y-r*0.1,r*0.19,r*0.1,"#e7c684");
+      } else ellipse(top.x, top.y, r * 0.39, r * 0.39, "#b9782d");
     } else {
       ellipse(p.x,p.y,r,r*0.42,type === "water" ? "#49b8c7" : "#d7899c");
     }
@@ -182,7 +193,7 @@ export function createCanvasPlanet(host, options) {
     for (const p of posts) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"post", h:1, r:0.24, id:p.id });
     for (const p of sites) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:p.kind === "water" ? "water" : "garden", h:0.5, r:0.65 });
     for (const p of visitors) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"avatar", h:1.5, r:0.36, color:"#d18a48" });
-    if (mode === "walk" && !aboard) objects.push({ normal:state.normal, type:"avatar", h:1.5, r:0.36, color:"#de8737" });
+    if (mode === "walk" && !aboard) objects.push({ normal:state.normal, type:"avatar", h:1.5, r:0.36, color:"#de8737", front });
     if (mode === "walk" && !aboard) {
       const side = new Vector3().crossVectors(state.forward,state.normal).normalize();
       objects.push({ normal:state.normal.clone().addScaledVector(side, 1.1/RADIUS).normalize(), type:"pet", h:pet === "cat" ? 0.45 : 0.55, r:0.27 });
@@ -259,7 +270,11 @@ export function createCanvasPlanet(host, options) {
   host.dataset.graphicsMode="canvas"; host.dataset.ready="true"; host.dataset.mode=mode;
   frame=requestAnimationFrame(tick); options.onReady?.();
   const api = {
-    setMode, zoom, setFrontView: (value) => { front=Boolean(value); },
+    setMode, zoom, setFrontView: (value) => {
+      front = Boolean(value); dirty = true;
+      host.dataset.avatarView = front ? "front" : "back";
+      options.onAvatarView?.(front);
+    },
     setInput: (x,y) => { if (!aboard) { input.x=x; input.y=y; } },
     setPaused: (value) => { paused=value; blur(); }, setQuality: () => {},
     setPalette: (id) => { palette=PALETTES[id] || PALETTES.jardin; },

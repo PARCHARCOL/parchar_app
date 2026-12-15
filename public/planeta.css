@@ -286,6 +286,9 @@
   background: #ffda78;
   font-weight: 700;
 }
+.pl-modes .pl-avatar-view {
+  border-left: 1px solid #f5daff66;
+}
 .pl-tools {
   position: absolute;
   right: 14px;
@@ -1127,6 +1130,7 @@ body.planet-body[data-spatial-ad="true"] > .ad-banner {
     padding: 8px 9px;
     font-size: 13px;
   }
+  .pl-modes .pl-avatar-view { min-width: 0; }
   .pl-near { top: 130px; }
   .pl-ship-status { top: 176px; }
 }

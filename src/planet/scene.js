@@ -41,6 +41,7 @@ export async function createPlanet(
     onError,
     onContextLost,
     onMode,
+    onAvatarView = () => {},
     onNear,
     onShipPhase = () => {},
     onQuality,
@@ -261,6 +262,7 @@ export async function createPlanet(
     zero = new THREE.Vector3();
   let mode = landed ? "walk" : "orbit",
     frontView = false,
+    savedWalkView = null,
     chatElement = null,
     lastChatAnchor = 0,
     focusedSite = null,
@@ -634,11 +636,12 @@ export async function createPlanet(
     } else {
       viewLook.copy(state.position).addScaledVector(state.normal, 0.75);
       const showFront = frontView && !care.active && !focusedSite;
+      if (showFront) viewLook.addScaledVector(state.normal, 0.1);
       targetEye
         .copy(viewLook)
         .addScaledVector(state.forward, (showFront ? 1 : -1) * distance * Math.cos(pitch))
         .addScaledVector(state.normal, distance * Math.sin(pitch) + 0.35)
-        .addScaledVector(cameraSide, distance * 0.12);
+        .addScaledVector(cameraSide, showFront ? 0 : distance * 0.12);
       if (care.active) {
         targetEye.addScaledVector(cameraSide, distance * 0.55);
         viewLook.addScaledVector(state.forward, 0.45);
@@ -646,6 +649,24 @@ export async function createPlanet(
       if (focusedSite && !care.active) {
         viewLook.copy(focusedSite).multiplyScalar(RADIUS + 2.4);
         targetEye.addScaledVector(cameraSide, distance * 0.65);
+      }
+      if (showFront) {
+        const desired = targetEye.clone();
+        targetEye.copy(walker.cameraPosition(viewLook, desired));
+        let clearance = targetEye.distanceTo(viewLook);
+        if (clearance < distance * 0.8) {
+          for (const angle of [-0.65, 0.65]) {
+            const alternate = desired.clone().sub(viewLook)
+              .applyAxisAngle(state.normal, angle).add(viewLook);
+            const eye = walker.cameraPosition(viewLook, alternate);
+            const available = eye.distanceTo(viewLook);
+            if (available > clearance + 0.25) {
+              targetEye.copy(eye);
+              clearance = available;
+            }
+          }
+        }
+        return;
       }
     }
     if (!inspectionShip) targetEye.copy(walker.cameraPosition(viewLook, targetEye));
@@ -655,11 +676,33 @@ export async function createPlanet(
     return distanceToShip(state.position, shipNormal, shipFootprintForward,
       dockedShip.userData.collisionFootprint, dockedShipScale);
   }
+  function setAvatarFrontView(enabled) {
+    const next = Boolean(enabled);
+    if (next !== frontView) {
+      if (next) {
+        savedWalkView = { distance, pitch };
+        distance = Math.min(distance, 5.2);
+        pitch = Math.min(pitch, 0.16);
+      } else if (savedWalkView) {
+        ({ distance, pitch } = savedWalkView);
+        savedWalkView = null;
+      }
+    }
+    frontView = next;
+    if (mode === "walk") {
+      focusedSite = null;
+      inspectionShip = false;
+      shipApproach = false;
+      transition = null;
+    }
+    host.dataset.avatarView = frontView ? "front" : "back";
+    onAvatarView(frontView);
+  }
   function switchMode(next) {
     if (disposed || shipAboard || next === mode) return;
     if (next !== "walk") shipApproach = false;
     mode = next;
-    if (next !== "walk") frontView = false;
+    if (next !== "walk" && frontView) setAvatarFrontView(false);
     input.x = input.y = 0;
     keys.clear();
     touches.clear();
@@ -684,6 +727,7 @@ export async function createPlanet(
   }
   function focusShip() {
     if (!dockedShip || shipDeparture) return false;
+    if (frontView) setAvatarFrontView(false);
     if (!shipApproach) {
       shipApproach = true;
       onShipPhase("approaching");
@@ -1128,6 +1172,7 @@ export async function createPlanet(
     focusObject: (normal) => {
       if (shipAboard || shipDeparture) return;
       if (!walker.locate(normal)) return;
+      if (frontView) setAvatarFrontView(false);
       switchMode("walk");
       transition = null;
       orbit.enabled = false;
@@ -1142,7 +1187,7 @@ export async function createPlanet(
       host.dataset.focusObject = JSON.stringify(normal);
     },
     setMode: switchMode,
-    setFrontView: (enabled) => { frontView = Boolean(enabled); },
+    setFrontView: setAvatarFrontView,
     focusShip,
     boardShip,
     disembarkShip,
