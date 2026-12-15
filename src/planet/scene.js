@@ -33,6 +33,7 @@ import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
 import { createCompatibleRenderer, GraphicsContextLostError } from "./renderer";
 import graphicsQuality from "./graphics-quality.cjs";
 import { distanceToShip } from "./ship-collision";
+import { boardingPath, sampleBoardingPath } from "./ship-boarding";
 
 export async function createPlanet(
   host,
@@ -163,7 +164,7 @@ export async function createPlanet(
     stage = makeStage(scene, textures, layout, { ground: style.ground }, style),
     avatar = makeExplorer(),
     pet = makeCompanion(),
-    dockedShip = landed && shipAsset ? createTravelShip(shipAsset) : null,
+    dockedShip = landed && shipAsset ? createTravelShip(shipAsset, dockedShipScale) : null,
     dockNormal = landed
       ? chooseLandingNormal(layout)
       : new THREE.Vector3(0, 1, 0),
@@ -273,6 +274,8 @@ export async function createPlanet(
     disposed = false,
     shipAboard = false,
     shipApproach = false,
+    boardRequested = false,
+    boardingMotion = null,
     inspectionShip = false,
     shipDeparture = null,
     frame,
@@ -292,7 +295,7 @@ export async function createPlanet(
     targetEye = new THREE.Vector3(),
     currentLook = new THREE.Vector3(),
     approachCross = new THREE.Vector3();
-  if (landed && dockedShip && walker.locate(dockNormal.toArray())) {
+  if (landed && dockedShip && walker.locate(dockNormal.toArray(), 0.55)) {
     state = walker.step(1 / 60, { x: 0, y: 0 }, false);
     shipNormal.copy(dockNormal);
     dockForward
@@ -588,8 +591,10 @@ export async function createPlanet(
     resize();
   }
   function updateActors(dt, t) {
+    const actor = boardingMotion?.pose || state;
     avatar.group.visible = mode === "walk" && !shipAboard;
     contactShadow.visible = mode === "walk" && !shipAboard;
+    contactShadow.visible = mode === "walk" && !shipAboard && !boardingMotion;
     contactShadow.position.copy(state.normal).multiplyScalar(RADIUS + 0.045);
     contactShadow.quaternion.setFromUnitVectors(
       new THREE.Vector3(0, 0, 1),
@@ -597,11 +602,11 @@ export async function createPlanet(
     );
     pet.group.visible = !shipAboard;
     avatar.group.position
-      .copy(state.position)
-      .addScaledVector(state.normal, -PLAYER_RADIUS - 0.08);
-    basis.lookAt(zero, state.forward, state.normal);
+      .copy(actor.position)
+      .addScaledVector(actor.normal, -PLAYER_RADIUS - 0.08);
+    basis.lookAt(zero, actor.forward, actor.normal);
     avatar.group.quaternion.setFromRotationMatrix(basis);
-    avatar.animate(t, state.speed);
+    avatar.animate(t, actor.speed);
     care.update(transition ? 0 : dt, reduced);
     host.dataset.careAction = care.kind;
     const side = new THREE.Vector3().crossVectors(state.forward, state.normal),
@@ -621,6 +626,11 @@ export async function createPlanet(
     pet.animate(reduced ? 0 : t);
   }
   function walkCamera() {
+    if (boardingMotion && dockedShip) {
+      viewLook.copy(boardingMotion.pose.position).addScaledVector(boardingMotion.pose.normal, 0.7);
+      targetEye.copy(dockedShip.localToWorld(new THREE.Vector3(6.5, 0.6, -12.5)));
+      return;
+    }
     const cameraSide = new THREE.Vector3().crossVectors(
       state.forward,
       state.normal,
@@ -699,7 +709,7 @@ export async function createPlanet(
     onAvatarView(frontView);
   }
   function switchMode(next) {
-    if (disposed || shipAboard || next === mode) return;
+    if (disposed || shipAboard || boardingMotion || next === mode) return;
     if (next !== "walk") shipApproach = false;
     mode = next;
     if (next !== "walk" && frontView) setAvatarFrontView(false);
@@ -726,7 +736,7 @@ export async function createPlanet(
     onMode(next);
   }
   function focusShip() {
-    if (!dockedShip || shipDeparture) return false;
+    if (!dockedShip || shipDeparture || boardingMotion || shipAboard) return false;
     if (frontView) setAvatarFrontView(false);
     if (!shipApproach) {
       shipApproach = true;
@@ -748,30 +758,79 @@ export async function createPlanet(
     host.dataset.shipPhase = "approaching";
     return true;
   }
-  function boardShip() {
-    if (!dockedShip || shipDeparture) return false;
-    if (distanceFromShip() > 1.6 || shipApproach)
+  function startBoarding(exiting) {
+    dockedShip.updateMatrixWorld(true);
+    const path = boardingPath(dockedShip, state.position,
+      dockedShip.userData.collisionFootprint, dockedShipScale, exiting);
+    if (!path) {
+      onShipPhase("landed");
       return false;
+    }
+    if (frontView) setAvatarFrontView(false);
     if (mode !== "walk") switchMode("walk");
     input.x = input.y = 0;
     keys.clear();
     touches.clear();
-    shipAboard = true;
-    dockedShip.visible = true;
-    host.dataset.shipAboard = "true";
-    host.dataset.shipPhase = "aboard";
-    return true;
-  }
-  function disembarkShip() {
-    if (!dockedShip || !shipAboard || shipDeparture) return false;
+    shipApproach = boardRequested = false;
+    inspectionShip = false;
+    focusedSite = null;
+    transition = null;
     shipAboard = false;
     dockedShip.visible = true;
+    boardingMotion = {
+      path, exiting, started: performance.now(),
+      duration: Math.max(650, path.length / 3.3 * 1000),
+      pose: sampleBoardingPath(path, 0),
+    };
     host.dataset.shipAboard = "false";
-    host.dataset.shipPhase = "landed";
+    host.dataset.shipPhase = exiting ? "disembarking" : "boarding";
+    onShipPhase(host.dataset.shipPhase);
     return true;
   }
+  function updateBoarding(now) {
+    if (!boardingMotion) return;
+    const motion = boardingMotion, elapsedMs = now - motion.started;
+    const openMs = 850, closeMs = 800;
+    const progress = THREE.MathUtils.clamp((elapsedMs - openMs) / motion.duration, 0, 1);
+    const opening = THREE.MathUtils.clamp(elapsedMs / openMs, 0, 1);
+    const closing = THREE.MathUtils.clamp((elapsedMs - openMs - motion.duration) / closeMs, 0, 1);
+    const smooth = (v) => v * v * (3 - 2 * v);
+    dockedShip.userData.setHatchOpen(smooth(opening) * (1 - smooth(closing)));
+    motion.pose = sampleBoardingPath(motion.path, progress);
+    if (progress === 0 || progress === 1) motion.pose.speed = 0;
+    if (closing < 1) return;
+    boardingMotion = null;
+    input.x = input.y = 0;
+    keys.clear();
+    touches.clear();
+    if (motion.exiting) {
+      walker.placeAt(motion.pose.normal, motion.pose.forward);
+      state = walker.step(1 / 60, { x: 0, y: 0 }, false);
+      host.dataset.shipPhase = "landed";
+      onShipPhase("landed");
+    } else {
+      shipAboard = true;
+      host.dataset.shipAboard = "true";
+      host.dataset.shipPhase = "aboard";
+      onShipPhase("aboard");
+    }
+  }
+  function boardShip() {
+    if (!dockedShip || shipDeparture || boardingMotion || shipAboard) return false;
+    if (distanceFromShip() > 1.6 || shipApproach) {
+      boardRequested = true;
+      if (focusShip()) return true;
+      boardRequested = false;
+      return false;
+    }
+    return startBoarding(false);
+  }
+  function disembarkShip() {
+    if (!dockedShip || !shipAboard || shipDeparture || boardingMotion) return false;
+    return startBoarding(true);
+  }
   function departShip(onFinish) {
-    if (!dockedShip || !shipAboard || shipDeparture) return false;
+    if (!dockedShip || !shipAboard || shipDeparture || boardingMotion) return false;
     shipAboard = false;
     dockedShip.visible = true;
     host.dataset.shipAboard = "false";
@@ -865,7 +924,7 @@ export async function createPlanet(
         (keys.has("s") || keys.has("arrowdown") ? 1 : 0),
     };
     if (shipApproach && (move.x || move.y)) {
-      shipApproach = false;
+      shipApproach = boardRequested = false;
       host.dataset.shipPhase = "landed";
       onShipPhase("landed");
     } else if (shipApproach && mode === "walk" && !transition && !care.active) {
@@ -876,8 +935,13 @@ export async function createPlanet(
       if (approachDistance <= 1.5) {
         shipApproach = false;
         move.x = move.y = 0;
-        host.dataset.shipPhase = "nearby";
-        onShipPhase("nearby");
+        if (boardRequested) {
+          boardRequested = false;
+          startBoarding(false);
+        } else {
+          host.dataset.shipPhase = "nearby";
+          onShipPhase("nearby");
+        }
       } else if (towardShip.lengthSq() > 1e-5) {
         towardShip.normalize();
         const angle = Math.atan2(
@@ -892,7 +956,8 @@ export async function createPlanet(
       focusedSite = null;
       inspectionShip = false;
     }
-    state = walker.step(
+    updateBoarding(now);
+    if (!boardingMotion) state = walker.step(
       dt,
       shipAboard || shipDeparture ? { x: 0, y: 0 } : move,
       mode === "walk" && !transition && !care.active && !shipAboard && !shipDeparture,
@@ -905,7 +970,7 @@ export async function createPlanet(
       camera.position.lerp(targetEye, 1 - Math.exp(-dt * 9));
       currentLook.lerp(viewLook, 1 - Math.exp(-dt * 14));
       camera.up
-        .lerp(inspectionShip ? shipNormal : state.normal, 1 - Math.exp(-dt * 12))
+        .lerp(boardingMotion?.pose.normal || (inspectionShip ? shipNormal : state.normal), 1 - Math.exp(-dt * 12))
         .normalize();
       camera.lookAt(currentLook);
     } else {
@@ -1207,9 +1272,9 @@ export async function createPlanet(
       host.dataset.pet = kind;
     },
     setInput: (x, y) => {
-      if (shipAboard || shipDeparture) return;
+      if (shipAboard || shipDeparture || boardingMotion) return;
       if (shipApproach && (x || y)) {
-        shipApproach = false;
+        shipApproach = boardRequested = false;
         host.dataset.shipPhase = "landed";
         onShipPhase("landed");
       }

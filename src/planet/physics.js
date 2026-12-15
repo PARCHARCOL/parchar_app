@@ -92,6 +92,14 @@ export function createWalker(obstacles = []) {
     world.accumulator = 0;
   }
   reset();
+  function placeAt(surfaceNormal, heading) {
+    normal.copy(surfaceNormal).normalize();
+    forward.copy(heading).projectOnPlane(normal).normalize();
+    body.position.copy(new CANNON.Vec3(...normal.clone().multiplyScalar(RADIUS + PLAYER_RADIUS + 0.03).toArray()));
+    body.velocity.setZero();
+    body.force.setZero();
+    world.accumulator = 0;
+  }
   function turn(angle) {
     forward.applyAxisAngle(normal, angle).projectOnPlane(normal).normalize();
   }
@@ -205,6 +213,7 @@ export function createWalker(obstacles = []) {
     turn,
     reset,
     locate,
+    placeAt,
     addObstacle,
     cameraPosition,
     world,

@@ -1,8 +1,9 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
-import { Vector3, PerspectiveCamera } from "three";
+import { Vector3, PerspectiveCamera, Object3D, Matrix4 } from "three";
 import { createLayout, chooseLandingNormal, obstaclesFor, landingShipObstacle } from "./layout";
 import { createWalker } from "./physics";
-import { RADIUS, PALETTES } from "./spec";
+import { RADIUS, PLAYER_RADIUS, PALETTES } from "./spec";
+import { boardingPath, sampleBoardingPath } from "./ship-boarding";
 import { BIOMES } from "./worlds";
 import { CARE_TASKS } from "./care-actions";
 
@@ -27,6 +28,16 @@ export function createCanvasPlanet(host, options) {
   let mode = landed ? "walk" : "orbit", distance = 8, orbitDistance = 64;
   let palette = PALETTES[biome.palette] || PALETTES.jardin, paused = false, disposed = false;
   let posts = [], visitors = [], sites = [], pet = "dog", front = false, aboard = false;
+  let boarding = null, hatchOpen = 0;
+  const dockScale = 0.48, canvasShip = new Object3D();
+  if (dock) {
+    const forward = new Vector3(0, 0, -1).projectOnPlane(dock).normalize();
+    const right = new Vector3().crossVectors(dock, forward).normalize();
+    canvasShip.position.copy(dock).multiplyScalar(RADIUS + 1.3 * dockScale);
+    canvasShip.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(right, dock, forward));
+    canvasShip.scale.setScalar(dockScale);
+    canvasShip.updateMatrixWorld(true);
+  }
   let nearId = "", frame = 0, last = 0, drawn = 0, width = 1, height = 1, care = null, departure = null;
   let hits = [], chat = null, dirty = true, sized = false;
   const lightDirection = new Vector3(-0.3, 0.85, 0.4);
@@ -139,7 +150,7 @@ export function createCanvasPlanet(host, options) {
   function drawObject(item) {
     const { normal: n, type } = item;
     if (!visible(n, 1)) return;
-    const p = project(surface(n, 0.04)), top = project(surface(n, item.h));
+    const p = project(surface(n, 0.04 + (item.base || 0))), top = project(surface(n, item.h + (item.base || 0)));
     if (!p || !top || p.x < -150 || p.x > width + 150 || p.y < -150 || p.y > height + 150) return;
     const s = Math.min(p.scale, 180), r = Math.max(1, s * (item.r || 0.5));
     if (type === "tree") {
@@ -161,6 +172,11 @@ export function createCanvasPlanet(host, options) {
       shape([[-0.8,2.9,0.6],[-1.6,0,0.9],[-4,-0.8,0.8],[-4,-1.7,0.8],[-1.1,-1.2,1.1],[1.1,-1.2,1.1],[4,-1.7,0.8],[4,-0.8,0.8],[1.6,0,0.9],[0.8,2.9,0.6]], "#c88a4b");
       shape([[-0.8,2.9,0.6],[-1,0.1,1.3],[-0.7,-2,1.4],[0.7,-2,1.4],[1,0.1,1.3],[0.8,2.9,0.6]], "#d49a56");
       shape([[-0.55,2.35,0.9],[-0.68,0.6,1.4],[0.68,0.6,1.4],[0.55,2.35,0.9]], "#303c32");
+      shape([[-0.34,-2.05,0.4],[0.34,-2.05,0.4],[0.34,-2.05,1.3],[-0.34,-2.05,1.3]], "#343a3c");
+      if (hatchOpen > 0.02) {
+        const end = -2.05 - hatchOpen * 1.25, h = 0.4 * (1 - hatchOpen) + 0.06 * hatchOpen;
+        shape([[-0.34,-2.05,0.4],[0.34,-2.05,0.4],[0.34,end,h],[-0.34,end,h]], "#697174");
+      }
     } else if (type === "post") {
       polygon([{ x:top.x,y:top.y-r }, { x:top.x+r,y:top.y }, { x:top.x,y:top.y+r }, { x:top.x-r,y:top.y }], "#ffd66e", "#936d30");
       hits.push({ x:top.x, y:top.y, r:Math.max(14,r*2), id:item.id });
@@ -180,6 +196,29 @@ export function createCanvasPlanet(host, options) {
       ellipse(p.x,p.y,r,r*0.42,type === "water" ? "#49b8c7" : "#d7899c");
     }
   }
+  function beginBoarding(exiting) {
+    if (!dock || boarding || departure || aboard !== exiting) return false;
+    if (!exiting && dock.distanceTo(state.normal) * RADIUS > 4.2) {
+      if (!walker.locate(dock.toArray(), 0.3)) return false;
+      state = walker.step(1 / 60, { x: 0, y: 0 }, false);
+    }
+    const footprint = [{ x: 0, z: 0, halfX: 4, halfZ: 6.2 }];
+    let path = boardingPath(canvasShip, state.position, footprint, dockScale, exiting);
+    if (!path && !exiting && walker.locate(dock.toArray(), 0.3)) {
+      state = walker.step(1 / 60, { x: 0, y: 0 }, false);
+      path = boardingPath(canvasShip, state.position, footprint, dockScale, false);
+    }
+    if (!path) return false;
+    aboard = false;
+    front = false;
+    options.onAvatarView?.(false);
+    setMode("walk");
+    blur();
+    boarding = { path, exiting, start: performance.now(), duration: Math.max(650, path.length / 3.3 * 1000), pose: sampleBoardingPath(path, 0) };
+    host.dataset.shipAboard = "false";
+    onShipPhase?.(exiting ? "disembarking" : "boarding");
+    return true;
+  }
   function draw() {
     cameraUpdate();
     const sky = ctx.createLinearGradient(0, 0, 0, height);
@@ -193,7 +232,12 @@ export function createCanvasPlanet(host, options) {
     for (const p of posts) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"post", h:1, r:0.24, id:p.id });
     for (const p of sites) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:p.kind === "water" ? "water" : "garden", h:0.5, r:0.65 });
     for (const p of visitors) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"avatar", h:1.5, r:0.36, color:"#d18a48" });
-    if (mode === "walk" && !aboard) objects.push({ normal:state.normal, type:"avatar", h:1.5, r:0.36, color:"#de8737", front });
+    if (mode === "walk" && !aboard) {
+      const pose = boarding?.pose;
+      const normal = pose ? pose.position.clone().normalize() : state.normal;
+      const base = pose ? pose.position.length() - RADIUS - PLAYER_RADIUS - 0.08 : 0;
+      objects.push({ normal, base, type:"avatar", h:1.5, r:0.36, color:"#de8737", front });
+    }
     if (mode === "walk" && !aboard) {
       const side = new Vector3().crossVectors(state.forward,state.normal).normalize();
       objects.push({ normal:state.normal.clone().addScaledVector(side, 1.1/RADIUS).normalize(), type:"pet", h:pet === "cat" ? 0.45 : 0.55, r:0.27 });
@@ -211,7 +255,24 @@ export function createCanvasPlanet(host, options) {
     frame = requestAnimationFrame(tick);
     if (now - drawn < 45) return;
     const dt = Math.min(0.1, (now - (last || now)) / 1000); last = drawn = now;
-    if (!paused && mode === "walk" && !aboard && !care && (input.x || input.y || keys.size || state.speed > 0.03)) {
+    if (boarding) {
+      const elapsed = now - boarding.start, progress = Math.max(0, Math.min(1, (elapsed - 850) / boarding.duration));
+      hatchOpen = Math.min(1, Math.max(0, elapsed / 850)) * (1 - Math.min(1, Math.max(0, (elapsed - 850 - boarding.duration) / 800)));
+      boarding.pose = sampleBoardingPath(boarding.path, progress);
+      if (elapsed >= 1650 + boarding.duration) {
+        const motion = boarding;
+        boarding = null; hatchOpen = 0;
+        if (motion.exiting) {
+          walker.placeAt(motion.pose.normal, motion.pose.forward);
+          state = walker.step(1 / 60, { x: 0, y: 0 }, false);
+          onShipPhase?.("landed");
+        } else {
+          aboard = true; host.dataset.shipAboard = "true"; onShipPhase?.("aboard");
+        }
+      }
+      dirty = true;
+    }
+    if (!paused && mode === "walk" && !aboard && !boarding && !care && (input.x || input.y || keys.size || state.speed > 0.03)) {
       const x = Math.max(-1,Math.min(1,input.x + Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"))));
       const y = Math.max(-1,Math.min(1,input.y + Number(keys.has("w") || keys.has("arrowup")) - Number(keys.has("s") || keys.has("arrowdown"))));
       state = walker.step(dt, { x, y }, true);
@@ -242,7 +303,7 @@ export function createCanvasPlanet(host, options) {
       const right = new Vector3().crossVectors(new Vector3(0,1,0),orbit).normalize();
       const candidate = orbit.clone().applyAxisAngle(right,-dy*0.006);
       if (Math.abs(candidate.y) < 0.98) orbit.copy(candidate);
-    } else if (!aboard) {
+    } else if (!aboard && !boarding) {
       walker.turn(-dx*0.006);
       state=walker.step(0, {x:0,y:0}, false);
     }
@@ -275,7 +336,7 @@ export function createCanvasPlanet(host, options) {
       host.dataset.avatarView = front ? "front" : "back";
       options.onAvatarView?.(front);
     },
-    setInput: (x,y) => { if (!aboard) { input.x=x; input.y=y; } },
+    setInput: (x,y) => { if (!aboard && !boarding) { input.x=x; input.y=y; } },
     setPaused: (value) => { paused=value; blur(); }, setQuality: () => {},
     setPalette: (id) => { palette=PALETTES[id] || PALETTES.jardin; },
     setPet: (kind) => { pet=kind; }, setChatAnchor: (element) => { chat=element; }, showChatMessage: () => {},
@@ -286,10 +347,10 @@ export function createCanvasPlanet(host, options) {
     getPosition: () => state.normal.toArray(), getPose: () => ({normal:state.normal.toArray(),heading:state.forward.toArray()}),
     getWorkPosition: () => state.normal.clone().addScaledVector(state.forward,1/RADIUS).normalize().toArray(),
     focusObject: (normal) => { if (valid(normal) && !aboard && walker.locate(normal)) { state=walker.step(1/60,{x:0,y:0},false); setMode("walk"); } },
-    focusShip: () => { if (!dock || aboard) return false; walker.locate(dock.toArray(),0.15); state=walker.step(1/60,{x:0,y:0},false); setMode("walk"); onShipPhase?.("landed"); return true; },
-    boardShip: () => { if (!dock || aboard || dock.distanceTo(state.normal)*RADIUS>4.2) return false; aboard=true; setMode("walk"); host.dataset.shipAboard="true"; return true; },
-    disembarkShip: () => { if (!aboard) return false; aboard=false; host.dataset.shipAboard="false"; return true; },
-    departShip: (done) => { if (!aboard || departure) return false; aboard=false; departure={start:performance.now(),done}; setMode("orbit"); return true; },
+    focusShip: () => { if (!dock || aboard || boarding) return false; walker.locate(dock.toArray(),0.3); state=walker.step(1/60,{x:0,y:0},false); setMode("walk"); onShipPhase?.("landed"); return true; },
+    boardShip: () => beginBoarding(false),
+    disembarkShip: () => beginBoarding(true),
+    departShip: (done) => { if (!aboard || departure || boarding) return false; aboard=false; departure={start:performance.now(),done}; setMode("orbit"); return true; },
     performCare: (kind,progress=()=>{}) => { if (!CARE_TASKS[kind] || care) return Promise.resolve(null); setMode("walk"); blur();
       return new Promise((resolve) => { care={kind,progress,resolve,time:0}; }); },
     cancelCare, reset: () => { if (aboard) return; walker.reset(); state=walker.step(1/60,{x:0,y:0},false); orbit.set(0.5,1.1,0.65).normalize(); orbitDistance=fitDistance(); distance=8; },

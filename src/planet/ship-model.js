@@ -7,6 +7,7 @@ import { applyHullFinish } from "./ship-finish";
 import { loadShipInsignia } from "./ship-insignia";
 import shipOutlets from "../../lib/ship-outlets.cjs";
 import { shipFootprint } from "./ship-collision";
+import { createRearHatch } from "./ship-hatch";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0;
@@ -124,7 +125,7 @@ function fitLandingGearToSurface(part) {
   part.geometry = geometry;
 }
 
-export function createTravelShip(asset) {
+export function createTravelShip(asset, hatchScale = 1) {
   if (!asset?.scene) throw new Error("The Parchar spacecraft model is unavailable.");
 
   const ship = new THREE.Group();
@@ -215,6 +216,9 @@ export function createTravelShip(asset) {
   ship.userData.verticalScale = SHIP_VERTICAL_SCALE;
   ship.userData.nosePitch = SHIP_NOSE_PITCH;
   ship.userData.model = model.name;
+  const hatch = createRearHatch(hatchScale);
+  ship.add(hatch.group);
+  ship.userData.setHatchOpen = hatch.setOpen;
   ship.userData.setEnginePower(0);
   return ship;
 }

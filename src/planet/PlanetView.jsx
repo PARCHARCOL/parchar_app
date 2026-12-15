@@ -70,6 +70,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     [petSaving, setPetSaving] = useState(false),
     [petError, setPetError] = useState("");
   const [aboard, setAboard] = useState(false),
+    [shipMotion, setShipMotion] = useState(false),
     [shipPreview, setShipPreview] = useState(false),
     [shipNotice, setShipNotice] = useState(""),
     [departing, setDeparting] = useState(false);
@@ -342,9 +343,13 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
             onAvatarView: setFrontView,
             onNear: setNear,
             onShipPhase: (phase) => {
+              setShipMotion(["approaching", "boarding", "disembarking"].includes(phase));
+              setAboard(phase === "aboard");
               setShipNotice(
                 phase === "approaching"
                   ? "Caminando hacia la nave..."
+                  : phase === "boarding" ? "Abriendo compuerta y subiendo..."
+                  : phase === "disembarking" ? "Bajando por la rampa..."
                   : "",
               );
             },
@@ -402,14 +407,8 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     }
   };
   const boardShip = () => {
-    if (engine.current?.boardShip()) {
-      setAboard(true);
-      setShipNotice("");
-      return;
-    }
-    if (engine.current?.focusShip())
-      setShipNotice("Caminando hacia la nave...");
-    else setShipNotice("No pudimos localizar la nave.");
+    release();
+    if (!engine.current?.boardShip()) setShipNotice("No pudimos iniciar el embarque. Acércate a la nave e intenta de nuevo.");
   };
   const takeOff = () => {
     setDeparting(true);
@@ -480,6 +479,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
                 type="button"
                 title="Subir a la nave"
                 aria-label="Subir a la nave"
+                disabled={shipMotion}
                 onClick={boardShip}
               >
                 <Rocket size={17} />
@@ -492,10 +492,9 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
                   type="button"
                   title="Bajar de la nave"
                   aria-label="Bajar de la nave"
+                  disabled={shipMotion || departing}
                   onClick={() => {
                     engine.current?.disembarkShip();
-                    setAboard(false);
-                    setShipNotice("");
                   }}
                 >
                   <Footprints size={20} />
@@ -505,7 +504,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
                   type="button"
                   title="Despegar"
                   aria-label="Despegar"
-                  disabled={departing}
+                  disabled={departing || shipMotion}
                   onClick={takeOff}
                 >
                   <Rocket size={20} />

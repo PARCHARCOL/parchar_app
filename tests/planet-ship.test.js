@@ -203,7 +203,7 @@ test("astronaut walk cycle uses measured human-like limb motion", () => {
 test("landing controls keep the vessel visible and support board, disembark and takeoff", () => {
   const scene = fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"),
     view = fs.readFileSync(path.join(__dirname, "../src/planet/PlanetView.jsx"), "utf8");
-  assert.match(scene, /landed && shipAsset \? createTravelShip\(shipAsset\) : null/);
+  assert.match(scene, /landed && shipAsset \? createTravelShip\(shipAsset, dockedShipScale\) : null/);
   assert.match(scene, /loadTravelShipAsset\(renderer\)/);
   assert.match(scene, /inspectionShip = true/);
   assert.match(scene, /viewLook\.copy\(shipNormal\)\.multiplyScalar\(RADIUS \+ 1\.3\)/);
