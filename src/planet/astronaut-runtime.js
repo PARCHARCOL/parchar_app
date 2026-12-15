@@ -68,14 +68,15 @@ export function upgradeExplorer(avatar, asset, onRigReady = () => {}) {
   const chest = bones.spine;
   if (chest) {
     const backing = new THREE.Mesh(
-      new THREE.CircleGeometry(6.5, 48),
+      new THREE.CircleGeometry(3.15, 48),
       new THREE.MeshStandardMaterial({ color: "#152133", roughness: 0.92 }),
     );
     backing.name = "parchar-uniform-patch-backing";
-    backing.position.set(-20, 30, 14.8);
+    backing.position.set(-8, 25, 17.3);
+    backing.rotation.y = -0.05;
     chest.add(backing);
     const patch = new THREE.Mesh(
-      new THREE.CircleGeometry(5.8, 64),
+      new THREE.CircleGeometry(2.8, 64),
       new THREE.MeshStandardMaterial({
         color: "#ffffff",
         map: getPatchTexture(),
@@ -86,7 +87,8 @@ export function upgradeExplorer(avatar, asset, onRigReady = () => {}) {
       }),
     );
     patch.name = "parchar-uniform-patch";
-    patch.position.set(-20, 30, 15.15);
+    patch.position.set(-8, 25, 17.5);
+    patch.rotation.y = -0.05;
     patch.userData.textureUrl = "/assets/parchar-uniform-patch.webp";
     patch.material.polygonOffset = true;
     patch.material.polygonOffsetFactor = -1;

@@ -587,7 +587,7 @@ export function makeExplorer({ suitColor = "#d99234" } = {}) {
     torso,
     new THREE.CircleGeometry(0.081, 48),
     blueDark,
-    -0.2,
+    0.13,
     0.235,
     -0.251,
   );
@@ -604,7 +604,7 @@ export function makeExplorer({ suitColor = "#d99234" } = {}) {
       metalness: 0.02,
       side: THREE.DoubleSide,
     }),
-    -0.2,
+    0.13,
     0.235,
     -0.256,
   );

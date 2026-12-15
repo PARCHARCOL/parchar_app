@@ -34,7 +34,7 @@ test("the rigged astronaut loads before the planet is shown and is shared by vis
   assert.match(runtime, /userData\?\.dimensions_m/);
   assert.match(runtime, /sourceHeight = dimensions\[2\] \|\| 1\.9/);
   assert.match(runtime, /suitMaterial\.color\.set\("#b9782d"\)/);
-  assert.match(runtime, /patch\.position\.set\(-20, 30, 15\.15\)/);
+  assert.match(runtime, /patch\.position\.set\(-8, 25, 17\.5\)/);
   assert.doesNotMatch(runtime, /mat\.color\?\.set|RoundedBoxGeometry/);
   assert.ok(asset.materials[0].pbrMetallicRoughness.baseColorTexture);
   assert.ok(asset.animations.some(({ name }) => name === "walk"));

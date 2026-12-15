@@ -578,25 +578,25 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
               <Footprints size={19} />
               Recorrer
             </button>
+          </div>
+          <div className="pl-tools">
             {mode === "walk" && !aboard && !departing && (
               <button
-                className="pl-avatar-view"
+                className="pl-icon pl-avatar-view"
                 aria-label="Vista frontal del astronauta"
-                title={frontView ? "Vista trasera" : "Vista frontal"}
+                title={frontView ? "Ver espalda del astronauta" : "Ver frente del astronauta"}
                 aria-pressed={frontView}
-                disabled={!!task}
+                disabled={!!task || shipMotion}
                 onClick={() => {
                   const next = !frontView;
                   setFrontView(next);
                   engine.current.setFrontView(next);
                 }}
               >
-                <ScanFace size={19} />
-                {frontView ? "Espalda" : "Frente"}
+                <ScanFace size={21} />
+                <span>{frontView ? "Espalda" : "Frente"}</span>
               </button>
             )}
-          </div>
-          <div className="pl-tools">
             <button
               className="pl-icon"
               data-guide="planet-bag"

@@ -176,7 +176,7 @@ test("planet avatars use the detailed orange astronaut suit from front and back"
   assert.equal(patch.userData.textureUrl, "/assets/parchar-uniform-patch.webp");
   assert.equal(patch.rotation.y, Math.PI);
   assert.ok(patch.geometry.parameters.radius > 0.07);
-  assert.ok(patch.position.x < 0 && patch.position.y > 0);
+  assert.ok(patch.position.x > 0 && patch.position.y > 0);
   const worker = fs.readFileSync(path.join(__dirname, "../public/service-worker.js"), "utf8");
   assert.match(worker, /parchar-uniform-patch\.webp/);
   assert.ok(names.includes("astronaut-elbow-left"));
