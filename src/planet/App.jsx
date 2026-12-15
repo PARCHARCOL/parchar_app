@@ -49,14 +49,14 @@ export default function App() {
     setLandedWorldId(next.id);
     setWorld(next);
   }
-  function visit(next) {
+  function visit(next, direct = false) {
     if (!next || activeJourney.current) return;
     const route = {
       method: world ? "replaceState" : "pushState",
       fromUniverse: world ? !!history.state?.fromUniverse : true,
     };
     const from = world || lastWorld.current;
-    if (!from || from.id === next.id) return commit(next, route);
+    if (direct || !from || from.id === next.id) return commit(next, route);
     const trip = {
       id: crypto.randomUUID(),
       from,

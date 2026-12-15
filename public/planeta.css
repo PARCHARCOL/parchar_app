@@ -848,6 +848,34 @@
 .pl-error p {
   font-size: 16px;
 }
+.pl-compat-catalog {
+  position: absolute;
+  inset: 92px 16px 16px;
+  width: min(560px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 16px;
+  overflow: auto;
+  color: #fff;
+  background: #39224f;
+  border: 1px solid #b799c9;
+  border-radius: 8px;
+}
+.pl-compat-catalog h2 { margin: 0 0 8px; font-size: 20px; }
+.pl-compat-catalog p, .pl-compat-settings p { font-size: 14px; }
+.pl-compat-catalog ul { display: grid; gap: 6px; padding: 0; list-style: none; }
+.pl-compat-catalog button, .pl-compat-settings button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: #fff;
+  background: #593574;
+  border: 1px solid #b799c9;
+  border-radius: 6px;
+}
+.pl-compat-catalog li button { width: 100%; justify-content: space-between; text-align: left; }
+.pl-compat-catalog li span { font-size: 12px; }
 .pl-error button,
 .pl-error a,
 .pl-reset {

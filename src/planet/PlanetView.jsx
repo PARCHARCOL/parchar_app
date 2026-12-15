@@ -1,6 +1,6 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { graphicsErrorMessage, GraphicsContextLostError } from "./renderer";
+import { graphicsErrorMessage, GraphicsContextLostError, GraphicsUnavailableError } from "./renderer";
 import {
   ArrowLeft,
   Footprints,
@@ -49,6 +49,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     stick = useRef(null),
     [ready, setReady] = useState(false),
     [graphicsAttempt, setGraphicsAttempt] = useState(0),
+    [graphicsFallback, setGraphicsFallback] = useState(false),
     [error, setError] = useState(""),
     [mode, setMode] = useState(landed ? "walk" : "orbit"),
     [frontView, setFrontView] = useState(false),
@@ -315,17 +316,18 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     const recoverGraphics = () => {
       if (!alive) return;
       setReady(false);
-      if (graphicsAttempt === 0) {
+      if (graphicsAttempt < 2) {
         setError("");
-        setGraphicsAttempt(1);
+        setGraphicsAttempt(graphicsAttempt + 1);
       } else {
         setError("El navegador interrumpio el 3D incluso en modo ligero. Abre Parchar en Chrome o Firefox actualizado e intenta de nuevo.");
       }
     };
-    import("./scene")
-      .then(async ({ createPlanet }) => {
+    (graphicsAttempt === 2 ? import("./canvas-planet") : import("./scene"))
+      .then(async (module) => {
         if (!alive) return;
         try {
+          const createPlanet = graphicsAttempt === 2 ? module.createCanvasPlanet : module.createPlanet;
           instance = await createPlanet(host.current, {
             world,
             landed,
@@ -356,10 +358,11 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
             return;
           }
           engine.current = instance;
+          setGraphicsFallback(graphicsAttempt === 2);
           setReady(true);
         } catch (e) {
           if (!alive) return;
-          if (e instanceof GraphicsContextLostError) {
+          if (e instanceof GraphicsContextLostError || e instanceof GraphicsUnavailableError) {
             recoverGraphics();
             return;
           }
@@ -780,6 +783,17 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
       )}
       {settings && (
         <Modal title="Ajustes del planeta" onClose={() => setSettings(false)}>
+          {graphicsFallback && (
+            <section className="pl-compat-settings" aria-label="Modo grafico">
+              <p>Modo compatible: vista simplificada sin WebGL 2.</p>
+              <button type="button" onClick={() => {
+                setSettings(false);
+                setReady(false);
+                setGraphicsFallback(false);
+                setGraphicsAttempt(0);
+              }}><RotateCcw size={16} /> Reintentar 3D</button>
+            </section>
+          )}
           <GuideReplay scope="planet" onOpen={() => setSettings(false)} />
           <fieldset className="pl-pet-choice">
             <legend>Mi mascota</legend>

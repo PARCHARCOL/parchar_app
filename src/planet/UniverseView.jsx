@@ -15,7 +15,7 @@ import {
   Move3D,
   Rotate3D,
 } from "lucide-react";
-import { BIOMES, systemForWorld, worldFromId } from "./worlds";
+import { BIOMES, systemForWorld, worldAt, worldFromId } from "./worlds";
 import { GALAXIES } from "./astronomy";
 import SocialPanel from "./SocialPanel";
 import { loginUrl, planetApi, session } from "./community-api";
@@ -24,7 +24,7 @@ import Modal from "../spatial-wall/Modal";
 import PlanetSearch from "./PlanetSearch";
 import { useGuide, GuideTour, GuideReplay } from "./Guide";
 import useClientSession from "./use-client-session";
-import { graphicsErrorMessage } from "./renderer";
+import { graphicsErrorMessage, GraphicsUnavailableError } from "./renderer";
 
 export default function UniverseView({
   memory,
@@ -39,11 +39,12 @@ export default function UniverseView({
   const authSession = useClientSession();
   const visit = (next) => {
     guide?.completeScope("universe");
-    onVisit(next);
+    onVisit(next, graphicsFallback);
   };
   const host = useRef(null),
     engine = useRef(null),
     [ready, setReady] = useState(false),
+    [graphicsFallback, setGraphicsFallback] = useState(false),
     [error, setError] = useState(""),
     [selected, setSelected] = useState(null),
     [worlds, setWorlds] = useState([]),
@@ -183,6 +184,10 @@ export default function UniverseView({
             },
           });
         } catch (e) {
+          if (e instanceof GraphicsUnavailableError) {
+            setGraphicsFallback(true);
+            return;
+          }
           console.error(e);
           setError(graphicsErrorMessage(e, "el universo"));
         }
@@ -227,7 +232,7 @@ export default function UniverseView({
         className="pl-scene"
         aria-label="Universo 3D"
       >
-        {!ready && !error && (
+        {!ready && !error && !graphicsFallback && (
           <div className="pl-loading">
             <img src="/assets/parchar-logo-home.png" alt="Parchar" />
           </div>
@@ -286,7 +291,7 @@ export default function UniverseView({
             className="pl-icon"
             title="Buscar planeta"
             aria-label="Buscar planeta"
-            disabled={!ready}
+            disabled={!ready && !graphicsFallback}
             onClick={() => setSearching(true)}
           >
             <Search size={22} />
@@ -296,7 +301,7 @@ export default function UniverseView({
           className="pl-icon pl-home-world"
           title="Mi planeta"
           aria-label="Mi planeta"
-          disabled={!ready || !mineLoaded}
+          disabled={(!ready && !graphicsFallback) || !mineLoaded}
           onClick={visitMyPlanet}
         >
           <UserRound size={20} />
@@ -314,6 +319,23 @@ export default function UniverseView({
             }
           }}
         />
+      )}
+      {graphicsFallback && !error && (
+        <section className="pl-compat-catalog" aria-label="Planetas en modo compatible">
+          <h2>Explorar planetas</h2>
+          <p>Modo compatible sin WebGL 2. Elige un planeta o busca por nombre.</p>
+          <ul>
+            {Array.from({ length: 12 }, (_, i) => worldAt(Math.floor(i / 4), 0, i % 4))
+              .filter(Boolean).map((w) => (
+                <li key={w.id}>
+                  <button type="button" onClick={() => visit(w)}>
+                    <strong>{w.name}</strong><span>{BIOMES[w.biome].label} · {w.id}</span>
+                  </button>
+                </li>
+              ))}
+          </ul>
+          <button type="button" onClick={() => location.reload()}><RotateCcw size={16} /> Reintentar 3D</button>
+        </section>
       )}
       {spatialAdOpen && spatialAd && (
         <Modal

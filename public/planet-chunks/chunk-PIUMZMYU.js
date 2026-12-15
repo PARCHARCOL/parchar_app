@@ -1,0 +1,1 @@
+import{a as o}from"./chunk-V6IGHWST.js";var t,_,I,r,c,S=o(()=>{t=4.7407407407407405,_=t,I=3.05,r=4.2,c={jardin:{ground:"#5b8f39",sky:"#be90c9"},turquesa:{ground:"#337d70",sky:"#bc9cce"},dorado:{ground:"#9b9651",sky:"#bba1c4"}}});export{_ as a,I as b,r as c,c as d,S as e};
