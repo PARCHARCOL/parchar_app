@@ -42,6 +42,10 @@ modelo utilizado en el planeta. Permite girar, acercar y restablecer la vista.
 Despues de modificar sus fuentes se debe ejecutar `npm run build:planet` y
 `npm run manual:update`.
 
+El apoyo de la nave usa los limites reales de los vertices. El tren adapta sus
+extremos a la curvatura del planeta sin cambiar el casco; al despegar se oculta
+el tren. La prueba de contacto verifica las patas delanteras y traseras.
+
 ## Flujo de una solicitud
 
 1. El navegador carga una pagina de `public/` y su CSS/JavaScript.
@@ -77,7 +81,7 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 - Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **183**.
 - Entradas con huella SHA-256 (fuentes y configuracion): **185**.
-- SHA-256 de CODIGO_SHA256.txt: ee08041ef5f777c807d2e2e0924798fe5f057be5dc5f2d9fce02e03460d24947.
+- SHA-256 de CODIGO_SHA256.txt: 3f0c98285be81f62359ead27189d971312dfbd92a4dc8bb3ac570facd3d65e1e.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

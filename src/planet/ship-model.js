@@ -1,12 +1,12 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { SHIP_MODEL_LENGTH } from "./spec";
+import { RADIUS, SHIP_MODEL_LENGTH } from "./spec";
 import { createProceduralSpacecraft } from "./procedural-ship";
 import { applyHullFinish } from "./ship-finish";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
-export const SHIP_NOSE_PITCH = 0.09;
+export const SHIP_NOSE_PITCH = 0;
 export const SHIP_VERTICAL_SCALE = 1;
 export const SHIP_HULL_COLOR = "#c9823e";
 export { SHIP_MODEL_LENGTH };
@@ -105,6 +105,30 @@ function addPlumePart(parent, name, geometry, opacity) {
   return mesh;
 }
 
+function fitLandingGearToSurface(part) {
+  // Extend the feet to the spherical surface while keeping the upper joints fixed.
+  const geometry = part.geometry.clone();
+  const positions = geometry.getAttribute("position");
+  const inverse = part.matrixWorld.clone().invert();
+  const point = new THREE.Vector3();
+  for (let i = 0; i < positions.count; i++) {
+    point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld);
+    const radialSquared = point.x * point.x + point.z * point.z;
+    const sag = Math.sqrt(Math.max(0, RADIUS * RADIUS - radialSquared)) - RADIUS;
+    const weight = 1 - THREE.MathUtils.smoothstep(
+      point.y, -SHIP_SURFACE_OFFSET, -SHIP_SURFACE_OFFSET + 1,
+    );
+    point.y += sag * weight;
+    point.applyMatrix4(inverse);
+    positions.setXYZ(i, point.x, point.y, point.z);
+  }
+  positions.needsUpdate = true;
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  part.geometry = geometry;
+}
+
 export function createTravelShip(asset) {
   if (!asset?.scene) throw new Error("The Parchar spacecraft model is unavailable.");
 
@@ -114,7 +138,7 @@ export function createTravelShip(asset) {
   const model = asset.scene.clone(true);
   model.quaternion.copy(SHIP_LOCAL_PITCH);
   model.updateMatrixWorld(true);
-  const sourceBounds = new THREE.Box3().setFromObject(model),
+  const sourceBounds = new THREE.Box3().setFromObject(model, true),
     sourceSize = sourceBounds.getSize(new THREE.Vector3()),
     modelScale = SHIP_MODEL_LENGTH / sourceSize.z;
   model.name = "parchar-spacecraft-josidia03";
@@ -125,7 +149,7 @@ export function createTravelShip(asset) {
   verticalScale.scale.y = SHIP_VERTICAL_SCALE;
   verticalScale.add(model);
   verticalScale.updateMatrixWorld(true);
-  const scaledBounds = new THREE.Box3().setFromObject(model);
+  const scaledBounds = new THREE.Box3().setFromObject(model, true);
   verticalScale.position.y = -SHIP_SURFACE_OFFSET - scaledBounds.min.y;
   verticalScale.updateMatrixWorld(true);
   const landingGear = [];
@@ -137,6 +161,7 @@ export function createTravelShip(asset) {
     if (/^pata(?:\b|_)/i.test(part.name)) landingGear.push(part);
     else if (/^pata(?:\b|_)/i.test(part.parent?.name || "")) landingGear.push(part);
   });
+  landingGear.forEach(fitLandingGearToSurface);
   ship.add(verticalScale);
 
   const plume = new THREE.Group();

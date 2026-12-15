@@ -39,6 +39,7 @@ async function loadJosidiaShip() {
 test("the active JOSIDIA03 model loads with PBR glass, hull and retractable gear", async () => {
   const THREE = require("three");
   const { createTravelShip, SHIP_SURFACE_OFFSET } = loadModule("ship-model.js");
+  const { RADIUS } = loadModule("spec.js");
   const asset = await loadJosidiaShip(), ship = createTravelShip(asset);
   const model = ship.getObjectByName("parchar-spacecraft-josidia03");
   const materials = [];
@@ -48,10 +49,23 @@ test("the active JOSIDIA03 model loads with PBR glass, hull and retractable gear
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
   assert.ok(Math.abs(size.z - 12.8) < 0.03);
-  assert.ok(Math.abs(bounds.min.y + SHIP_SURFACE_OFFSET) < 0.03);
   const gear = [];
   model.traverse(part => { if (part.isMesh && /^Pata/i.test(part.name)) gear.push(part); });
   assert.ok(gear.length > 0);
+  model.updateWorldMatrix(true, true);
+  const gaps = { front: Infinity, rear: Infinity };
+  const point = new THREE.Vector3();
+  for (const part of gear) {
+    const positions = part.geometry.getAttribute("position");
+    for (let i = 0; i < positions.count; i++) {
+      point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld);
+      const gap = Math.hypot(point.x, RADIUS + SHIP_SURFACE_OFFSET + point.y, point.z) - RADIUS;
+      const end = point.z > 4 ? "front" : "rear";
+      gaps[end] = Math.min(gaps[end], gap);
+    }
+  }
+  assert.ok(Math.abs(gaps.front) < 0.03, "front foot touches the planet");
+  assert.ok(Math.abs(gaps.rear) < 0.03, "rear feet touch the planet");
   const flame = ship.getObjectByName("comet-fire-tail");
   assert.equal(flame.parent.visible, false);
   ship.userData.setEnginePower(1);
