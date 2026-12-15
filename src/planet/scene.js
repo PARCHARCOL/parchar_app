@@ -29,7 +29,6 @@ import {
   loadTravelShipAsset,
   SHIP_SURFACE_OFFSET,
 } from "./ship-model.js";
-import { createTakeoffTrail } from "./takeoff-trail";
 import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
 
 export async function createPlanet(
@@ -85,7 +84,6 @@ export async function createPlanet(
   host.append(renderer.domElement);
   const scene = new THREE.Scene();
   const worldObjects = createWorldObjects(scene);
-  const takeoffTrail = landed ? createTakeoffTrail(scene) : null;
   scene.background = new THREE.Color(PALETTES.jardin.sky);
   const camera = new THREE.PerspectiveCamera(small ? 62 : 55, 1, 0.06, 600),
     orbit = new OrbitControls(camera, renderer.domElement);
@@ -243,6 +241,7 @@ export async function createPlanet(
     basis = new THREE.Matrix4(),
     zero = new THREE.Vector3();
   let mode = landed ? "walk" : "orbit",
+    frontView = false,
     chatElement = null,
     lastChatAnchor = 0,
     focusedSite = null,
@@ -617,9 +616,10 @@ export async function createPlanet(
         .addScaledVector(dockRight, 6 * shotScale);
     } else {
       viewLook.copy(state.position).addScaledVector(state.normal, 0.75);
+      const showFront = frontView && !care.active && !focusedSite;
       targetEye
         .copy(viewLook)
-        .addScaledVector(state.forward, -distance * Math.cos(pitch))
+        .addScaledVector(state.forward, (showFront ? 1 : -1) * distance * Math.cos(pitch))
         .addScaledVector(state.normal, distance * Math.sin(pitch) + 0.35)
         .addScaledVector(cameraSide, distance * 0.12);
       if (care.active) {
@@ -637,6 +637,7 @@ export async function createPlanet(
     if (disposed || shipAboard || next === mode) return;
     if (next !== "walk") shipApproach = false;
     mode = next;
+    if (next !== "walk") frontView = false;
     input.x = input.y = 0;
     keys.clear();
     touches.clear();
@@ -777,12 +778,10 @@ export async function createPlanet(
         eased,
       );
       dockedShip.userData.setEnginePower(0.1 + eased * 0.9);
-      takeoffTrail?.update(dockedShip.position);
       host.dataset.shipPhase = "takeoff";
       if (progress >= 1) {
         const finish = shipDeparture.onFinish;
         shipDeparture = null;
-        takeoffTrail?.clear();
         host.dataset.shipPhase = "departed";
         dockedShip.visible = false;
         finish?.();
@@ -1120,6 +1119,7 @@ export async function createPlanet(
       host.dataset.focusObject = JSON.stringify(normal);
     },
     setMode: switchMode,
+    setFrontView: (enabled) => { frontView = Boolean(enabled); },
     focusShip,
     boardShip,
     disembarkShip,

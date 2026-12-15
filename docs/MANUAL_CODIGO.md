@@ -39,6 +39,13 @@ Los modelos GLB anteriores y el script `scripts/refine-spacecraft-textures.js` s
 
 El boton `Ver nave` abre `src/planet/ShipPreview.jsx`, un visor 3D del mismo
 modelo utilizado en el planeta. Permite girar, acercar y restablecer la vista.
+El escudo circular Parchar se proyecta sobre ambos costados mediante
+`src/planet/ship-insignia.js`, usando el parche local y un borde metalico.
+El visor y la nave del planeta comparten esa misma insignia.
+En Recorrer, el control de rostro alterna entre la vista frontal y trasera del
+astronauta. El vuelo no dibuja una linea desde el origen: la estela corta se
+mueve con cada viajero y desaparece al llegar. El numero de estelas visibles
+se limita por visor para evitar saturar el espacio compartido.
 Despues de modificar sus fuentes se debe ejecutar `npm run build:planet` y
 `npm run manual:update`.
 
@@ -86,7 +93,7 @@ Si se cambia el comportamiento de un modulo, describe tambien esa decision en es
 
 - Firma de atribucion declarada: **JOSIDIA**. Fuentes marcadas: **184**.
 - Entradas con huella SHA-256 (fuentes y configuracion): **186**.
-- SHA-256 de CODIGO_SHA256.txt: 4ef7f1eb35770b15e4b626a0522880c02bd7325911098d640a67931295d96472.
+- SHA-256 de CODIGO_SHA256.txt: f2764d392e4ff8e41c4d30300c3c2eef18c926d9f283bc1eb54893d41a850323.
 - Referencia: version del repositorio que se esta verificando.
 - Actualizar: `npm run manual:update`. Comprobar: `npm run manual:check`.
 

@@ -36,6 +36,23 @@ async function loadJosidiaShip() {
   return new GLTFLoader().parseAsync(buffer, "");
 }
 
+test("el escudo Parchar se proyecta en ambos costados sin duplicarse", async () => {
+  const THREE = require("three");
+  const { applyShipInsignia } = loadModule("ship-insignia.js");
+  const { scene } = await loadJosidiaShip();
+  const texture = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  applyShipInsignia(scene, texture);
+  applyShipInsignia(scene, texture);
+  const group = scene.getObjectByName("parchar-hull-insignia");
+  assert.equal(group.children.length, 4);
+  for (const sign of [-1, 1]) {
+    const logo = scene.getObjectByName(`parchar-hull-logo-${sign}`);
+    assert.ok(logo.geometry.getAttribute("position").count > 0);
+    assert.ok(logo.geometry.getAttribute("uv").count > 0);
+    assert.equal(logo.material.map, texture);
+  }
+});
+
 test("the active JOSIDIA03 model loads with PBR glass, hull and retractable gear", async () => {
   const THREE = require("three");
   const { createTravelShip, SHIP_SURFACE_OFFSET } = loadModule("ship-model.js");
@@ -93,27 +110,30 @@ test("the active ship uses the versioned model and preserves its proportions", a
   assert.match(fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"), /loadTravelShipAsset\(renderer\)/);
 });
 
-test("takeoff keeps a short-lived comet instead of a persistent route line", () => {
+test("flight comets stay near each traveler and disappear on arrival", () => {
   const THREE = require("three"),
-    { createTakeoffTrail } = loadModule("takeoff-trail.js"),
-    source = fs.readFileSync(path.join(__dirname, "../src/planet/takeoff-trail.js"), "utf8"),
+    { createComets } = loadModule("comets.js"),
     scene = new THREE.Scene(),
-    trail = createTakeoffTrail(scene);
-  assert.equal(trail.mesh.visible, false);
-  assert.equal(trail.head.visible, false);
-  trail.update(new THREE.Vector3(0, 0, 0));
-  for (let i = 1; i < 37; i++)
-    trail.update(new THREE.Vector3(0, i * 3, 0));
-  assert.equal(trail.mesh.visible, true);
-  assert.equal(trail.head.visible, true);
-  assert.equal(trail.mesh.scale.y, 108);
-  assert.equal(trail.mesh.children.length, 2);
-  assert.equal(trail.mesh.children[0].geometry.type, "CylinderGeometry");
-  assert.match(source, /new THREE\.CylinderGeometry\(0\.52, 0\.006, 1, 24, 1, true\)/);
-  assert.doesNotMatch(source, /InstancedMesh|SAMPLE_INTERVAL_MS/);
-  trail.clear();
-  assert.equal(trail.mesh.visible, false);
-  assert.equal(trail.head.visible, false);
+    camera = new THREE.PerspectiveCamera(),
+    comets = createComets(scene, new THREE.Texture()),
+    journey = { id: "traveler", from: { id: "a", x: 0, y: 0, z: 0 },
+      to: { id: "b", x: 1500, y: 0, z: 0 }, started: 0, ends: 10000 },
+    ribbon = scene.getObjectByName("parchar-comet-ribbon"),
+    core = scene.children.find((item) => item.isInstancedMesh),
+    matrix = new THREE.Matrix4(), head = new THREE.Vector3(), vertex = new THREE.Vector3();
+  for (const ownId of ["traveler", "another"]) {
+    assert.equal(comets.update([journey], 5000, 0, 0, camera, ownId), 1);
+    core.getMatrixAt(0, matrix);
+    head.setFromMatrixPosition(matrix);
+    const positions = ribbon.geometry.getAttribute("position");
+    for (let i = 0; i < 57 * 9; i++) {
+      vertex.fromBufferAttribute(positions, i);
+      assert.ok(vertex.distanceTo(head) < (ownId === "traveler" ? 115 : 70));
+    }
+  }
+  assert.equal(comets.update([journey], 10000, 0, 0, camera, "traveler"), 0);
+  assert.equal(ribbon.visible, false);
+  assert.equal(ribbon.geometry.drawRange.count, 0);
 });
 
 test("planet avatars use the detailed orange astronaut suit from front and back", () => {
@@ -173,14 +193,10 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(view, /aria-label="Subir a la nave"/);
   assert.match(view, /aria-label="Bajar de la nave"/);
   assert.match(view, /aria-label="Despegar"/);
-  assert.match(scene, /takeoffTrail\?\.update\(dockedShip\.position\)/);
-  assert.match(scene, /takeoffTrail\?\.clear\(\)/);
-  const takeoffTrail = fs.readFileSync(path.join(__dirname, "../src/planet/takeoff-trail.js"), "utf8");
-  assert.match(
-    takeoffTrail,
-    /new THREE\.CylinderGeometry\(0\.52, 0\.006, 1, 24, 1, true\)/,
-  );
-  assert.doesNotMatch(takeoffTrail, /InstancedMesh|SAMPLE_INTERVAL_MS/);
+  assert.doesNotMatch(scene, /createTakeoffTrail|takeoffTrail/);
+  assert.match(scene, /dockedShip\.userData\.setEnginePower\(/);
+  assert.match(scene, /showFront = frontView/);
+  assert.match(view, /Ver astronauta de frente/);
 });
 
 test("walker can place the astronaut at a clear custom distance from the ship", () => {

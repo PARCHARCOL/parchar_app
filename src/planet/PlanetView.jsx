@@ -21,6 +21,7 @@ import {
   Dog,
   X,
   Box,
+  ScanFace,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
 import { BIOMES } from "./worlds";
@@ -48,6 +49,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     [ready, setReady] = useState(false),
     [error, setError] = useState(""),
     [mode, setMode] = useState(landed ? "walk" : "orbit"),
+    [frontView, setFrontView] = useState(false),
     [settings, setSettings] = useState(false),
     [palette, setPalette] = useState(BIOMES[world.biome].palette),
     [quality, setQuality] = useState("auto"),
@@ -528,6 +530,8 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
               disabled={!!task || aboard || departing}
               onClick={() => {
                 release();
+                setFrontView(false);
+                engine.current.setFrontView(false);
                 engine.current.setMode("orbit");
               }}
             >
@@ -547,6 +551,22 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
             </button>
           </div>
           <div className="pl-tools">
+            {mode === "walk" && !aboard && !departing && (
+              <button
+                className="pl-icon"
+                aria-label={frontView ? "Ver astronauta desde atrás" : "Ver astronauta de frente"}
+                title={frontView ? "Vista trasera" : "Vista frontal"}
+                aria-pressed={frontView}
+                disabled={!!task}
+                onClick={() => {
+                  const next = !frontView;
+                  setFrontView(next);
+                  engine.current.setFrontView(next);
+                }}
+              >
+                <ScanFace size={22} />
+              </button>
+            )}
             <button
               className="pl-icon"
               data-guide="planet-bag"

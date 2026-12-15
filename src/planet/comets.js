@@ -8,8 +8,8 @@ const LIMIT = 5,
   DUST_PER_COMET = 10,
   SEGMENTS = 56,
   // Fixed world-space caps keep tails short on long interstellar routes.
-  LOCAL_TAIL_LENGTH = 180,
-  REMOTE_TAIL_LENGTH = 90,
+  LOCAL_TAIL_LENGTH = 90,
+  REMOTE_TAIL_LENGTH = 55,
   RIBBON_SIDES = 9,
   RIBBON_VERTICES = (SEGMENTS + 1) * RIBBON_SIDES,
   RIBBON_INDICES = SEGMENTS * (RIBBON_SIDES - 1) * 6;
@@ -133,9 +133,7 @@ export function createComets(scene, halo) {
     temp = new THREE.Object3D(),
     pos = new THREE.Vector3(),
     routeStart = new THREE.Vector3(),
-    routeEnd = new THREE.Vector3(),
     previousPos = new THREE.Vector3(),
-    flightDirection = new THREE.Vector3(),
     direction = new THREE.Vector3(),
     towardCamera = new THREE.Vector3(),
     right = new THREE.Vector3(),
@@ -147,6 +145,7 @@ export function createComets(scene, halo) {
     dustShade = new THREE.Color(),
     scratch = {},
     samples = Array.from({ length: SEGMENTS + 1 }, () => new THREE.Vector3()),
+    pathSamples = Array.from({ length: 5 }, () => new THREE.Vector3()),
     palette = ["#89e9ff", "#ffd795", "#b9aaff", "#9cf1c4"],
     tint = new THREE.Color(),
     ribbonTint = new THREE.Color(),
@@ -205,13 +204,7 @@ export function createComets(scene, halo) {
           continue;
 
         local(journey, 0, sx, sz, routeStart);
-        local(journey, 1, sx, sz, routeEnd);
         local(journey, Math.max(0, progress - 0.003), sx, sz, previousPos);
-        flightDirection.copy(pos).sub(previousPos);
-        if (flightDirection.lengthSq() < 1e-8)
-          flightDirection.copy(routeEnd).sub(routeStart);
-        if (flightDirection.lengthSq() < 1e-8) flightDirection.set(0, 0, 1);
-        flightDirection.normalize();
 
         const hash = stableHash(journey.id);
         tint.set(own ? "#fff2d1" : palette[hash % palette.length]);
@@ -241,10 +234,23 @@ export function createComets(scene, halo) {
           ),
           vertexBase = ribbonCount * RIBBON_VERTICES,
           colorTint = ribbonTint.copy(fireTint).lerp(tint, 0.06);
+        // Sample only the recent part of the curved route. Nothing remains
+        // attached to the departure planet or persists after the journey.
+        const step = pos.distanceTo(previousPos);
+        const span = step > 1e-6
+          ? Math.min(progress, tailLength * Math.min(progress, 0.003) / step)
+          : 0;
+        for (let i = 0; i < pathSamples.length; i++) {
+          local(journey, Math.max(0, progress - span * i / 4), sx, sz, pathSamples[i]);
+        }
+        const actualLength = pathSamples[0].distanceTo(pathSamples[4]);
+        const lengthScale = actualLength > tailLength ? tailLength / actualLength : 1;
         for (let i = 0; i <= SEGMENTS; i++) {
-          samples[i]
-            .copy(pos)
-            .addScaledVector(flightDirection, -(tailLength * i) / SEGMENTS);
+          const t = (i / SEGMENTS) * 4;
+          const segment = Math.min(3, Math.floor(t));
+          samples[i].copy(pathSamples[segment])
+            .lerp(pathSamples[segment + 1], t - segment)
+            .sub(pos).multiplyScalar(lengthScale).add(pos);
         }
 
         for (let i = 0; i <= SEGMENTS; i++) {
@@ -252,9 +258,9 @@ export function createComets(scene, halo) {
             previous = samples[Math.max(0, i - 1)],
             next = samples[Math.min(SEGMENTS, i + 1)],
             age = i / SEGMENTS,
-            flare = Math.pow(Math.max(0, Math.sin(Math.PI * age)), 0.58),
+            flare = (1 - Math.exp(-age * 18)) * Math.pow(1 - age, 1.15),
             width =
-              radius * (0.035 + 3.8 * flare) * Math.pow(1 - age, 0.24) +
+              radius * (0.035 + 2.8 * flare) +
               0.002,
             turbulence =
               (Math.sin(age * 13 + hash * 0.00001 + now * 0.0025) * 0.3 +

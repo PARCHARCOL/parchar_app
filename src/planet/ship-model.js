@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RADIUS, SHIP_MODEL_LENGTH } from "./spec";
 import { createProceduralSpacecraft } from "./procedural-ship";
 import { applyHullFinish } from "./ship-finish";
+import { loadShipInsignia } from "./ship-insignia";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0;
@@ -22,8 +23,13 @@ export function loadTravelShipAsset() {
   if (!shipAssetPromise) {
     shipAssetPromise = new GLTFLoader()
       .loadAsync("/models/josidia03-cola-v2.glb")
-      .then((asset) => {
+      .then(async (asset) => {
         applyHullFinish(asset.scene);
+        try {
+          await loadShipInsignia(asset.scene);
+        } catch (error) {
+          console.warn("No se pudo cargar el escudo de Parchar.", error);
+        }
         return asset;
       })
       .catch((error) => {

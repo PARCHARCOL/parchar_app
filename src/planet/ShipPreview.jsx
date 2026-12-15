@@ -104,7 +104,7 @@ export default function ShipPreview({ onClose }) {
   return (
     <dialog ref={dialog} className="pl-ship-preview" aria-label="Vista de la nave" onClose={onClose}>
       <header>
-        <h2>Nave JOSIDIA03 - cola v2</h2>
+        <h2>Nave JOSIDIA03 - escudo Parchar</h2>
         <div>
           <button type="button" title="Restablecer vista" aria-label="Restablecer vista" onClick={() => reset.current?.()}><RotateCcw size={19} /></button>
           <button type="button" title="Cerrar vista" aria-label="Cerrar vista" onClick={onClose}><X size={20} /></button>

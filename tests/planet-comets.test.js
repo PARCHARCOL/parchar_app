@@ -158,11 +158,11 @@ test("each viewer renders a capped number of comets with a short tail independen
       );
   assert.ok(widthAt(0) < widthAt(48), "the plume fans out behind the nucleus");
   assert.ok(widthAt(40) > widthAt(0) * 3, "the tail reads as a plume rather than a uniform beam");
-  assert.ok(widthAt(56) < widthAt(48) * 0.1, "the far end fades into a point instead of a flat cut");
+  assert.ok(widthAt(56) < widthAt(32) * 0.1, "the far end fades into a point instead of a flat cut");
   assert.equal(ribbon.material.vertexColors, true);
   assert.equal(vertices.count, 5 * 57 * 9);
   assert.equal(comets.update(items, 3000, 0, 0, camera, "not-local", 100000), 5);
-  assert.ok(cometTailLength(0) <= 95, "a remote tail stays within its fixed spatial cap");
+  assert.ok(cometTailLength(0) <= 60, "a remote tail stays within its fixed spatial cap");
   assert.ok(draws.slice(0, 2).every((mesh) => mesh.count <= 5));
   const shortTrip = { id: "short", from, to, started: 0, ends: 6000 },
     longTrip = { id: "long", from, to: worldFromId("10:0:0"), started: 0, ends: 6000 };
@@ -170,7 +170,7 @@ test("each viewer renders a capped number of comets with a short tail independen
   const shortTailLength = cometTailLength(0);
   assert.equal(comets.update([longTrip], 3000, 0, 0, camera, "long", 100000), 1);
   const longTailLength = cometTailLength(0);
-  assert.ok(shortTailLength > 175 && shortTailLength <= 185);
+  assert.ok(shortTailLength > 85 && shortTailLength <= 95);
   assert.ok(Math.abs(shortTailLength - longTailLength) < 8);
   assert.equal(comets.update([], 7000, 0, 0, camera, "0", 100000), 0);
   assert.ok(draws.every((mesh) => !mesh.visible && mesh.count === 0));
