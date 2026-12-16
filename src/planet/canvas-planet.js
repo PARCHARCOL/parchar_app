@@ -42,7 +42,7 @@ export function createCanvasPlanet(host, options) {
   let hits = [], chat = null, dirty = true, sized = false;
   const shepherdSprite = new Image();
   shepherdSprite.onload = () => { if (!disposed) dirty = true; };
-  shepherdSprite.src = "/assets/parchar-shepherd-sprite.webp";
+  shepherdSprite.src = "/assets/parchar-shepherd-sprite.webp?v=2";
   const lightDirection = new Vector3(-0.3, 0.85, 0.4);
   const surface = (n, h = 0) => n.clone().multiplyScalar(RADIUS + h);
   const vec = (a) => new Vector3(...a).normalize();

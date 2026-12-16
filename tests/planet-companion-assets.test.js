@@ -33,15 +33,15 @@ test("the approved dog loads in every graphics mode without a procedural substit
     models = fs.readFileSync(path.join(root, "src/planet/models.js"), "utf8"),
     worker = fs.readFileSync(path.join(root, "public/service-worker.js"), "utf8"),
     html = fs.readFileSync(path.join(root, "public/planeta.html"), "utf8");
-  assert.match(runtime, /loadAsync\("\/models\/parchar-german-shepherd\.glb"\)/);
+  assert.match(runtime, /loadAsync\("\/models\/parchar-german-shepherd\.glb\?v=2"\)/);
   assert.match(scene, /loadGermanShepherdAsset\(\)[\s\S]*?installGermanShepherd\(pet, asset\)/);
   assert.match(scene, /window\.addEventListener\("online", retryPetOnline\);\s*loadPetModel\(\)/);
   assert.doesNotMatch(scene, /if \(!safeGraphics\)\s*\{\s*loadGermanShepherdAsset/);
   assert.doesNotMatch(models, /german-shepherd-black-saddle|dog-right-brow-white-mark/);
   assert.match(models, /if \(detailedDog\) detailedDog\.visible = value === "dog"/);
-  assert.match(worker, /parchar-shell-v332/);
+  assert.match(worker, /parchar-shell-v333/);
   assert.doesNotMatch(worker, /models\/parchar-german-shepherd\.glb/);
-  assert.match(html, /planet\.bundle\.js\?v=103/);
+  assert.match(html, /planet\.bundle\.js\?v=104/);
 });
 
 test("the canvas companion uses a rendered sprite of the approved model", () => {

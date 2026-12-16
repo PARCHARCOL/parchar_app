@@ -9,7 +9,7 @@ let shepherdAssetPromise;
 export function loadGermanShepherdAsset() {
   if (!shepherdAssetPromise) {
     shepherdAssetPromise = new GLTFLoader()
-      .loadAsync("/models/parchar-german-shepherd.glb")
+      .loadAsync("/models/parchar-german-shepherd.glb?v=2")
       .catch((error) => {
         shepherdAssetPromise = null;
         throw error;

@@ -37,6 +37,16 @@ function sourceRig() {
   return rig;
 }
 
+test("the approved shepherd has one mole on its anatomical left eyebrow", () => {
+  const rig = sourceRig(), marker = rig.getObjectByName("GSD_Left_Eyebrow_Mole");
+  assert.ok(marker);
+  assert.equal(rig.getObjectByName("GSD_Right_Eyebrow_Mole"), undefined);
+  const left = rig.getObjectByName("DEF-front_upperL").getWorldPosition(new THREE.Vector3());
+  const position = marker.getWorldPosition(new THREE.Vector3());
+  assert.ok(position.x * left.x > 0);
+  assert.ok(position.y > 0.7 && position.z > 0.3);
+});
+
 test("the actual shepherd rig trots with alternating legs and returns to rest", () => {
   const rig = sourceRig(), update = createShepherdMotion(rig),
     names = ["front_upper.L", "front_upper.R", "hind_thigh.L", "hind_thigh.R", "tail.01", "head"],
