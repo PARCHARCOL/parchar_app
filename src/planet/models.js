@@ -990,16 +990,29 @@ export function makeCompanion() {
   );
   catTail.rotation.y = Math.PI / 2;
   const dogParts = group.children.filter((part) => part !== cat);
-  let kind = "dog";
+  let kind = "dog",
+    detailedDog = null;
   return {
     group,
+    setDogModel(model) {
+      if (!model?.isObject3D || detailedDog) return false;
+      detailedDog = model;
+      detailedDog.visible = kind === "dog";
+      group.add(detailedDog);
+      dogParts.forEach((part) => {
+        part.visible = false;
+      });
+      group.userData.dogModel = "german-shepherd";
+      return true;
+    },
     setKind(value) {
       if (!["dog", "cat"].includes(value)) return;
       kind = value;
       cat.visible = value === "cat";
       dogParts.forEach((part) => {
-        part.visible = value === "dog";
+        part.visible = value === "dog" && !detailedDog;
       });
+      if (detailedDog) detailedDog.visible = value === "dog";
       group.userData.pet = value;
     },
     animate: (t) => {
@@ -1007,6 +1020,7 @@ export function makeCompanion() {
         catTail.rotation.z = Math.sin(t * 1.5) * 0.12;
         return;
       }
+      if (detailedDog) return;
       tail.rotation.z = Math.sin(t * 2) * 0.25;
       tip.scale.setScalar(1 + Math.sin(t * 1.3) * 0.03);
     },

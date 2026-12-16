@@ -30,6 +30,7 @@ import {
   SHIP_SURFACE_OFFSET,
 } from "./ship-model.js";
 import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
+import { installGermanShepherd, loadGermanShepherdAsset } from "./companion-runtime.js";
 import { createCompatibleRenderer, GraphicsContextLostError } from "./renderer";
 import graphicsQuality from "./graphics-quality.cjs";
 import { distanceToShip } from "./ship-collision";
@@ -340,6 +341,20 @@ export async function createPlanet(
     statsFrames = 0,
     nearId = "",
     dragDistance = 0;
+  if (!safeGraphics) {
+    loadGermanShepherdAsset()
+      .then((asset) => {
+        if (disposed) return;
+        if (installGermanShepherd(pet, asset)) {
+          host.dataset.petModel = "german-shepherd";
+        }
+      })
+      .catch((error) => {
+        if (disposed) return;
+        console.warn("No se pudo cargar el pastor alemán; se conserva el modelo ligero.", error);
+        host.dataset.petModel = "fallback";
+      });
+  }
   const viewLook = new THREE.Vector3(),
     targetEye = new THREE.Vector3(),
     currentLook = new THREE.Vector3(),
@@ -1421,8 +1436,11 @@ export async function createPlanet(
         ms = new Set();
       scene.traverse((o) => {
         if (o.isInstancedMesh) o.dispose();
-        if (o.geometry && !o.userData.sharedAstronautAsset) gs.add(o.geometry);
-        for (const m of [].concat(o.material || [])) ms.add(m);
+        const sharedAsset =
+          o.userData.sharedAstronautAsset || o.userData.sharedCompanionAsset;
+        if (o.geometry && !sharedAsset) gs.add(o.geometry);
+        if (!sharedAsset)
+          for (const m of [].concat(o.material || [])) ms.add(m);
       });
       gs.forEach((g) => g.dispose());
       ms.forEach((m) => m.dispose());

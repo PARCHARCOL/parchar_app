@@ -2,10 +2,25 @@
 const path = require("node:path"),
   fs = require("node:fs/promises"),
   zlib = require("node:zlib"),
+  { execFileSync } = require("node:child_process"),
   { build } = require("esbuild");
 (async () => {
   const root = path.resolve(__dirname, ".."),
     publicDir = path.join(root, "public");
+  let trackedChunks = new Set();
+  try {
+    trackedChunks = new Set(
+      execFileSync("git", ["ls-files", "--", "public/planet-chunks"], {
+        cwd: root,
+        encoding: "utf8",
+      })
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .map((file) => path.basename(file)),
+    );
+  } catch {
+    // Without Git metadata, leave existing chunks untouched.
+  }
   const result = await build({
     entryPoints: [{ in: path.join(root, "src/planet/main.jsx"), out: "planet.bundle" }],
     outdir: publicDir,
@@ -34,6 +49,7 @@ const path = require("node:path"),
     if (
       entry.isFile() &&
       /^[a-z0-9-]+-[A-Z0-9]{8}\.js(?:\.(?:br|gz))?$/.test(entry.name) &&
+      trackedChunks.has(entry.name) &&
       !currentChunks.has(entry.name)
     ) {
       await fs.rm(path.join(chunkDir, entry.name));
