@@ -19,6 +19,9 @@ test("rear hatch opens and ramp meets the curved ground", () => {
   setOpen(1);
   assert.ok(door.children[0].scale.x < 0.01);
   assert.equal(ramp.visible, true);
+  const angle = Math.atan2(Math.sin(ramp.rotation.x), Math.cos(ramp.rotation.x));
+  assert.ok(Math.abs(angle) > 0.25 && Math.abs(angle) < 1.2,
+    "la plataforma se despliega inclinada hacia atras, no baja como un elevador");
   const length = ramp.children[0].geometry.parameters.depth;
   const foot = new THREE.Vector3(0, 0, -length).applyEuler(ramp.rotation).add(ramp.position);
   assert.ok(Math.abs(foot.z - RAMP_FOOT_Z) < 0.001);

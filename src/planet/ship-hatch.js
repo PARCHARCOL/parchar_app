@@ -3,9 +3,9 @@ import * as THREE from "three";
 import { RADIUS } from "./spec";
 
 const ORIGIN_HEIGHT = 1.3;
-export const HATCH_Z = -2.8;
-export const RAMP_FOOT_Z = -8.5;
-export const BAY_END_Z = -1.45;
+export const HATCH_Z = -5.55;
+export const RAMP_FOOT_Z = -10.1;
+export const BAY_END_Z = -4.2;
 export const HATCH_FLOOR = -1.08;
 
 export function shipGroundY(x, z, scale = 1) {
@@ -26,29 +26,15 @@ export function createRearHatch(scale = 1) {
     parent.add(mesh);
     return mesh;
   }
-  const height = 1.9, width = 1.38, depth = BAY_END_Z - HATCH_Z;
-  // The tapered coaming meets the underside of the tail at both ends.
-  const profile = new THREE.Shape();
-  profile.moveTo(HATCH_Z, HATCH_FLOOR);
-  profile.lineTo(BAY_END_Z, HATCH_FLOOR);
-  profile.lineTo(BAY_END_Z, 0.65);
-  profile.lineTo(HATCH_Z, 0.85);
-  profile.closePath();
-  const cheekGeometry = new THREE.ExtrudeGeometry(profile, {
-    depth: 0.12, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 2,
-  });
-  for (const x of [-width / 2, width / 2 + 0.12]) {
-    const cheek = new THREE.Mesh(cheekGeometry, armor);
-    cheek.rotation.y = -Math.PI / 2;
-    cheek.position.x = x;
-    group.add(cheek);
-  }
+  const height = 2.32, width = 1.38, depth = BAY_END_Z - HATCH_Z;
+  // A slim frame fits beneath the tail; the doorway remains open, not box-shaped.
   block(group, [width + 0.3, 0.14, depth], [0, HATCH_FLOOR - 0.07, HATCH_Z + depth / 2], metal);
-  block(group, [width + 0.25, 0.12, depth], [0, 0.76, HATCH_Z + depth / 2], armor);
-  block(group, [width, height, 0.1], [0, HATCH_FLOOR + height / 2, BAY_END_Z], dark);
+  block(group, [width + 0.24, 0.12, 0.16], [0, HATCH_FLOOR + height, HATCH_Z + 0.3], armor);
+  block(group, [0.08, height * 0.72, 0.035], [-width * 0.34, HATCH_FLOOR + height * 0.56, BAY_END_Z + 0.08], dark);
+  block(group, [0.08, height * 0.72, 0.035], [width * 0.34, HATCH_FLOOR + height * 0.56, BAY_END_Z + 0.08], dark);
   for (const side of [-1, 1]) {
-    block(group, [0.11, height + 0.12, 0.15], [side * (width / 2 + 0.045), HATCH_FLOOR + height / 2, HATCH_Z], metal);
-    block(group, [0.035, 0.13, 0.55], [side * (width / 2 - 0.015), HATCH_FLOOR + height - 0.22, HATCH_Z + 0.4], light);
+    block(group, [0.075, height, 0.12], [side * (width / 2 + 0.06), HATCH_FLOOR + height / 2, HATCH_Z], metal);
+    block(group, [0.035, 0.13, 0.4], [side * (width / 2 - 0.01), HATCH_FLOOR + height - 0.22, HATCH_Z + 0.3], light);
   }
   block(group, [width + 0.2, 0.13, 0.17], [0, HATCH_FLOOR + height, HATCH_Z], metal);
   const door = new THREE.Group();
@@ -71,10 +57,12 @@ export function createRearHatch(scale = 1) {
   const drop = shipGroundY(0, RAMP_FOOT_Z, scale) - ramp.position.y + 0.03;
   const length = Math.hypot(run, drop);
   block(ramp, [width, 0.12, length], [0, 0, -length / 2], metal);
-  for (let i = 1; i < 10; i++)
-    block(ramp, [width * 0.85, 0.025, 0.045], [0, 0.075, -length * i / 10], dark);
-  for (const side of [-1, 1])
-    block(ramp, [0.055, 0.09, length], [side * width / 2, 0.06, -length / 2], armor);
+  for (let i = 1; i < 13; i++)
+    block(ramp, [width * 0.86, 0.025, 0.04], [0, 0.075, -length * i / 13], dark);
+  for (const side of [-1, 1]) {
+    block(ramp, [0.045, 0.075, length], [side * width * 0.47, 0.11, -length / 2], armor);
+    block(ramp, [0.035, 0.11, 0.06], [side * width * 0.47, 0.08, 0], metal);
+  }
   const openAngle = Math.atan2(drop, -run);
   function setOpen(value) {
     const t = THREE.MathUtils.clamp(value, 0, 1);

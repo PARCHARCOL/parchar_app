@@ -70,11 +70,22 @@ export function boardingPath(ship, position, footprint, scale = 1, exiting = fal
     const p = ship.localToWorld(new Vector3(x, shipGroundY(x, z, scale), z));
     return { point: p, normal: p.clone().normalize() };
   });
-  const up = new Vector3(0, 1, 0).transformDirection(ship.matrixWorld);
-  for (const z of [HATCH_Z, BAY_END_Z]) {
-    const p = ship.localToWorld(new Vector3(0, HATCH_FLOOR + 0.07, z));
-    points.push({ point: p, normal: up.clone() });
+  const hingeY = HATCH_FLOOR - 0.06;
+  const footY = shipGroundY(0, RAMP_FOOT_Z, scale) + 0.03;
+  const rampAngle = Math.atan2(footY - hingeY, RAMP_FOOT_Z - (HATCH_Z - 0.05));
+  const rampNormal = new Vector3(0, Math.cos(rampAngle), Math.sin(rampAngle))
+    .transformDirection(ship.matrixWorld);
+  const rampSteps = Math.max(2, Math.ceil(Math.abs(RAMP_FOOT_Z - HATCH_Z) * scale / 0.45));
+  for (let i = 1; i <= rampSteps; i++) {
+    const t = i / rampSteps;
+    const z = RAMP_FOOT_Z + (HATCH_Z - RAMP_FOOT_Z) * t;
+    const y = footY + (HATCH_FLOOR - footY) * t;
+    const p = ship.localToWorld(new Vector3(0, y, z));
+    points.push({ point: p, normal: rampNormal.clone() });
   }
+  const up = new Vector3(0, 1, 0).transformDirection(ship.matrixWorld);
+  const inside = ship.localToWorld(new Vector3(0, HATCH_FLOOR, BAY_END_Z));
+  points.push({ point: inside, normal: up });
   if (exiting) points.reverse();
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
