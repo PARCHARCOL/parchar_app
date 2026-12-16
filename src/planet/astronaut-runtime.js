@@ -28,7 +28,7 @@ export async function loadAstronautAsset(renderer) {
   }
 }
 
-export function upgradeExplorer(avatar, asset, onRigReady = () => {}) {
+export function upgradeExplorer(avatar, asset, onRigReady = () => {}, { variant = "man" } = {}) {
   if (!avatar?.group || avatar.group.userData.realAstronaut || !asset?.scene)
     return false;
   const astronaut = cloneSkinnedModel(asset.scene),
@@ -48,7 +48,7 @@ export function upgradeExplorer(avatar, asset, onRigReady = () => {}) {
     object.userData.sharedAstronautAsset = true;
     const materials = [].concat(object.material || []).map((material) => {
       const suitMaterial = material.clone();
-      suitMaterial.color.set("#b9782d");
+      suitMaterial.color.set(variant === "woman" ? "#a85e79" : "#b9782d");
       return suitMaterial;
     });
     object.material = Array.isArray(object.material) ? materials : materials[0];
@@ -63,6 +63,12 @@ export function upgradeExplorer(avatar, asset, onRigReady = () => {}) {
     spine: astronaut.getObjectByName("Spine02"),
     head: astronaut.getObjectByName("Head"),
   };
+  if (variant === "woman") {
+    const hips = astronaut.getObjectByName("Hips"),
+      spine = astronaut.getObjectByName("Spine01");
+    if (hips) hips.scale.x *= 1.07;
+    if (spine) spine.scale.x *= 0.94;
+  }
   if (!bones.leftArm || !bones.rightArm || !bones.rightHand) return false;
 
   const chest = bones.spine;

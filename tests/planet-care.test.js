@@ -227,15 +227,26 @@ test("orbital members never catch one another over hours, years or negative sect
 test("cat and dog are distinct bounded 3D companions, not downloaded pictures", () => {
   const { makeCompanion } = load("models.js"),
     pet = makeCompanion();
+  const mark = pet.group.getObjectByName("dog-right-brow-white-mark"),
+    saddle = pet.group.getObjectByName("german-shepherd-black-saddle");
+  assert.ok(mark && mark.position.x > 0, "white mark sits over the dog's right brow");
+  assert.ok(saddle?.material.color.getHexString() === "171717");
   pet.setKind("cat");
   assert.equal(pet.group.userData.pet, "cat");
   const cat = pet.group.children.find((c) => c.visible);
+  assert.equal(cat.name, "companion-orange-cat");
+  assert.equal(cat.children[0].material.color.getHexString(), "dc7b28");
+  assert.ok(cat.getObjectByName("orange-tabby-side-stripe"));
   assert.ok(cat.children.length > 10);
   pet.animate(1);
   pet.setKind("dog");
   assert.equal(pet.group.userData.pet, "dog");
   assert.equal(cat.visible, false);
-  assert.ok(pet.group.children.filter((c) => c.visible).length > 8);
+  assert.ok(
+    pet.group
+      .getObjectByName("companion-german-shepherd")
+      .children.filter((c) => c.visible).length > 8,
+  );
   let triangles = 0;
   pet.group.traverse((o) => {
     if (o.geometry)

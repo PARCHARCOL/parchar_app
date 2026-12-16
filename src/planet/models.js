@@ -770,61 +770,111 @@ function titaniumMaterial() {
 }
 export function makeCompanion() {
   const group = new THREE.Group(),
-    fur = material("#c98558"),
-    cream = material("#f4dcc0"),
-    black = material("#282f38");
+    fur = material("#a96b3d"),
+    cream = material("#ead4b1"),
+    white = material("#f8f4e9"),
+    black = material("#242321"),
+    blackFur = material("#171717"),
+    amber = material("#c68a43");
+  const dog = new THREE.Group();
+  dog.name = "companion-german-shepherd";
+  group.add(dog);
   const body = add(
-    group,
+    dog,
     new THREE.SphereGeometry(0.29, 12, 10),
     fur,
     0,
     0.38,
     0,
   );
-  body.scale.set(0.85, 1, 1.25);
-  add(group, new THREE.SphereGeometry(0.23, 12, 10), fur, 0, 0.64, -0.22);
-  const muzzle = add(
-    group,
-    new THREE.SphereGeometry(0.13, 10, 8),
-    cream,
+  body.scale.set(0.88, 0.95, 1.38);
+  const saddle = add(
+    dog,
+    new THREE.SphereGeometry(0.235, 14, 10),
+    blackFur,
     0,
-    0.57,
-    -0.39,
+    0.51,
+    0.015,
   );
-  muzzle.scale.set(1, 0.7, 0.8);
-  add(group, new THREE.SphereGeometry(0.045, 8, 6), black, 0, 0.61, -0.48);
+  saddle.name = "german-shepherd-black-saddle";
+  saddle.scale.set(0.92, 0.54, 0.82);
+  add(dog, new THREE.SphereGeometry(0.23, 14, 12), fur, 0, 0.67, -0.22);
+  add(dog, new THREE.SphereGeometry(0.18, 12, 10), blackFur, 0, 0.746, -0.238)
+    .scale.set(1.03, 0.62, 0.8);
+  add(dog, new THREE.SphereGeometry(0.13, 12, 10), cream, 0, 0.57, -0.285)
+    .scale.set(1.2, 0.82, 0.75);
+  const muzzle = add(
+    dog,
+    new THREE.SphereGeometry(0.13, 10, 8),
+    blackFur,
+    0,
+    0.595,
+    -0.405,
+  );
+  muzzle.scale.set(1.08, 0.67, 0.82);
+  add(dog, new THREE.SphereGeometry(0.045, 10, 8), black, 0, 0.63, -0.505);
   for (const side of [-1, 1]) {
     const ear = add(
-      group,
-      new THREE.ConeGeometry(0.095, 0.23, 10),
-      fur,
-      side * 0.15,
-      0.87,
-      -0.22,
+      dog,
+      new THREE.ConeGeometry(0.082, 0.28, 10),
+      blackFur,
+      side * 0.155,
+      0.93,
+      -0.21,
     );
     ear.rotation.z = -side * 0.2;
     add(
-      group,
-      new THREE.SphereGeometry(0.028, 8, 6),
-      black,
-      side * 0.1,
-      0.69,
-      -0.41,
+      dog,
+      new THREE.SphereGeometry(0.035, 10, 8),
+      amber,
+      side * 0.105,
+      0.698,
+      -0.403,
     );
-    for (const z of [-0.19, 0.2])
-      add(
-        group,
-        new THREE.CapsuleGeometry(0.065, 0.14, 4, 8),
-        cream,
-        side * 0.14,
-        0.16,
+    add(
+      dog,
+      new THREE.SphereGeometry(0.022, 10, 8),
+      black,
+      side * 0.105,
+      0.704,
+      -0.432,
+    );
+    for (const z of [-0.24, 0.24]) {
+      const leg = add(
+        dog,
+        new THREE.CapsuleGeometry(0.073, 0.18, 5, 10),
+        fur,
+        side * 0.15,
+        0.17,
         z,
       );
+      leg.rotation.x = z < 0 ? -0.08 : 0.08;
+      add(
+        dog,
+        new THREE.SphereGeometry(0.073, 10, 8),
+        black,
+        side * 0.14,
+        0.065,
+        z,
+      );
+    }
   }
+  const browMark = add(
+    dog,
+    new THREE.SphereGeometry(0.027, 12, 8),
+    white,
+    0.105,
+    0.763,
+    -0.405,
+  );
+  browMark.name = "dog-right-brow-white-mark";
+  browMark.scale.set(1.05, 0.72, 0.48);
+  add(dog, new THREE.SphereGeometry(0.12, 12, 10), cream, 0, 0.37, -0.105)
+    .scale.set(0.76, 1.45, 0.8);
   const tail = add(
-    group,
+    dog,
     new THREE.CapsuleGeometry(0.11, 0.36, 4, 10),
-    fur,
+    blackFur,
     0,
     0.46,
     0.45,
@@ -833,16 +883,19 @@ export function makeCompanion() {
   const tip = add(
     tail,
     new THREE.SphereGeometry(0.12, 10, 8),
-    cream,
+    blackFur,
     0,
     0.24,
     0,
   );
   const cat = new THREE.Group();
+  cat.name = "companion-orange-cat";
   cat.visible = false;
   group.add(cat);
-  const catFur = material("#a7a6b4"),
-    catPink = material("#e2acb7");
+  const catFur = material("#dc7b28"),
+    catStripe = material("#8f401f"),
+    catCream = material("#f3d9b8"),
+    catPink = material("#dc8c80");
   const torso = add(
     cat,
     new THREE.SphereGeometry(0.25, 12, 10),
@@ -852,7 +905,34 @@ export function makeCompanion() {
     0,
   );
   torso.scale.set(0.8, 0.9, 1.35);
-  add(cat, new THREE.SphereGeometry(0.2, 12, 10), catFur, 0, 0.61, -0.24);
+  add(cat, new THREE.SphereGeometry(0.2, 14, 10), catFur, 0, 0.61, -0.24);
+  add(cat, new THREE.SphereGeometry(0.13, 12, 10), catCream, 0, 0.43, -0.367)
+    .scale.set(0.92, 0.92, 0.42);
+  for (const side of [-1, 1]) {
+    for (const z of [-0.2, -0.08, 0.06, 0.2]) {
+      const stripe = add(
+        cat,
+        new THREE.SphereGeometry(0.035, 10, 8),
+        catStripe,
+        side * 0.125,
+        0.55,
+        z,
+      );
+      stripe.name = "orange-tabby-side-stripe";
+      stripe.scale.set(0.38, 0.56, 1.3);
+    }
+  }
+  for (const x of [-0.065, 0, 0.065]) {
+    const stripe = add(
+      cat,
+      new THREE.SphereGeometry(0.028, 10, 8),
+      catStripe,
+      x,
+      0.755,
+      -0.328,
+    );
+    stripe.scale.set(0.52, 0.9, 0.55);
+  }
   for (const side of [-1, 1]) {
     add(
       cat,

@@ -27,7 +27,7 @@ export function createCanvasPlanet(host, options) {
   const input = { x: 0, y: 0 }, keys = new Set(), pointers = new Map();
   let mode = landed ? "walk" : "orbit", distance = 8, orbitDistance = 64;
   let palette = PALETTES[biome.palette] || PALETTES.jardin, paused = false, disposed = false;
-  let posts = [], visitors = [], sites = [], pet = "dog", front = false, aboard = false;
+  let posts = [], visitors = [], sites = [], pet = "dog", avatarKind = "man", front = false, aboard = false;
   let boarding = null, hatchOpen = 0;
   const dockScale = 0.48, canvasShip = new Object3D();
   if (dock) {
@@ -44,6 +44,7 @@ export function createCanvasPlanet(host, options) {
   const surface = (n, h = 0) => n.clone().multiplyScalar(RADIUS + h);
   const vec = (a) => new Vector3(...a).normalize();
   const valid = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite) && a.some((v) => v !== 0);
+  const avatarColor = (kind) => kind === "woman" ? "#a85e79" : kind === "classic" ? "#6f75a5" : "#de8737";
   function fitDistance() {
     const halfAngle = Math.atan(Math.tan(48 * Math.PI / 360) * Math.min(1, width / height));
     return RADIUS / Math.sin(halfAngle) * 1.13;
@@ -231,12 +232,12 @@ export function createCanvasPlanet(host, options) {
     if (dock && !aboard && !departure) objects.push({ normal:dock, type:"ship", h:1.5, r:3.1 });
     for (const p of posts) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"post", h:1, r:0.24, id:p.id });
     for (const p of sites) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:p.kind === "water" ? "water" : "garden", h:0.5, r:0.65 });
-    for (const p of visitors) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"avatar", h:1.5, r:0.36, color:"#d18a48" });
+    for (const p of visitors) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"avatar", h:1.5, r:0.36, color:avatarColor(p.avatar) });
     if (mode === "walk" && !aboard) {
       const pose = boarding?.pose;
       const normal = pose ? pose.position.clone().normalize() : state.normal;
       const base = pose ? pose.position.length() - RADIUS - PLAYER_RADIUS - 0.08 : 0;
-      objects.push({ normal, base, type:"avatar", h:1.5, r:0.36, color:"#de8737", front });
+      objects.push({ normal, base, type:"avatar", h:1.5, r:0.36, color:avatarColor(avatarKind), front });
     }
     if (mode === "walk" && !aboard) {
       const side = new Vector3().crossVectors(state.forward,state.normal).normalize();
@@ -339,7 +340,7 @@ export function createCanvasPlanet(host, options) {
     setInput: (x,y) => { if (!aboard && !boarding) { input.x=x; input.y=y; } },
     setPaused: (value) => { paused=value; blur(); }, setQuality: () => {},
     setPalette: (id) => { palette=PALETTES[id] || PALETTES.jardin; },
-    setPet: (kind) => { pet=kind; }, setChatAnchor: (element) => { chat=element; }, showChatMessage: () => {},
+    setPet: (kind) => { pet=kind; }, setAvatarKind: (kind) => { if (["man", "woman", "classic"].includes(kind)) avatarKind=kind; dirty=true; }, setChatAnchor: (element) => { chat=element; }, showChatMessage: () => {},
     setVisitors: (items) => { visitors=Array.isArray(items)?items.filter((v) => valid(v.normal)).slice(0,24):[]; },
     setPosts: (items) => { posts=Array.isArray(items)?items:[]; },
     setWorkSites: (items, objects=[]) => { sites=[...items,...objects]; },

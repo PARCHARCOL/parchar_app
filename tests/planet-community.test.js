@@ -203,6 +203,11 @@ test("planet presence synchronizes nearby walkers without exposing account ident
   });
   assert.equal(owner.status, 200);
   assert.equal(owner.data.items.length, 0);
+  await call("/me/profile", {
+    actor: 2,
+    method: "POST",
+    body: { avatar: "woman" },
+  });
   const visitor = await call("/0:0:0/presence", {
     actor: 2,
     method: "POST",
@@ -212,6 +217,7 @@ test("planet presence synchronizes nearby walkers without exposing account ident
   assert.equal(visitor.data.items.length, 1);
   assert.equal(visitor.data.items[0].id, owner.data.selfId);
   assert.equal(visitor.data.items[0].alias, "Parcero 1");
+  assert.equal(visitor.data.items[0].avatar, "man");
   assert.deepEqual(visitor.data.items[0].normal, [0, 1, 0]);
   assert.doesNotMatch(JSON.stringify(visitor.data), /client_id|visitor_id|email/);
   await grant("0:0:0", 2, 1);
@@ -222,6 +228,17 @@ test("planet presence synchronizes nearby walkers without exposing account ident
   });
   assert.equal(visible.data.items[0].id, visitor.data.selfId);
   assert.equal(visible.data.items[0].alias, "Parcero 2");
+  assert.equal(visible.data.items[0].avatar, "woman");
+  assert.equal(
+    (
+      await call("/0:0:0/presence", {
+        actor: 1,
+        method: "POST",
+        body: { ...pose, avatar: "woman" },
+      })
+    ).status,
+    400,
+  );
   assert.equal(
     (await call("/0:0:0/presence", {
       actor: 1,
@@ -1517,13 +1534,21 @@ test("the pet belongs to the signed-in account and survives reloading without ch
   await claim("0:0:0", 1);
   await claim("1:0:0", 2);
   assert.equal((await call("/me")).data.profile.pet, "dog");
+  assert.equal((await call("/me")).data.profile.avatar, "man");
   assert.equal(
     (await call("/me/profile", { method: "POST", body: { pet: "cat" } }))
       .status,
     200,
   );
   assert.equal((await call("/me")).data.profile.pet, "cat");
+  assert.equal(
+    (await call("/me/profile", { method: "POST", body: { avatar: "woman" } }))
+      .data.profile.avatar,
+    "woman",
+  );
+  assert.equal((await call("/me")).data.profile.avatar, "woman");
   assert.equal((await call("/me", { actor: 2 })).data.profile.pet, "dog");
+  assert.equal((await call("/me", { actor: 2 })).data.profile.avatar, "man");
   assert.equal(
     (
       await call("/me/profile", {
@@ -1537,6 +1562,20 @@ test("the pet belongs to the signed-in account and survives reloading without ch
   assert.equal(
     (await call("/me/profile", { method: "POST", body: { pet: "wolf" } }))
       .status,
+    400,
+  );
+  assert.equal(
+    (await call("/me/profile", { method: "POST", body: { avatar: "robot" } }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (
+      await call("/me/profile", {
+        method: "POST",
+        body: { pet: "cat", avatar: "classic" },
+      })
+    ).status,
     400,
   );
 });

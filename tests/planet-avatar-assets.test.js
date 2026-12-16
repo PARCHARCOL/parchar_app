@@ -24,16 +24,16 @@ test("the rigged astronaut loads before the planet is shown and is shared by vis
     glb = fs.readFileSync(path.join(root, "public/models/parchar-astronaut.glb"));
   const jsonLength = glb.readUInt32LE(12),
     asset = JSON.parse(glb.toString("utf8", 20, 20 + jsonLength));
-  assert.match(scene, /makeExplorer\(\)/);
+  assert.match(scene, /makePlayerAvatar\(avatarKind, astronautAsset\)/);
   assert.match(scene, /host\.dataset\.avatarModel = astronautActive/);
-  assert.match(scene, /astronautAsset && upgradeExplorer\(avatar, astronautAsset\)/);
+  assert.match(scene, /next !== "classic" && astronautAsset/);
   assert.match(scene, /loadAstronautAsset\(renderer\)\.catch/);
-  assert.match(scene, /upgradeExplorer\(model, astronautAsset\)/);
+  assert.match(scene, /upgradeExplorer\(model, astronautAsset, \(\) => \{\}, \{ variant: next \}\)/);
   assert.match(runtime, /parchar-astronaut\.glb/);
   assert.match(runtime, /parchar-uniform-patch/);
   assert.match(runtime, /userData\?\.dimensions_m/);
   assert.match(runtime, /sourceHeight = dimensions\[2\] \|\| 1\.9/);
-  assert.match(runtime, /suitMaterial\.color\.set\("#b9782d"\)/);
+  assert.match(runtime, /variant === "woman" \? "#a85e79" : "#b9782d"/);
   assert.match(runtime, /patch\.position\.set\(-8, 25, 17\.5\)/);
   assert.doesNotMatch(runtime, /mat\.color\?\.set|RoundedBoxGeometry/);
   assert.ok(asset.materials[0].pbrMetallicRoughness.baseColorTexture);

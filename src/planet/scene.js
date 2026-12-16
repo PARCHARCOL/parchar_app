@@ -35,6 +35,56 @@ import graphicsQuality from "./graphics-quality.cjs";
 import { distanceToShip } from "./ship-collision";
 import { boardingPath, sampleBoardingPath } from "./ship-boarding";
 
+const AVATAR_KINDS = new Set(["man", "woman", "classic"]);
+
+function makePlayerAvatar(kind, astronautAsset, suitColor) {
+  const group = new THREE.Group(),
+    models = new Map();
+  group.name = "parchar-player-avatar";
+  let activeKind = "";
+  function select(nextKind) {
+    const next = AVATAR_KINDS.has(nextKind) ? nextKind : "man";
+    if (next === activeKind) return;
+    if (activeKind) models.get(activeKind).group.visible = false;
+    let model = models.get(next);
+    if (!model) {
+      model = makeExplorer({
+        suitColor: next === "woman" ? "#cf7183" : suitColor,
+      });
+      if (next !== "classic" && astronautAsset)
+        upgradeExplorer(model, astronautAsset, () => {}, { variant: next });
+      models.set(next, model);
+    }
+    activeKind = next;
+    if (model.group.parent !== group) group.add(model.group);
+    model.group.visible = true;
+    group.userData.avatarKind = next;
+  }
+  select(kind);
+  return {
+    group,
+    get kind() {
+      return activeKind;
+    },
+    get isDetailed() {
+      return Boolean(models.get(activeKind)?.group.userData.realAstronaut);
+    },
+    get arms() {
+      return models.get(activeKind)?.arms || [];
+    },
+    get legs() {
+      return models.get(activeKind)?.legs || [];
+    },
+    get toolAnchor() {
+      return models.get(activeKind)?.toolAnchor || null;
+    },
+    animate(time, speed) {
+      models.get(activeKind)?.animate(time, speed);
+    },
+    setKind: select,
+  };
+}
+
 export async function createPlanet(
   host,
   {
@@ -50,6 +100,7 @@ export async function createPlanet(
     world = HOME_WORLD,
     landed = false,
     safeGraphics = false,
+    avatarKind = "man",
   },
 ) {
   const small = host.clientWidth < 700,
@@ -162,7 +213,7 @@ export async function createPlanet(
     textures = createTextures(),
     layout = createLayout(world.seed, style),
     stage = makeStage(scene, textures, layout, { ground: style.ground }, style),
-    avatar = makeExplorer(),
+    avatar = makePlayerAvatar(avatarKind, astronautAsset),
     pet = makeCompanion(),
     dockedShip = landed && shipAsset ? createTravelShip(shipAsset, dockedShipScale) : null,
     dockNormal = landed
@@ -174,9 +225,7 @@ export async function createPlanet(
       .normalize(),
     dockRight = new THREE.Vector3().crossVectors(dockNormal, dockForward).normalize(),
     dockBasis = new THREE.Matrix4();
-  const astronautActive = Boolean(
-    astronautAsset && upgradeExplorer(avatar, astronautAsset),
-  );
+  const astronautActive = avatar.isDetailed;
   let shipNormal = dockNormal.clone(),
     shipFootprintForward = dockForward.clone();
   scene.add(avatar.group, pet.group);
@@ -474,11 +523,15 @@ export async function createPlanet(
       let record = remoteActors.get(item.id);
       if (!record) {
         const colorIndex = Math.max(1, Math.min(6, Number(item.color) || 1)) - 1,
-          model = makeExplorer({ suitColor: remoteSuits[colorIndex] });
-        if (astronautAsset) upgradeExplorer(model, astronautAsset);
+          model = makePlayerAvatar(
+            AVATAR_KINDS.has(item.avatar) ? item.avatar : "man",
+            astronautAsset,
+            remoteSuits[colorIndex],
+          );
         record = {
           group: model.group,
           model,
+          avatarKind: model.kind,
           normal: normal.clone(),
           targetNormal: normal.clone(),
           heading: heading.clone(),
@@ -503,6 +556,11 @@ export async function createPlanet(
         record.nameTag = makeNameTag(item.alias);
         record.nameTag.userData.label = item.alias;
         record.group.add(record.nameTag);
+      }
+      const avatarKind = AVATAR_KINDS.has(item.avatar) ? item.avatar : "man";
+      if (record.avatarKind !== avatarKind) {
+        record.model.setKind(avatarKind);
+        record.avatarKind = avatarKind;
       }
       record.normal = record.normal || normal.clone();
       record.targetNormal.copy(normal);
@@ -1262,6 +1320,12 @@ export async function createPlanet(
       heading: state.forward.toArray(),
     }),
     setVisitors,
+    setAvatarKind: (kind) => {
+      avatar.setKind(kind);
+      host.dataset.avatarModel = avatar.isDetailed
+        ? "parchar-astronaut"
+        : "fallback-astronaut";
+    },
     showChatMessage,
     setChatAnchor: (element) => {
       chatElement = element;
@@ -1357,7 +1421,7 @@ export async function createPlanet(
         ms = new Set();
       scene.traverse((o) => {
         if (o.isInstancedMesh) o.dispose();
-        if (o.geometry) gs.add(o.geometry);
+        if (o.geometry && !o.userData.sharedAstronautAsset) gs.add(o.geometry);
         for (const m of [].concat(o.material || [])) ms.add(m);
       });
       gs.forEach((g) => g.dispose());

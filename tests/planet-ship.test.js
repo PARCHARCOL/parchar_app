@@ -186,6 +186,28 @@ test("planet avatars use the detailed orange astronaut suit from front and back"
   assert.equal(avatar.toolAnchor.name, "astronaut-hand-right");
 });
 
+test("avatar options include male, female and original models and follow the player", () => {
+  const scene = fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"),
+    view = fs.readFileSync(path.join(__dirname, "../src/planet/PlanetView.jsx"), "utf8"),
+    runtime = fs.readFileSync(path.join(__dirname, "../src/planet/astronaut-runtime.js"), "utf8"),
+    canvas = fs.readFileSync(path.join(__dirname, "../src/planet/canvas-planet.js"), "utf8");
+  for (const [kind, label] of [
+    ["man", "Astronauta hombre"],
+    ["woman", "Astronauta mujer"],
+    ["classic", "Avatar original"],
+  ]) {
+    assert.match(view, new RegExp(`\\["${kind}", "${label}"`));
+    assert.match(scene, new RegExp(`"${kind}"`));
+  }
+  assert.match(view, /JSON\.stringify\(\{ avatar: kind \}\)/);
+  assert.match(view, /mode: "walk", \.\.\.pose/);
+  assert.doesNotMatch(view, /mode: "walk", \.\.\.pose, avatar:/);
+  assert.match(scene, /record\.model\.setKind\(avatarKind\)/);
+  assert.match(runtime, /variant === "woman"/);
+  assert.match(canvas, /setAvatarKind: \(kind\)/);
+  assert.match(canvas, /avatarColor\(p\.avatar\)/);
+});
+
 test("astronaut walk cycle uses measured human-like limb motion", () => {
   const { makeExplorer } = loadModule("models.js"),
     avatar = makeExplorer(),

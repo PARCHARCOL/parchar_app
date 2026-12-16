@@ -23,6 +23,8 @@ import {
   X,
   Box,
   ScanFace,
+  UserRound,
+  PersonStanding,
 } from "lucide-react";
 import Modal from "../spatial-wall/Modal";
 import { BIOMES } from "./worlds";
@@ -41,6 +43,15 @@ const PLACES = {
   jardin: "Flores, sombra y un lugar para detenerse.",
   mirador: "Un mirador al otro lado del pequeño mundo.",
 };
+const AVATAR_OPTIONS = ["man", "woman", "classic"];
+function savedAvatarKind() {
+  try {
+    const saved = localStorage.getItem("parchar-planet-avatar");
+    return AVATAR_OPTIONS.includes(saved) ? saved : "man";
+  } catch {
+    return "man";
+  }
+}
 export default function PlanetView({ world, landed = false, onExit, onNavigate }) {
   const guide = useGuide();
   const authSession = useClientSession();
@@ -69,6 +80,9 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
   const [pet, setPet] = useState("dog"),
     [petSaving, setPetSaving] = useState(false),
     [petError, setPetError] = useState("");
+  const [avatarKind, setAvatarKind] = useState(savedAvatarKind),
+    [avatarSaving, setAvatarSaving] = useState(false),
+    [avatarError, setAvatarError] = useState("");
   const [aboard, setAboard] = useState(false),
     [shipMotion, setShipMotion] = useState(false),
     [shipPreview, setShipPreview] = useState(false),
@@ -97,6 +111,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
     if (!authToken) {
       setInventory(null);
       setPet("dog");
+      setAvatarKind(savedAvatarKind());
       return;
     }
     let active = true;
@@ -106,6 +121,11 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
         if (active && session().token === requestToken) {
           setInventory(data);
           setPet(data.profile?.pet || "dog");
+          setAvatarKind(
+            AVATAR_OPTIONS.includes(data.profile?.avatar)
+              ? data.profile.avatar
+              : "man",
+          );
         }
       })
       .catch(() => {});
@@ -116,6 +136,9 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
   useEffect(() => {
     if (ready) engine.current?.setPet(pet);
   }, [ready, pet]);
+  useEffect(() => {
+    if (ready) engine.current?.setAvatarKind?.(avatarKind);
+  }, [ready, avatarKind]);
   async function choosePet(kind) {
     if (petSaving) return;
     setPetSaving(true);
@@ -130,6 +153,37 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
       setPetError(e.message);
     } finally {
       setPetSaving(false);
+    }
+  }
+  async function chooseAvatar(kind) {
+    if (!AVATAR_OPTIONS.includes(kind) || avatarSaving) return;
+    setAvatarKind(kind);
+    setAvatarError("");
+    if (!authToken) {
+      try {
+        localStorage.setItem("parchar-planet-avatar", kind);
+      } catch {}
+      return;
+    }
+    setAvatarSaving(true);
+    try {
+      const data = await planetApi("/me/profile", {
+        method: "POST",
+        body: JSON.stringify({ avatar: kind }),
+      });
+      setAvatarKind(
+        AVATAR_OPTIONS.includes(data.profile?.avatar)
+          ? data.profile.avatar
+          : kind,
+      );
+      try {
+        localStorage.removeItem("parchar-planet-avatar");
+      } catch {}
+    } catch (e) {
+      setAvatarKind(avatarKind);
+      setAvatarError(e.message);
+    } finally {
+      setAvatarSaving(false);
     }
   }
   const taskLock = useRef(false),
@@ -332,6 +386,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
           instance = await createPlanet(host.current, {
             world,
             landed,
+            avatarKind,
             safeGraphics: graphicsAttempt > 0,
             onReady: () => {},
             onError: (message) => { if (alive) setError(message); },
@@ -799,6 +854,28 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
             </section>
           )}
           <GuideReplay scope="planet" onOpen={() => setSettings(false)} />
+          <fieldset className="pl-avatar-choice">
+            <legend>Mi avatar</legend>
+            <div role="group" aria-label="Elegir avatar">
+              {[
+                ["man", "Astronauta hombre", UserRound],
+                ["woman", "Astronauta mujer", UserRound],
+                ["classic", "Avatar original", PersonStanding],
+              ].map(([kind, label, Icon]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={avatarKind === kind}
+                  disabled={avatarSaving}
+                  onClick={() => chooseAvatar(kind)}
+                >
+                  <Icon size={23} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+            {avatarError && <p role="alert">{avatarError}</p>}
+          </fieldset>
           <fieldset className="pl-pet-choice">
             <legend>Mi mascota</legend>
             <div role="group" aria-label="Elegir mascota">

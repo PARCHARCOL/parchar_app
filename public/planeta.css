@@ -52,6 +52,12 @@
 .pl-pet-choice > div { display: flex; gap: 10px; margin-top: 8px; }
 .pl-pet-choice button { display: flex; align-items: center; gap: 8px; padding: 10px 16px; min-height: 48px; border: 1px solid #c6afd0; border-radius: 6px; color: #fff; background: #513360; }
 .pl-pet-choice button[aria-pressed="true"] { color: #292032; background: #ffcf6d; }
+.pl-avatar-choice { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+.pl-avatar-choice > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.pl-avatar-choice button { display: grid; justify-items: center; align-content: center; gap: 6px; min-width: 0; min-height: 76px; padding: 8px 4px; border: 1px solid #c6afd0; border-radius: 6px; color: #fff; background: #513360; text-align: center; }
+.pl-avatar-choice button span { font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
+.pl-avatar-choice button[aria-pressed="true"] { color: #292032; background: #ffcf6d; border-color: #ffcf6d; }
+.pl-avatar-choice p { margin-top: 8px; }
 .pl-sky-credit { display: block; margin-top: 18px; font-size: 12px; }
 .pl-sky-credit a { color: #ffda78; }
 .pl-private-chat { min-width: 0; }
