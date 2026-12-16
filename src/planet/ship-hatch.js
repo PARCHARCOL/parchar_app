@@ -4,12 +4,22 @@ import { RADIUS } from "./spec";
 
 const ORIGIN_HEIGHT = 1.3;
 export const HATCH_Z = -3.7;
-export const RAMP_FOOT_Z = -8.8;
+export const RAMP_FOOT_Z = -7.15;
 export const BAY_END_Z = -2.5;
 export const HATCH_FLOOR = 0.78;
 
 export function shipGroundY(x, z, scale = 1) {
   return (Math.sqrt(Math.max(0, RADIUS ** 2 - (x * scale) ** 2 - (z * scale) ** 2)) - RADIUS) / scale - ORIGIN_HEIGHT;
+}
+
+export function rampKinematics(scale, value) {
+  const run = RAMP_FOOT_Z - (HATCH_Z - 0.05);
+  const drop = shipGroundY(0, RAMP_FOOT_Z, scale) - (HATCH_FLOOR - 0.06) + 0.03;
+  const length = Math.sqrt(run * run + drop * drop - 0.06 ** 2);
+  const ease = v => { const u = THREE.MathUtils.clamp(v, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); };
+  const openAngle = Math.atan2(drop, -run) - Math.atan2(0.06, length);
+  return { length, inner: THREE.MathUtils.lerp(Math.PI / 2, openAngle, ease(value / 0.72)),
+    outer: Math.PI * (1 - ease((value - 0.42) / 0.58)) };
 }
 
 export function createRearHatch(scale = 1) {
@@ -53,9 +63,7 @@ export function createRearHatch(scale = 1) {
   ramp.name = "rear-hatch-ramp";
   ramp.position.set(0, HATCH_FLOOR - 0.06, HATCH_Z - 0.05);
   group.add(ramp);
-  const run = RAMP_FOOT_Z - ramp.position.z;
-  const drop = shipGroundY(0, RAMP_FOOT_Z, scale) - ramp.position.y + 0.03;
-  const length = Math.hypot(run, drop);
+  const { length } = rampKinematics(scale, 1);
   function deck(parent, outline, top, thickness, material) {
     const shape = new THREE.Shape();
     outline.forEach(([x, z], i) => i ? shape.lineTo(x, z) : shape.moveTo(x, z));
@@ -67,34 +75,42 @@ export function createRearHatch(scale = 1) {
     mesh.castShadow = mesh.receiveShadow = true;
     parent.add(mesh);
   }
-  const half = width / 2, tip = half * 0.88;
-  deck(ramp, [[-half, 0], [half, 0], [tip, -length], [-tip, -length]], 0.06, 0.12, metal);
-  // Separate inset tread plates retain a rigid, tapered outline while unfolding.
-  for (let i = 0; i < 8; i++) {
-    const a = (i + 0.08) / 8, b = (i + 0.92) / 8;
-    const wa = (half + (tip - half) * a) * 0.84, wb = (half + (tip - half) * b) * 0.84;
-    deck(ramp, [[-wa, -length * a], [wa, -length * a], [wb, -length * b], [-wb, -length * b]],
-      0.073, 0.012, dark);
+  const half = width / 2, tip = half * 0.88, sectionLength = length / 2;
+  const outer = new THREE.Group();
+  outer.name = "rear-hatch-ramp-outer";
+  outer.position.set(0, 0.12, -sectionLength);
+  ramp.add(outer);
+  for (const [parent, startWidth, endWidth, top] of [
+    [ramp, half, (half + tip) / 2, 0.06], [outer, (half + tip) / 2, tip, -0.06],
+  ]) {
+    deck(parent, [[-startWidth, 0], [startWidth, 0], [endWidth, -sectionLength], [-endWidth, -sectionLength]], top, 0.12, metal);
+    for (let i = 0; i < 4; i++) {
+      const a = (i + 0.08) / 4, b = (i + 0.92) / 4;
+      const wa = (startWidth + (endWidth - startWidth) * a) * 0.84;
+      const wb = (startWidth + (endWidth - startWidth) * b) * 0.84;
+      deck(parent, [[-wa, -sectionLength * a], [wa, -sectionLength * a], [wb, -sectionLength * b], [-wb, -sectionLength * b]],
+        top + 0.013, 0.012, dark);
+    }
+    for (const side of [-1, 1]) {
+      const a = new THREE.Vector3(side * startWidth * 0.94, top + 0.03, 0);
+      const b = new THREE.Vector3(side * endWidth * 0.94, top + 0.03, -sectionLength);
+      const rail = block(parent, [0.035, 0.045, a.distanceTo(b)], [0, 0, 0], armor);
+      rail.position.copy(a).lerp(b, 0.5);
+      rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.clone().sub(a).normalize());
+    }
   }
-  for (const side of [-1, 1]) {
-    const a = new THREE.Vector3(side * half * 0.94, 0.09, 0);
-    const b = new THREE.Vector3(side * tip * 0.94, 0.09, -length);
-    const rail = block(ramp, [0.035, 0.045, a.distanceTo(b)], [0, 0, 0], armor);
-    rail.position.copy(a).lerp(b, 0.5);
-    rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), b.clone().sub(a).normalize());
-    block(ramp, [0.035, 0.11, 0.06], [side * width * 0.47, 0.08, 0], metal);
-  }
+  block(ramp, [width * 0.95, 0.12, 0.1], [0, 0.03, -sectionLength], metal);
   ramp.userData.length = length;
-  const openAngle = Math.atan2(drop, -run);
   function setOpen(value) {
     const t = THREE.MathUtils.clamp(value, 0, 1);
     leaves.forEach((leaf, i) => {
-      leaf.position.x = (i ? 1 : -1) * width * (0.25 + t * 0.25);
-      leaf.scale.x = Math.max(0.001, 1 - t);
+      leaf.position.x = (i ? 1 : -1) * width * (0.25 + t * 0.75);
     });
-    door.visible = t < 0.3;
-    // Stow upright inside the hull. The ramp never swings through the ground.
-    ramp.rotation.x = THREE.MathUtils.lerp(Math.PI / 2, openAngle, t);
+    door.visible = t < 0.95;
+    const pose = rampKinematics(scale, t);
+    // The outer leaf folds back onto the inner leaf before the assembly stows.
+    ramp.rotation.x = pose.inner;
+    outer.rotation.x = pose.outer;
     ramp.visible = t > 0.015;
     group.visible = t > 0.015;
   }

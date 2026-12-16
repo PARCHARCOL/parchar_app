@@ -17,21 +17,59 @@ test("rear hatch opens and ramp meets the curved ground", () => {
   const door = group.getObjectByName("rear-hatch-door"), ramp = group.getObjectByName("rear-hatch-ramp");
   assert.equal(ramp.visible, false);
   setOpen(1);
-  assert.ok(door.children[0].scale.x < 0.01);
+  assert.ok(Math.abs(door.children[0].position.x) > 0.7, "door leaves slide into side pockets");
   assert.equal(ramp.visible, true);
   const angle = Math.atan2(Math.sin(ramp.rotation.x), Math.cos(ramp.rotation.x));
   assert.ok(Math.abs(angle) > 0.25 && Math.abs(angle) < 1.2,
     "la plataforma se despliega inclinada hacia atras, no baja como un elevador");
   const length = ramp.userData.length;
-  const foot = new THREE.Vector3(0, 0, -length).applyEuler(ramp.rotation).add(ramp.position);
+  const outer = group.getObjectByName("rear-hatch-ramp-outer");
+  group.updateMatrixWorld(true);
+  const foot = outer.localToWorld(new THREE.Vector3(0, -0.06, -length / 2));
   assert.ok(Math.abs(foot.z - RAMP_FOOT_Z) < 0.001);
   assert.ok(Math.abs(foot.y - shipGroundY(0, RAMP_FOOT_Z)) < 0.05);
   setOpen(0);
-  assert.equal(door.children[0].scale.x, 1);
+  assert.equal(door.children[0].position.x, -1.45 * 0.25);
   assert.equal(ramp.visible, false);
   assert.equal(group.visible, false, "no artificial hatch parts remain visible in flight");
   setOpen(0.5);
-  assert.ok(ramp.rotation.x > 0 && ramp.rotation.x < Math.PI / 2);
+  assert.ok(ramp.rotation.x < Math.PI / 2 && ramp.rotation.x > angle);
+  setOpen(0);
+  assert.equal(outer.rotation.x, Math.PI, "outer leaf folds back for storage");
+});
+
+test("boarding and folding ease in and out without abrupt starts or stops", () => {
+  const { boardingFrame } = load("ship-boarding.js");
+  const { rampKinematics } = load("ship-hatch.js");
+  const frame = t => boardingFrame(t, 4000);
+  assert.equal(frame(0).hatch, 0);
+  assert.equal(frame(1600).hatch, 1);
+  assert.equal(frame(7100).done, true);
+  assert.ok(frame(1650).progress < 0.001);
+  assert.ok(1 - frame(5550).progress < 0.001);
+  assert.ok(frame(50).hatch < 0.001);
+  assert.ok(frame(7050).hatch < 0.001);
+  const closed = rampKinematics(0.48, 0), open = rampKinematics(0.48, 1);
+  assert.equal(closed.outer, Math.PI);
+  assert.equal(open.outer, 0);
+  assert.ok(open.length < 5);
+  assert.ok(Math.abs(rampKinematics(0.48, 0.01).inner - closed.inner) < 0.001);
+});
+
+test("folded ramp stays above the surface throughout deployment", () => {
+  const { createRearHatch, shipGroundY } = load("ship-hatch.js");
+  for (const scale of [0.48, 1, 2]) {
+    const { group, setOpen } = createRearHatch(scale);
+    const outer = group.getObjectByName("rear-hatch-ramp-outer");
+    const ramp = group.getObjectByName("rear-hatch-ramp");
+    for (let i = 0; i <= 100; i++) {
+      setOpen(i / 100);
+      group.updateMatrixWorld(true);
+      const tip = outer.localToWorld(new THREE.Vector3(0, -0.12, -ramp.userData.length / 2));
+      assert.ok(tip.y >= shipGroundY(tip.x, tip.z, scale) - 0.08,
+        `scale ${scale}, deployment ${i}%`);
+    }
+  }
 });
 
 test("boarding routes around the hull and reverses to the ground", () => {

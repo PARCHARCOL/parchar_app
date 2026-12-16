@@ -3,8 +3,8 @@ import { Vector3, PerspectiveCamera, Object3D, Matrix4 } from "three";
 import { createLayout, chooseLandingNormal, obstaclesFor, landingShipObstacle } from "./layout";
 import { createWalker } from "./physics";
 import { RADIUS, PLAYER_RADIUS, PALETTES } from "./spec";
-import { boardingPath, sampleBoardingPath } from "./ship-boarding";
-import { HATCH_Z, HATCH_FLOOR, RAMP_FOOT_Z } from "./ship-hatch";
+import { boardingFrame, boardingPath, sampleBoardingPath } from "./ship-boarding";
+import { HATCH_Z, HATCH_FLOOR, rampKinematics } from "./ship-hatch";
 import { BIOMES } from "./worlds";
 import { CARE_TASKS } from "./care-actions";
 
@@ -179,10 +179,16 @@ export function createCanvasPlanet(host, options) {
       shape([[-0.8,2.9,0.6],[-1,0.1,1.3],[-0.7,-2,1.4],[0.7,-2,1.4],[1,0.1,1.3],[0.8,2.9,0.6]], "#d49a56");
       shape([[-0.55,2.35,0.9],[-0.68,0.6,1.4],[0.68,0.6,1.4],[0.55,2.35,0.9]], "#303c32");
       if (hatchOpen > 0.02) {
-        const hinge = HATCH_Z * dockScale, floor = (1.3 + HATCH_FLOOR) * dockScale;
-        const end = hinge + (RAMP_FOOT_Z - HATCH_Z) * dockScale * hatchOpen;
-        const h = floor * (1 - hatchOpen) + 0.06 * hatchOpen;
-        shape([[-0.34,hinge,floor],[0.34,hinge,floor],[0.30,end,h],[-0.30,end,h]], "#697174");
+        const { length, inner, outer } = rampKinematics(dockScale, hatchOpen);
+        const rotate = (y, z, a) => [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
+        const [jy, jz] = rotate(0.12, -length / 2, inner);
+        const [ey, ez] = rotate(-0.06, -length / 2, outer);
+        const [ty, tz] = rotate(0.12 + ey, -length / 2 + ez, inner);
+        const [sy, sz] = rotate(0.06, 0, inner);
+        const baseY = HATCH_FLOOR - 0.06, baseZ = HATCH_Z - 0.05;
+        const edge = (x, y, z) => [x * dockScale, (baseZ + z) * dockScale, (1.3 + baseY + y) * dockScale];
+        shape([edge(-0.725,sy,sz),edge(0.725,sy,sz),edge(0.68,jy,jz),edge(-0.68,jy,jz)], "#697174");
+        shape([edge(-0.68,jy,jz),edge(0.68,jy,jz),edge(0.64,ty,tz),edge(-0.64,ty,tz)], "#697174");
       }
     } else if (type === "post") {
       polygon([{ x:top.x,y:top.y-r }, { x:top.x+r,y:top.y }, { x:top.x,y:top.y+r }, { x:top.x-r,y:top.y }], "#ffd66e", "#936d30");
@@ -270,10 +276,11 @@ export function createCanvasPlanet(host, options) {
     if (now - drawn < 45) return;
     const dt = Math.min(0.1, (now - (last || now)) / 1000); last = drawn = now;
     if (boarding) {
-      const elapsed = now - boarding.start, progress = Math.max(0, Math.min(1, (elapsed - 850) / boarding.duration));
-      hatchOpen = Math.min(1, Math.max(0, elapsed / 850)) * (1 - Math.min(1, Math.max(0, (elapsed - 850 - boarding.duration) / 800)));
+      const elapsed = now - boarding.start;
+      const { progress, hatch, done } = boardingFrame(elapsed, boarding.duration);
+      hatchOpen = hatch;
       boarding.pose = sampleBoardingPath(boarding.path, progress);
-      if (elapsed >= 1650 + boarding.duration) {
+      if (done) {
         const motion = boarding;
         boarding = null; hatchOpen = 0;
         if (motion.exiting) {

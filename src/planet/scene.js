@@ -33,7 +33,8 @@ import { loadAstronautAsset, upgradeExplorer } from "./astronaut-runtime";
 import { installGermanShepherd, loadGermanShepherdAsset } from "./companion-runtime.js";
 import { createCompatibleRenderer, GraphicsContextLostError } from "./renderer";
 import graphicsQuality from "./graphics-quality.cjs";
-import { boardingPath, sampleBoardingPath } from "./ship-boarding";
+import { boardingFrame, boardingPath, sampleBoardingPath } from "./ship-boarding";
+import { RAMP_FOOT_Z, shipGroundY } from "./ship-hatch";
 
 const AVATAR_KINDS = new Set(["man", "woman", "classic"]);
 
@@ -743,7 +744,7 @@ export async function createPlanet(
           for (const y of [-1.3, 3.4])
             for (const z of [-SHIP_MODEL_LENGTH / 2, SHIP_MODEL_LENGTH / 2])
               points.push(dockedShip.localToWorld(new THREE.Vector3(x, y, z)));
-        points.push(dockedShip.localToWorld(new THREE.Vector3(0, -3.2, -8.8)),
+        points.push(dockedShip.localToWorld(new THREE.Vector3(0, shipGroundY(0, RAMP_FOOT_Z, dockedShipScale), RAMP_FOOT_Z)),
           pose.position, pose.position.clone().addScaledVector(pose.normal, 1.6));
         const center = dockedShip.localToWorld(new THREE.Vector3(0, 0, -3));
         const xs = points.map(p => p.clone().sub(center).dot(right));
@@ -910,15 +911,11 @@ export async function createPlanet(
   function updateBoarding(now) {
     if (!boardingMotion) return;
     const motion = boardingMotion, elapsedMs = now - motion.started;
-    const openMs = 850, closeMs = 800;
-    const progress = THREE.MathUtils.clamp((elapsedMs - openMs) / motion.duration, 0, 1);
-    const opening = THREE.MathUtils.clamp(elapsedMs / openMs, 0, 1);
-    const closing = THREE.MathUtils.clamp((elapsedMs - openMs - motion.duration) / closeMs, 0, 1);
-    const smooth = (v) => v * v * (3 - 2 * v);
-    dockedShip.userData.setHatchOpen(smooth(opening) * (1 - smooth(closing)));
+    const { progress, hatch, done } = boardingFrame(elapsedMs, motion.duration);
+    dockedShip.userData.setHatchOpen(hatch);
     motion.pose = sampleBoardingPath(motion.path, progress);
     if (progress === 0 || progress === 1) motion.pose.speed = 0;
-    if (closing < 1) return;
+    if (!done) return;
     boardingMotion = null;
     input.x = input.y = 0;
     keys.clear();

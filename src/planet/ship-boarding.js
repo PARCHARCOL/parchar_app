@@ -3,6 +3,22 @@ import { Vector3 } from "three";
 import { PLAYER_RADIUS, RADIUS } from "./spec";
 import { HATCH_Z, RAMP_FOOT_Z, BAY_END_Z, HATCH_FLOOR, shipGroundY } from "./ship-hatch";
 
+export function boardingFrame(elapsed, duration) {
+  const openMs = 1600, closeMs = 1500;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const smooth = v => v * v * v * (v * (v * 6 - 15) + 10);
+  const travel = clamp((elapsed - openMs) / duration);
+  const opening = clamp(elapsed / openMs);
+  const closing = clamp((elapsed - openMs - duration) / closeMs);
+  // Integrate a smooth acceleration curve, retaining steady speed in the middle.
+  const edge = 0.12;
+  const integral = u => u * u * u - 0.5 * u * u * u * u;
+  const distance = travel < edge ? edge * integral(travel / edge)
+    : travel > 1 - edge ? 1 - edge - edge * integral((1 - travel) / edge)
+    : travel - edge / 2;
+  return { progress: distance / (1 - edge), hatch: smooth(opening) * (1 - smooth(closing)), done: closing >= 1 };
+}
+
 // Find a ground route around the hull rather than sending the avatar through it.
 export function routeToRamp(start, footprint, scale = 1) {
   const margin = 0.43 / scale, step = 0.5 / scale;
@@ -136,27 +152,30 @@ function groundApproach(ship, position, footprint, scale, obstacles) {
   const local = ship.worldToLocal(position.clone());
   const shipNormal = ship.getWorldPosition(new Vector3()).normalize();
   const start = position.clone().normalize();
-  const goal = ship.localToWorld(new Vector3(0, shipGroundY(0, RAMP_FOOT_Z, scale), RAMP_FOOT_Z)).normalize();
   const circles = obstacles.map(o => ({
     normal: new Vector3(...o.normal).normalize(),
     radius: o.radius || Math.hypot(o.half?.[0] || 0, o.half?.[2] || 0),
   }));
+  const nearby = circles.filter(c => c.normal.dot(shipNormal) > 0.5).map(c => {
+    const p = ship.worldToLocal(c.normal.clone().multiplyScalar(RADIUS));
+    return { x: p.x, z: p.z, halfX: c.radius / scale, halfZ: c.radius / scale };
+  });
+  function localNormals(route) {
+    const normals = [];
+    for (let i = 0; i < route.length; i++) {
+      const a = route[Math.max(0, i - 1)], b = route[i];
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * scale / 0.5));
+      for (let j = 1; j <= steps; j++) {
+        const t = j / steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+        normals.push(ship.localToWorld(new Vector3(x, shipGroundY(x, z, scale), z)).normalize());
+      }
+    }
+    return normals;
+  }
   if (start.dot(shipNormal) > 0.72) {
-    const nearby = circles.filter(c => c.normal.dot(shipNormal) > 0.5).map(c => {
-      const p = ship.worldToLocal(c.normal.clone().multiplyScalar(RADIUS));
-      return { x: p.x, z: p.z, halfX: c.radius / scale, halfZ: c.radius / scale };
-    });
     const route = routeToRamp({ x: local.x, z: local.z }, [...footprint, ...nearby], scale);
     if (route) {
-      const normals = [];
-      for (let i = 0; i < route.length; i++) {
-        const a = route[Math.max(0, i - 1)], b = route[i];
-        const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * scale / 0.5));
-        for (let j = 1; j <= steps; j++) {
-          const t = j / steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
-          normals.push(ship.localToWorld(new Vector3(x, shipGroundY(x, z, scale), z)).normalize());
-        }
-      }
+      const normals = localNormals(route);
       normals[0] = start;
       return normals;
     }
@@ -167,7 +186,13 @@ function groundApproach(ship, position, footprint, scale, obstacles) {
     normal: c.normal, angle: 2 * Math.asin(Math.min(0.99, (c.radius + 0.7) / (2 * RADIUS))),
   }));
   caps.push({ normal: shipNormal, angle: Math.asin(Math.min(0.98, hullRadius / RADIUS)) });
-  const route = sphericalRoute(start, goal, caps);
+  // The short ramp can lie inside the conservative hull circle. Route to a
+  // point outside that circle first, then follow the precise local footprint.
+  const stagingZ = -Math.max(-RAMP_FOOT_Z, hullRadius / scale + 1);
+  const staging = ship.localToWorld(new Vector3(0, shipGroundY(0, stagingZ, scale), stagingZ)).normalize();
+  const finalRoute = routeToRamp({ x: 0, z: stagingZ }, [...footprint, ...nearby], scale);
+  if (!finalRoute) return null;
+  const route = sphericalRoute(start, staging, caps);
   if (!route) return null;
   const normals = [start];
   for (let i = 1; i < route.length; i++) {
@@ -180,7 +205,7 @@ function groundApproach(ship, position, footprint, scale, obstacles) {
       normals.push(p);
     }
   }
-  return normals;
+  return [...normals, ...localNormals(finalRoute).slice(1)];
 }
 
 export function boardingPath(ship, position, footprint, scale = 1, exiting = false, obstacles = []) {
