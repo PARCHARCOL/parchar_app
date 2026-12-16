@@ -32,13 +32,15 @@ export function createShepherdMotion(root) {
   }
   return function update(time, speed = 0, dt = 1 / 30, reduced = false) {
     dt = THREE.MathUtils.clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
-    const target = reduced ? 0 : THREE.MathUtils.clamp((Number(speed) || 0) / 2.8, 0, 1);
-    weight = reduced ? 0 : weight + (target - weight) * (1 - Math.exp(-dt * 9));
-    if (!reduced) phase = (phase + dt * (0.8 + weight * 1.35) * Math.PI * 2) % (Math.PI * 2);
+    const target = THREE.MathUtils.clamp((Number(speed) || 0) / 2.8, 0, 1) * (reduced ? 0.55 : 1);
+    weight = weight + (target - weight) * (1 - Math.exp(-dt * 9));
+    if (!reduced || weight > 0.001) {
+      phase = (phase + dt * (0.8 + weight * 1.35) * Math.PI * 2) % (Math.PI * 2);
+    }
     for (const leg of legs) {
       const p = phase + leg.phase,
-        swing = Math.sin(p) * weight * 0.48,
-        fold = Math.max(0, -Math.cos(p)) * weight * 0.38;
+        swing = Math.sin(p) * weight * 0.68,
+        fold = Math.max(0, -Math.cos(p)) * weight * 0.52;
       bend(leg.upper, swing);
       bend(leg.lower, fold);
       bend(leg.paw, -swing * 0.38 - fold * 0.45);

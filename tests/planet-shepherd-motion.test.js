@@ -55,8 +55,21 @@ test("the actual shepherd rig trots with alternating legs and returns to rest", 
   assert.ok(position("front_toes.L").z > 0 && position("hind_paw.L").z < 0);
   for (let i = 13; i <= 45; i++) update(i / 30, 0, 1 / 30);
   assert.ok(bones.slice(0, 4).every((bone, i) => bone.quaternion.angleTo(rest[i]) < 0.001));
-  update(2, 2.8, 1 / 30, true);
-  assert.ok(bones.every((bone, i) => bone.quaternion.angleTo(rest[i]) < 0.000001));
+  for (let i = 0; i < 12; i++) update(2 + i / 30, 2.8, 1 / 30, true);
+  assert.ok(bones.slice(0, 4).every((bone, i) => bone.quaternion.angleTo(rest[i]) > 0.05));
+});
+
+test("reduced motion keeps a gentler walking gait and settles at rest", () => {
+  const rig = sourceRig(), update = createShepherdMotion(rig),
+    leg = rig.getObjectByName("DEF-front_upperL"), rest = leg.quaternion.clone().normalize();
+  let peak = 0;
+  for (let i = 0; i < 45; i++) {
+    update(i / 30, 2.8, 1 / 30, true);
+    peak = Math.max(peak, leg.quaternion.angleTo(rest));
+  }
+  assert.ok(peak > 0.2 && peak < 0.4);
+  for (let i = 0; i < 45; i++) update(i / 30, 0, 1 / 30, true);
+  assert.ok(leg.quaternion.angleTo(rest) < 0.001);
 });
 
 test("idle movement affects the head and tail without moving the legs", () => {
