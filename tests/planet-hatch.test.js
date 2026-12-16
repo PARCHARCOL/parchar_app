@@ -14,10 +14,11 @@ function load(file) {
 test("rear hatch opens and ramp meets the curved ground", () => {
   const { createRearHatch, shipGroundY, RAMP_FOOT_Z } = load("ship-hatch.js");
   const { group, setOpen } = createRearHatch();
-  const door = group.getObjectByName("rear-hatch-door"), ramp = group.getObjectByName("rear-hatch-ramp");
+  const ramp = group.getObjectByName("rear-hatch-ramp");
+  assert.equal(group.getObjectByName("rear-hatch-door"), undefined, "no external box under the tail");
+  assert.equal(group.visible, false);
   assert.equal(ramp.visible, false);
   setOpen(1);
-  assert.ok(Math.abs(door.children[0].position.x) > 0.7, "door leaves slide into side pockets");
   assert.equal(ramp.visible, true);
   const angle = Math.atan2(Math.sin(ramp.rotation.x), Math.cos(ramp.rotation.x));
   assert.ok(Math.abs(angle) > 0.25 && Math.abs(angle) < 1.2,
@@ -29,10 +30,8 @@ test("rear hatch opens and ramp meets the curved ground", () => {
   assert.ok(Math.abs(foot.z - RAMP_FOOT_Z) < 0.001);
   assert.ok(Math.abs(foot.y - shipGroundY(0, RAMP_FOOT_Z)) < 0.05);
   setOpen(0);
-  assert.equal(door.children[0].position.x, -1.75 * 0.25);
   assert.equal(ramp.visible, false);
-  assert.equal(group.visible, true, "the closed bay remains part of the hull");
-  assert.equal(door.visible, true);
+  assert.equal(group.visible, false, "the closed hatch does not alter the hull silhouette");
   setOpen(0.5);
   assert.ok(ramp.rotation.x < Math.PI / 2 && ramp.rotation.x > angle);
   setOpen(0);

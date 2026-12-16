@@ -24,10 +24,11 @@ function getFinishTexture() {
   }
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = x / size, v = y / size;
-    const broad = noise(u, v, 8, 8);
-    const streak = noise(u, v, 8, 64);
-    const grain = noise(u, v, 96, 96);
-    const value = Math.max(0, Math.min(255, Math.round(255 * (0.42 * broad + 0.4 * streak + 0.18 * grain))));
+    // Isotropic paint grain avoids directional bands resembling wood.
+    const broad = noise(u, v, 12, 12);
+    const medium = noise(u, v, 48, 48);
+    const grain = noise(u, v, 128, 128);
+    const value = Math.max(0, Math.min(255, Math.round(255 * (0.2 * broad + 0.3 * medium + 0.5 * grain))));
     const i = (y * size + x) * 4;
     pixels.set([value, value, value, 255], i);
   }
@@ -61,6 +62,10 @@ export function applyHullFinish(root) {
         mat.needsUpdate = true;
       }
       if (!/Naranja \| (blindaje ceramico|placas)/i.test(mat.name)) continue;
+      mat.color.set(/placas/i.test(mat.name) ? "#b47b42" : "#c88a4b");
+      mat.metalness = 0.38;
+      mat.roughness = 0.52;
+      mat.envMapIntensity = 0.8;
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.shipFinishMap = { value: texture };
         shader.vertexShader = shader.vertexShader
@@ -85,11 +90,11 @@ export function applyHullFinish(root) {
             }`)
           .replace("#include <color_fragment>", `#include <color_fragment>
             float weather = shipWeather();
-            diffuseColor.rgb *= mix(0.66, 1.12, smoothstep(0.18, 0.82, weather));`)
+            diffuseColor.rgb *= mix(0.97, 1.025, weather);`)
           .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-            roughnessFactor = clamp(roughnessFactor + (0.5 - weather) * 0.32, 0.2, 0.9);`);
+            roughnessFactor = clamp(roughnessFactor + (0.5 - weather) * 0.12, 0.2, 0.9);`);
       };
-      mat.customProgramCacheKey = () => "josidia-hull-finish-v1";
+      mat.customProgramCacheKey = () => "josidia-hull-finish-v2";
       mat.needsUpdate = true;
     }
   });
