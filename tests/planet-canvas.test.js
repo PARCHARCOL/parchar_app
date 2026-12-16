@@ -21,6 +21,7 @@ test("compatible planet renders and walks without a WebGL context", () => {
   const sandbox = {
     module: { exports: {} }, require, console, performance, setTimeout, clearTimeout,
     document: { createElement: () => canvas },
+    Image: class { constructor() { this.complete = false; this.naturalWidth = 0; } },
     window: { devicePixelRatio: 2, addEventListener() {}, removeEventListener() {} },
     ResizeObserver: class { observe() {} disconnect() {} },
     requestAnimationFrame: (fn) => { nextFrame = fn; return 1; }, cancelAnimationFrame() {},

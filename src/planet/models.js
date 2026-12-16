@@ -769,125 +769,7 @@ function titaniumMaterial() {
   return material("#a9b2b7", { roughness: 0.3, metalness: 0.72 });
 }
 export function makeCompanion() {
-  const group = new THREE.Group(),
-    fur = material("#a96b3d"),
-    cream = material("#ead4b1"),
-    white = material("#f8f4e9"),
-    black = material("#242321"),
-    blackFur = material("#171717"),
-    amber = material("#c68a43");
-  const dog = new THREE.Group();
-  dog.name = "companion-german-shepherd";
-  group.add(dog);
-  const body = add(
-    dog,
-    new THREE.SphereGeometry(0.29, 12, 10),
-    fur,
-    0,
-    0.38,
-    0,
-  );
-  body.scale.set(0.88, 0.95, 1.38);
-  const saddle = add(
-    dog,
-    new THREE.SphereGeometry(0.235, 14, 10),
-    blackFur,
-    0,
-    0.51,
-    0.015,
-  );
-  saddle.name = "german-shepherd-black-saddle";
-  saddle.scale.set(0.92, 0.54, 0.82);
-  add(dog, new THREE.SphereGeometry(0.23, 14, 12), fur, 0, 0.67, -0.22);
-  add(dog, new THREE.SphereGeometry(0.18, 12, 10), blackFur, 0, 0.746, -0.238)
-    .scale.set(1.03, 0.62, 0.8);
-  add(dog, new THREE.SphereGeometry(0.13, 12, 10), cream, 0, 0.57, -0.285)
-    .scale.set(1.2, 0.82, 0.75);
-  const muzzle = add(
-    dog,
-    new THREE.SphereGeometry(0.13, 10, 8),
-    blackFur,
-    0,
-    0.595,
-    -0.405,
-  );
-  muzzle.scale.set(1.08, 0.67, 0.82);
-  add(dog, new THREE.SphereGeometry(0.045, 10, 8), black, 0, 0.63, -0.505);
-  for (const side of [-1, 1]) {
-    const ear = add(
-      dog,
-      new THREE.ConeGeometry(0.082, 0.28, 10),
-      blackFur,
-      side * 0.155,
-      0.93,
-      -0.21,
-    );
-    ear.rotation.z = -side * 0.2;
-    add(
-      dog,
-      new THREE.SphereGeometry(0.035, 10, 8),
-      amber,
-      side * 0.105,
-      0.698,
-      -0.403,
-    );
-    add(
-      dog,
-      new THREE.SphereGeometry(0.022, 10, 8),
-      black,
-      side * 0.105,
-      0.704,
-      -0.432,
-    );
-    for (const z of [-0.24, 0.24]) {
-      const leg = add(
-        dog,
-        new THREE.CapsuleGeometry(0.073, 0.18, 5, 10),
-        fur,
-        side * 0.15,
-        0.17,
-        z,
-      );
-      leg.rotation.x = z < 0 ? -0.08 : 0.08;
-      add(
-        dog,
-        new THREE.SphereGeometry(0.073, 10, 8),
-        black,
-        side * 0.14,
-        0.065,
-        z,
-      );
-    }
-  }
-  const browMark = add(
-    dog,
-    new THREE.SphereGeometry(0.027, 12, 8),
-    white,
-    0.105,
-    0.763,
-    -0.405,
-  );
-  browMark.name = "dog-right-brow-white-mark";
-  browMark.scale.set(1.05, 0.72, 0.48);
-  add(dog, new THREE.SphereGeometry(0.12, 12, 10), cream, 0, 0.37, -0.105)
-    .scale.set(0.76, 1.45, 0.8);
-  const tail = add(
-    dog,
-    new THREE.CapsuleGeometry(0.11, 0.36, 4, 10),
-    blackFur,
-    0,
-    0.46,
-    0.45,
-  );
-  tail.rotation.x = 0.7;
-  const tip = add(
-    tail,
-    new THREE.SphereGeometry(0.12, 10, 8),
-    blackFur,
-    0,
-    0.24,
-    0,
-  );
+  const group = new THREE.Group();
   const cat = new THREE.Group();
   cat.name = "companion-orange-cat";
   cat.visible = false;
@@ -971,7 +853,7 @@ export function makeCompanion() {
       const whisker = add(
         cat,
         new THREE.CylinderGeometry(0.006, 0.006, 0.22, 4),
-        cream,
+        catCream,
         side * 0.2,
         y,
         -0.41,
@@ -989,7 +871,6 @@ export function makeCompanion() {
     0.36,
   );
   catTail.rotation.y = Math.PI / 2;
-  const dogParts = group.children.filter((part) => part !== cat);
   let kind = "dog",
     detailedDog = null,
     animateDog = null;
@@ -1001,9 +882,6 @@ export function makeCompanion() {
       animateDog = motion;
       detailedDog.visible = kind === "dog";
       group.add(detailedDog);
-      dogParts.forEach((part) => {
-        part.visible = false;
-      });
       group.userData.dogModel = "german-shepherd";
       return true;
     },
@@ -1011,9 +889,6 @@ export function makeCompanion() {
       if (!["dog", "cat"].includes(value)) return;
       kind = value;
       cat.visible = value === "cat";
-      dogParts.forEach((part) => {
-        part.visible = value === "dog" && !detailedDog;
-      });
       if (detailedDog) detailedDog.visible = value === "dog";
       group.userData.pet = value;
     },
@@ -1022,12 +897,7 @@ export function makeCompanion() {
         catTail.rotation.z = Math.sin(t * 1.5) * 0.12;
         return;
       }
-      if (detailedDog) {
-        animateDog?.(t, speed, dt, reduced);
-        return;
-      }
-      tail.rotation.z = Math.sin(t * 2) * 0.25;
-      tip.scale.setScalar(1 + Math.sin(t * 1.3) * 0.03);
+      animateDog?.(t, speed, dt, reduced);
     },
   };
 }

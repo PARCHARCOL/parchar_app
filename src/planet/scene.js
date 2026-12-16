@@ -344,21 +344,40 @@ export async function createPlanet(
     statsTime = last,
     statsFrames = 0,
     nearId = "",
-    dragDistance = 0;
-  if (!safeGraphics) {
+    dragDistance = 0,
+    petLoading = false,
+    petLoaded = false,
+    petRetries = 0,
+    petRetryTimer;
+  function loadPetModel() {
+    if (disposed || petLoading || petLoaded) return;
+    petLoading = true;
+    host.dataset.petModel = "loading";
     loadGermanShepherdAsset()
       .then((asset) => {
         if (disposed) return;
-        if (installGermanShepherd(pet, asset)) {
-          host.dataset.petModel = "german-shepherd";
-        }
+        if (!installGermanShepherd(pet, asset)) throw new Error("No se pudo instalar el pastor realista.");
+        petLoaded = true;
+        host.dataset.petModel = "german-shepherd";
       })
       .catch((error) => {
         if (disposed) return;
-        console.warn("No se pudo cargar el pastor alemán; se conserva el modelo ligero.", error);
-        host.dataset.petModel = "fallback";
-      });
+        host.dataset.petModel = "unavailable";
+        console.warn("No se pudo cargar el pastor alemán realista.", error);
+        if (petRetries < 2) {
+          petRetryTimer = setTimeout(loadPetModel, [3000, 15000][petRetries++]);
+        }
+      })
+      .finally(() => { petLoading = false; });
   }
+  function retryPetOnline() {
+    clearTimeout(petRetryTimer);
+    petRetries = 0;
+    loadPetModel();
+  }
+  // Safe graphics uses the same approved model; never substitute the old dog.
+  window.addEventListener("online", retryPetOnline);
+  loadPetModel();
   const viewLook = new THREE.Vector3(),
     targetEye = new THREE.Vector3(),
     currentLook = new THREE.Vector3(),
@@ -1428,6 +1447,8 @@ export async function createPlanet(
       postMarkers.dispose();
       care.cancel();
       disposed = true;
+      clearTimeout(petRetryTimer);
+      window.removeEventListener("online", retryPetOnline);
       cancelAnimationFrame(frame);
       observer.disconnect();
       orbit.dispose();

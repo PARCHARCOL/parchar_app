@@ -40,6 +40,9 @@ export function createCanvasPlanet(host, options) {
   }
   let nearId = "", frame = 0, last = 0, drawn = 0, width = 1, height = 1, care = null, departure = null;
   let hits = [], chat = null, dirty = true, sized = false;
+  const shepherdSprite = new Image();
+  shepherdSprite.onload = () => { if (!disposed) dirty = true; };
+  shepherdSprite.src = "/assets/parchar-shepherd-sprite.webp";
   const lightDirection = new Vector3(-0.3, 0.85, 0.4);
   const surface = (n, h = 0) => n.clone().multiplyScalar(RADIUS + h);
   const vec = (a) => new Vector3(...a).normalize();
@@ -193,6 +196,16 @@ export function createCanvasPlanet(host, options) {
         ellipse(top.x, top.y, r * 0.43, r * 0.32, "#b58c48");
         ellipse(top.x-r*0.12,top.y-r*0.1,r*0.19,r*0.1,"#e7c684");
       } else ellipse(top.x, top.y, r * 0.39, r * 0.39, "#b9782d");
+    } else if (type === "pet" && item.kind === "dog") {
+      if (!shepherdSprite.complete || !shepherdSprite.naturalWidth) return;
+      const ahead = project(surface(n, 0.04).addScaledVector(state.forward, 0.5));
+      const step = state.speed > 0.15 ? 1 + Math.floor(performance.now() / 125) % 8 : 0;
+      const size = Math.min(320, Math.max(10, s * 1.35));
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (ahead && ahead.x > p.x) ctx.scale(-1, 1);
+      ctx.drawImage(shepherdSprite, step * 256, 0, 256, 256, -size / 2, -size * 0.85, size, size);
+      ctx.restore();
     } else {
       ellipse(p.x,p.y,r,r*0.42,type === "water" ? "#49b8c7" : "#d7899c");
     }
@@ -241,7 +254,7 @@ export function createCanvasPlanet(host, options) {
     }
     if (mode === "walk" && !aboard) {
       const side = new Vector3().crossVectors(state.forward,state.normal).normalize();
-      objects.push({ normal:state.normal.clone().addScaledVector(side, 1.1/RADIUS).normalize(), type:"pet", h:pet === "cat" ? 0.45 : 0.55, r:0.27 });
+      objects.push({ normal:state.normal.clone().addScaledVector(side, 1.1/RADIUS).normalize(), type:"pet", kind:pet, h:pet === "cat" ? 0.45 : 0.94, r:0.27 });
     }
     hits = [];
     objects.sort((a,b) => surface(b.normal).distanceTo(camera.position) - surface(a.normal).distanceTo(camera.position));
@@ -355,7 +368,7 @@ export function createCanvasPlanet(host, options) {
     performCare: (kind,progress=()=>{}) => { if (!CARE_TASKS[kind] || care) return Promise.resolve(null); setMode("walk"); blur();
       return new Promise((resolve) => { care={kind,progress,resolve,time:0}; }); },
     cancelCare, reset: () => { if (aboard) return; walker.reset(); state=walker.step(1/60,{x:0,y:0},false); orbit.set(0.5,1.1,0.65).normalize(); orbitDistance=fitDistance(); distance=8; },
-    dispose: () => { disposed=true; cancelAnimationFrame(frame); cancelCare(); observer.disconnect();
+    dispose: () => { disposed=true; shepherdSprite.onload=null; cancelAnimationFrame(frame); cancelCare(); observer.disconnect();
       window.removeEventListener("keydown",key); window.removeEventListener("keyup",keyUp); window.removeEventListener("blur",blur); canvas.remove(); },
   };
   for (const [name, fn] of Object.entries(api)) {

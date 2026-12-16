@@ -24,7 +24,7 @@ test("the realistic German Shepherd companion is rigged, textured, and attribute
   assert.match(attribution, /CC BY 4\.0/);
 });
 
-test("the realistic dog upgrades the planet companion lazily with a procedural fallback", () => {
+test("the approved dog loads in every graphics mode without a procedural substitute", () => {
   const runtime = fs.readFileSync(
       path.join(root, "src/planet/companion-runtime.js"),
       "utf8",
@@ -35,8 +35,20 @@ test("the realistic dog upgrades the planet companion lazily with a procedural f
     html = fs.readFileSync(path.join(root, "public/planeta.html"), "utf8");
   assert.match(runtime, /loadAsync\("\/models\/parchar-german-shepherd\.glb"\)/);
   assert.match(scene, /loadGermanShepherdAsset\(\)[\s\S]*?installGermanShepherd\(pet, asset\)/);
+  assert.match(scene, /window\.addEventListener\("online", retryPetOnline\);\s*loadPetModel\(\)/);
+  assert.doesNotMatch(scene, /if \(!safeGraphics\)\s*\{\s*loadGermanShepherdAsset/);
+  assert.doesNotMatch(models, /german-shepherd-black-saddle|dog-right-brow-white-mark/);
   assert.match(models, /if \(detailedDog\) detailedDog\.visible = value === "dog"/);
-  assert.match(worker, /parchar-shell-v330/);
+  assert.match(worker, /parchar-shell-v331/);
   assert.doesNotMatch(worker, /models\/parchar-german-shepherd\.glb/);
-  assert.match(html, /planet\.bundle\.js\?v=101/);
+  assert.match(html, /planet\.bundle\.js\?v=102/);
+});
+
+test("the canvas companion uses a rendered sprite of the approved model", () => {
+  const canvas = fs.readFileSync(path.join(root, "src/planet/canvas-planet.js"), "utf8");
+  const sprite = fs.readFileSync(path.join(root, "public/assets/parchar-shepherd-sprite.webp"));
+  assert.equal(sprite.toString("ascii", 0, 4), "RIFF");
+  assert.equal(sprite.toString("ascii", 8, 12), "WEBP");
+  assert.match(canvas, /drawImage\(shepherdSprite,/);
+  assert.match(canvas, /type === "pet" && item\.kind === "dog"/);
 });

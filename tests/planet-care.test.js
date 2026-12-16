@@ -224,13 +224,11 @@ test("orbital members never catch one another over hours, years or negative sect
   }
 });
 
-test("cat and dog are distinct bounded 3D companions, not downloaded pictures", () => {
+test("the companion never substitutes the retired procedural dog", () => {
   const { makeCompanion } = load("models.js"),
     pet = makeCompanion();
-  const mark = pet.group.getObjectByName("dog-right-brow-white-mark"),
-    saddle = pet.group.getObjectByName("german-shepherd-black-saddle");
-  assert.ok(mark && mark.position.x > 0, "white mark sits over the dog's right brow");
-  assert.ok(saddle?.material.color.getHexString() === "171717");
+  assert.equal(pet.group.getObjectByName("companion-german-shepherd"), undefined);
+  assert.equal(pet.group.children.filter(c => c.visible).length, 0);
   pet.setKind("cat");
   assert.equal(pet.group.userData.pet, "cat");
   const cat = pet.group.children.find((c) => c.visible);
@@ -242,11 +240,18 @@ test("cat and dog are distinct bounded 3D companions, not downloaded pictures", 
   pet.setKind("dog");
   assert.equal(pet.group.userData.pet, "dog");
   assert.equal(cat.visible, false);
-  assert.ok(
-    pet.group
-      .getObjectByName("companion-german-shepherd")
-      .children.filter((c) => c.visible).length > 8,
-  );
+  assert.equal(pet.group.children.filter(c => c.visible).length, 0);
+  const approved = new (require("three").Group)();
+  approved.name = "approved-shepherd";
+  let animated = false;
+  assert.equal(pet.setDogModel(approved, () => { animated = true; }), true);
+  assert.equal(approved.visible, true);
+  pet.animate(2, 2.8);
+  assert.equal(animated, true);
+  pet.setKind("cat");
+  assert.equal(approved.visible, false);
+  pet.setKind("dog");
+  assert.equal(approved.visible, true);
   let triangles = 0;
   pet.group.traverse((o) => {
     if (o.geometry)
