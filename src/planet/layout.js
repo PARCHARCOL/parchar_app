@@ -153,7 +153,8 @@ export function chooseLandingNormal(layout) {
           SHIP_LANDING_CLEARANCE_RADIUS -
           1.5,
       );
-    if (clearance <= 0) continue;
+    // On a crowded small planet, retain the safest available site rather than
+    // falling back to an untested preferred position when no full circle fits.
     const score = clearance - normal.distanceTo(preferred) * RADIUS * 0.08;
     if (score > bestScore) {
       best = normal;

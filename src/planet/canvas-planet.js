@@ -2,11 +2,12 @@
 import { Vector3, PerspectiveCamera, Object3D, Matrix4 } from "three";
 import { createLayout, chooseLandingNormal, obstaclesFor, landingShipObstacle } from "./layout";
 import { createWalker } from "./physics";
-import { RADIUS, PLAYER_RADIUS, PALETTES } from "./spec";
+import { RADIUS, PLAYER_RADIUS, PALETTES, DOCKED_SHIP_SCALE } from "./spec";
 import { boardingFrame, boardingPath, sampleBoardingPath } from "./ship-boarding";
 import { HATCH_Z, HATCH_FLOOR, rampKinematics } from "./ship-hatch";
 import { BIOMES } from "./worlds";
 import { CARE_TASKS } from "./care-actions";
+import proportions from "../../lib/ship-proportions.cjs";
 
 // A CPU-projected, interactive view for browsers that cannot create WebGL 2.
 export function createCanvasPlanet(host, options) {
@@ -30,7 +31,7 @@ export function createCanvasPlanet(host, options) {
   let palette = PALETTES[biome.palette] || PALETTES.jardin, paused = false, disposed = false;
   let posts = [], visitors = [], sites = [], pet = "dog", avatarKind = "man", front = false, aboard = false;
   let boarding = null, hatchOpen = 0;
-  const dockScale = 0.48, canvasShip = new Object3D();
+  const dockScale = DOCKED_SHIP_SCALE, canvasShip = new Object3D();
   if (dock) {
     const forward = new Vector3(0, 0, -1).projectOnPlane(dock).normalize();
     const right = new Vector3().crossVectors(dock, forward).normalize();
@@ -175,9 +176,11 @@ export function createCanvasPlanet(host, options) {
       const side = new Vector3().crossVectors(n, forward).normalize();
       const point = (x, y, h) => project(surface(n, h + (item.base || 0)).addScaledVector(side, x).addScaledVector(forward, y));
       const shape = (coords, fill) => polygon(coords.map(([x,y,h]) => point(x,y,h)), fill, "#79502e");
-      shape([[-0.8,2.9,0.6],[-1.6,0,0.9],[-4,-0.8,0.8],[-4,-1.7,0.8],[-1.1,-1.2,1.1],[1.1,-1.2,1.1],[4,-1.7,0.8],[4,-0.8,0.8],[1.6,0,0.9],[0.8,2.9,0.6]], "#c88a4b");
-      shape([[-0.8,2.9,0.6],[-1,0.1,1.3],[-0.7,-2,1.4],[0.7,-2,1.4],[1,0.1,1.3],[0.8,2.9,0.6]], "#d49a56");
-      shape([[-0.55,2.35,0.9],[-0.68,0.6,1.4],[0.68,0.6,1.4],[0.55,2.35,0.9]], "#303c32");
+      const hull = (coords, color) => shape(coords.map(([x, z, h]) =>
+        [x * dockScale / 0.48 * proportions.width, z * dockScale / 0.48, h * dockScale / 0.48 * proportions.height]), color);
+      hull([[-0.8,2.9,0.6],[-1.6,0,0.9],[-4,-0.8,0.8],[-4,-1.7,0.8],[-1.1,-1.2,1.1],[1.1,-1.2,1.1],[4,-1.7,0.8],[4,-0.8,0.8],[1.6,0,0.9],[0.8,2.9,0.6]], "#c88a4b");
+      hull([[-0.8,2.9,0.6],[-1,0.1,1.3],[-0.7,-3.05,1.4],[0.7,-3.05,1.4],[1,0.1,1.3],[0.8,2.9,0.6]], "#d49a56");
+      hull([[-0.55,2.35,0.9],[-0.68,0.6,1.4],[0.68,0.6,1.4],[0.55,2.35,0.9]], "#303c32");
       if (hatchOpen > 0.02) {
         const { length, inner, outer } = rampKinematics(dockScale, hatchOpen);
         const rotate = (y, z, a) => [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
@@ -252,7 +255,7 @@ export function createCanvasPlanet(host, options) {
     for (const p of posts) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"post", h:1, r:0.24, id:p.id });
     for (const p of sites) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:p.kind === "water" ? "water" : "garden", h:0.5, r:0.65 });
     for (const p of visitors) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"avatar", h:1.5, r:0.36, color:avatarColor(p.avatar) });
-    if (mode === "walk" && !aboard) {
+    if (mode === "walk" && !aboard && !boarding?.pose.inside) {
       const pose = boarding?.pose;
       const normal = pose ? pose.position.clone().normalize() : state.normal;
       const base = pose ? pose.position.length() - RADIUS - PLAYER_RADIUS - 0.08 : 0;

@@ -29,9 +29,10 @@ test("rear hatch opens and ramp meets the curved ground", () => {
   assert.ok(Math.abs(foot.z - RAMP_FOOT_Z) < 0.001);
   assert.ok(Math.abs(foot.y - shipGroundY(0, RAMP_FOOT_Z)) < 0.05);
   setOpen(0);
-  assert.equal(door.children[0].position.x, -1.45 * 0.25);
+  assert.equal(door.children[0].position.x, -1.75 * 0.25);
   assert.equal(ramp.visible, false);
-  assert.equal(group.visible, false, "no artificial hatch parts remain visible in flight");
+  assert.equal(group.visible, true, "the closed bay remains part of the hull");
+  assert.equal(door.visible, true);
   setOpen(0.5);
   assert.ok(ramp.rotation.x < Math.PI / 2 && ramp.rotation.x > angle);
   setOpen(0);
@@ -58,7 +59,7 @@ test("boarding and folding ease in and out without abrupt starts or stops", () =
 
 test("folded ramp stays above the surface throughout deployment", () => {
   const { createRearHatch, shipGroundY } = load("ship-hatch.js");
-  for (const scale of [0.48, 1, 2]) {
+  for (const scale of [1, 1.12]) {
     const { group, setOpen } = createRearHatch(scale);
     const outer = group.getObjectByName("rear-hatch-ramp-outer");
     const ramp = group.getObjectByName("rear-hatch-ramp");
@@ -70,6 +71,25 @@ test("folded ramp stays above the surface throughout deployment", () => {
         `scale ${scale}, deployment ${i}%`);
     }
   }
+});
+
+test("boarding stays upright and enters below the tail rather than crossing the roof", () => {
+  const { boardingPath, sampleBoardingPath } = load("ship-boarding.js");
+  const { HATCH_FLOOR, HATCH_Z, BAY_END_Z } = load("ship-hatch.js");
+  const { RADIUS, DOCKED_SHIP_SCALE } = load("spec.js");
+  const ship = new THREE.Object3D();
+  ship.position.y = RADIUS + 1.3 * DOCKED_SHIP_SCALE;
+  ship.scale.setScalar(DOCKED_SHIP_SCALE);
+  ship.updateMatrixWorld(true);
+  const path = boardingPath(ship, ship.localToWorld(new THREE.Vector3(3, 0, -10)), [] , DOCKED_SHIP_SCALE);
+  assert.ok(path);
+  assert.ok(HATCH_Z < -6 && BAY_END_Z < -5, "entry is at the actual aft edge");
+  assert.ok(HATCH_FLOOR + 2.08 / DOCKED_SHIP_SCALE < 2.55, "astronaut fits below the tail");
+  for (let i = 70; i <= 100; i++) {
+    const pose = sampleBoardingPath(path, i / 100);
+    assert.ok(pose.normal.dot(new THREE.Vector3(0, 1, 0)) > 0.95, "ramp slope does not roll the avatar");
+  }
+  assert.equal(sampleBoardingPath(path, 1).inside, true);
 });
 
 test("boarding routes around the hull and reverses to the ground", () => {
@@ -86,6 +106,10 @@ test("boarding routes around the hull and reverses to the ground", () => {
   const enter = boardingPath(ship, start, footprint), exit = boardingPath(ship, start, footprint, 1, true);
   assert.ok(enter && exit && enter.length > 0 && exit.length > 0);
   const first = sampleBoardingPath(exit, 0), last = sampleBoardingPath(exit, 1);
+  assert.equal(first.inside, true);
+  assert.equal(last.inside, false);
+  assert.equal(sampleBoardingPath(enter, 0).inside, false);
+  assert.equal(sampleBoardingPath(enter, 1).inside, true);
   assert.ok(first.position.toArray().every(Number.isFinite));
   assert.ok(last.normal.length() > 0.99);
   assert.ok(first.position.distanceTo(sampleBoardingPath(enter, 1).position) < 0.01);

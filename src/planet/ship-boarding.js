@@ -215,25 +215,25 @@ export function boardingPath(ship, position, footprint, scale = 1, exiting = fal
   if (!ground) return null;
   const points = ground.map(normal => ({ point: normal.clone().multiplyScalar(RADIUS), normal: normal.clone() }));
   const footY = shipGroundY(0, RAMP_FOOT_Z, scale) + 0.03;
-  const slope = (HATCH_FLOOR - footY) / (HATCH_Z - RAMP_FOOT_Z);
-  const rampNormal = new Vector3(0, 1, -slope).normalize()
-    .transformDirection(ship.matrixWorld);
+  const up = new Vector3(0, 1, 0).transformDirection(ship.matrixWorld);
   const rampSteps = Math.max(2, Math.ceil(Math.abs(RAMP_FOOT_Z - HATCH_Z) * scale / 0.45));
   for (let i = 1; i <= rampSteps; i++) {
     const t = i / rampSteps;
     const z = RAMP_FOOT_Z + (HATCH_Z - RAMP_FOOT_Z) * t;
     const y = footY + (HATCH_FLOOR - footY) * t;
     const p = ship.localToWorld(new Vector3(0, y, z));
-    points.push({ point: p, normal: rampNormal.clone() });
+    points.push({ point: p, normal: up.clone() });
   }
-  const up = new Vector3(0, 1, 0).transformDirection(ship.matrixWorld);
+  const threshold = ship.localToWorld(new Vector3(0, HATCH_FLOOR, HATCH_Z + 0.28));
+  points.push({ point: threshold, normal: up.clone(), boundary: true });
   const inside = ship.localToWorld(new Vector3(0, HATCH_FLOOR, BAY_END_Z));
   points.push({ point: inside, normal: up });
   if (exiting) points.reverse();
   const lengths = [0];
   for (let i = 1; i < points.length; i++)
     lengths.push(lengths[i - 1] + points[i].point.distanceTo(points[i - 1].point));
-  return { points, lengths, length: lengths.at(-1) };
+  const boundary = lengths[points.findIndex(p => p.boundary)];
+  return { points, lengths, length: lengths.at(-1), boundary, exiting };
 }
 
 export function sampleBoardingPath(path, progress) {
@@ -245,5 +245,6 @@ export function sampleBoardingPath(path, progress) {
   const normal = a.normal.clone().lerp(b.normal, t).normalize();
   const position = a.point.clone().lerp(b.point, t).addScaledVector(normal, PLAYER_RADIUS + 0.08);
   const forward = b.point.clone().sub(a.point).projectOnPlane(normal).normalize();
-  return { position, normal, forward, speed: 2.8 };
+  return { position, normal, forward, speed: 2.8,
+    inside: path.exiting ? d <= path.boundary : d >= path.boundary };
 }

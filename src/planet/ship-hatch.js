@@ -3,10 +3,10 @@ import * as THREE from "three";
 import { RADIUS } from "./spec";
 
 const ORIGIN_HEIGHT = 1.3;
-export const HATCH_Z = -3.7;
-export const RAMP_FOOT_Z = -7.15;
-export const BAY_END_Z = -2.5;
-export const HATCH_FLOOR = 0.78;
+export const HATCH_Z = -6.15;
+export const RAMP_FOOT_Z = -8.6;
+export const BAY_END_Z = -5.55;
+export const HATCH_FLOOR = 0.35;
 
 export function shipGroundY(x, z, scale = 1) {
   return (Math.sqrt(Math.max(0, RADIUS ** 2 - (x * scale) ** 2 - (z * scale) ** 2)) - RADIUS) / scale - ORIGIN_HEIGHT;
@@ -36,13 +36,27 @@ export function createRearHatch(scale = 1) {
     parent.add(mesh);
     return mesh;
   }
-  const height = 1.05, width = 1.45, depth = BAY_END_Z - HATCH_Z;
+  const height = 2.2, width = 1.75, depth = BAY_END_Z - HATCH_Z;
   // A slim frame fits beneath the tail; the doorway remains open, not box-shaped.
   block(group, [width + 0.3, 0.14, depth], [0, HATCH_FLOOR - 0.07, HATCH_Z + depth / 2], metal);
+  block(group, [width + 0.24, 0.14, 1.55], [0, HATCH_FLOOR + height + 0.06, HATCH_Z + 0.775], armor);
+  block(group, [width, height, 0.1], [0, HATCH_FLOOR + height / 2, BAY_END_Z], dark);
   block(group, [width + 0.24, 0.12, 0.16], [0, HATCH_FLOOR + height, HATCH_Z + 0.3], armor);
   block(group, [0.08, height * 0.72, 0.035], [-width * 0.34, HATCH_FLOOR + height * 0.56, BAY_END_Z + 0.08], dark);
   block(group, [0.08, height * 0.72, 0.035], [width * 0.34, HATCH_FLOOR + height * 0.56, BAY_END_Z + 0.08], dark);
   for (const side of [-1, 1]) {
+    const profile = new THREE.Shape();
+    const outline = [[HATCH_Z, HATCH_FLOOR], [HATCH_Z, HATCH_FLOOR + height],
+      [HATCH_Z + 1.55, HATCH_FLOOR + height + 0.12], [HATCH_Z + 1.8, 1.65], [HATCH_Z + 0.65, HATCH_FLOOR]];
+    outline.forEach(([z, y], i) => i ? profile.lineTo(z, y) : profile.moveTo(z, y));
+    profile.closePath();
+    const fairing = new THREE.Mesh(new THREE.ExtrudeGeometry(profile, {
+      depth: 0.12, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 2,
+    }), armor);
+    fairing.rotation.y = -Math.PI / 2;
+    fairing.position.x = side * (width / 2 + 0.06) + 0.06;
+    fairing.castShadow = fairing.receiveShadow = true;
+    group.add(fairing);
     block(group, [0.075, height, 0.12], [side * (width / 2 + 0.06), HATCH_FLOOR + height / 2, HATCH_Z], metal);
     block(group, [0.035, 0.13, 0.4], [side * (width / 2 - 0.01), HATCH_FLOOR + height - 0.22, HATCH_Z + 0.3], light);
   }
@@ -112,7 +126,7 @@ export function createRearHatch(scale = 1) {
     ramp.rotation.x = pose.inner;
     outer.rotation.x = pose.outer;
     ramp.visible = t > 0.015;
-    group.visible = t > 0.015;
+    group.visible = true;
   }
   setOpen(0);
   return { group, setOpen };

@@ -234,7 +234,7 @@ test("landing controls keep the vessel visible and support board, disembark and 
   assert.match(scene, /function disembarkShip\(\)/);
   assert.match(scene, /function departShip\(onFinish\)/);
   assert.match(scene, /function departShip\(onFinish\)[\s\S]*dockedShip\.visible = true/);
-  assert.match(scene, /dockedShipScale = 1/);
+  assert.match(scene, /dockedShipScale = DOCKED_SHIP_SCALE/);
   assert.match(view, /aria-label="Subir a la nave"/);
   assert.match(view, /aria-label="Bajar de la nave"/);
   assert.match(view, /aria-label="Despegar"/);

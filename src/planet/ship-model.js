@@ -6,12 +6,14 @@ import { createProceduralSpacecraft } from "./procedural-ship";
 import { applyHullFinish } from "./ship-finish";
 import { loadShipInsignia } from "./ship-insignia";
 import shipOutlets from "../../lib/ship-outlets.cjs";
+import proportions from "../../lib/ship-proportions.cjs";
 import { shipFootprint } from "./ship-collision";
 import { createRearHatch } from "./ship-hatch";
 
 export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0;
-export const SHIP_VERTICAL_SCALE = 1;
+export const SHIP_VERTICAL_SCALE = proportions.height;
+export const SHIP_WIDTH_SCALE = proportions.width;
 export const SHIP_HULL_COLOR = "#c9823e";
 export { SHIP_MODEL_LENGTH };
 
@@ -101,7 +103,7 @@ function addPlumePart(parent, name, geometry, opacity) {
   return mesh;
 }
 
-function fitLandingGearToSurface(part) {
+function fitLandingGearToSurface(part, scale) {
   // Extend the feet to the spherical surface while keeping the upper joints fixed.
   const geometry = part.geometry.clone();
   const positions = geometry.getAttribute("position");
@@ -109,8 +111,8 @@ function fitLandingGearToSurface(part) {
   const point = new THREE.Vector3();
   for (let i = 0; i < positions.count; i++) {
     point.fromBufferAttribute(positions, i).applyMatrix4(part.matrixWorld);
-    const radialSquared = point.x * point.x + point.z * point.z;
-    const sag = Math.sqrt(Math.max(0, RADIUS * RADIUS - radialSquared)) - RADIUS;
+    const radialSquared = (point.x * point.x + point.z * point.z) * scale * scale;
+    const sag = (Math.sqrt(Math.max(0, RADIUS * RADIUS - radialSquared)) - RADIUS) / scale;
     const weight = 1 - THREE.MathUtils.smoothstep(
       point.y, -SHIP_SURFACE_OFFSET, -SHIP_SURFACE_OFFSET + 1,
     );
@@ -143,6 +145,7 @@ export function createTravelShip(asset, hatchScale = 1) {
   const verticalScale = new THREE.Group();
   verticalScale.name = "parchar-spacecraft-vertical-scale";
   verticalScale.scale.y = SHIP_VERTICAL_SCALE;
+  verticalScale.scale.x = SHIP_WIDTH_SCALE;
   verticalScale.add(model);
   verticalScale.updateMatrixWorld(true);
   const scaledBounds = new THREE.Box3().setFromObject(model, true);
@@ -157,8 +160,9 @@ export function createTravelShip(asset, hatchScale = 1) {
     if (/^pata(?:\b|_)/i.test(part.name)) landingGear.push(part);
     else if (/^pata(?:\b|_)/i.test(part.parent?.name || "")) landingGear.push(part);
   });
-  landingGear.forEach(fitLandingGearToSurface);
+  landingGear.forEach(part => fitLandingGearToSurface(part, hatchScale));
   ship.add(verticalScale);
+  ship.userData.visualBounds = new THREE.Box3().setFromObject(verticalScale);
   ship.userData.collisionFootprint = shipFootprint(ship);
 
   const plume = new THREE.Group();
@@ -183,13 +187,13 @@ export function createTravelShip(asset, hatchScale = 1) {
   const flames = shipOutlets.map(([x, y, z, rx, ry], index) => {
     const outlet = new THREE.Group();
     outlet.name = `ship-exhaust-outlet-${index}`;
-    outlet.position.set(x * modelScale, y * modelScale + verticalScale.position.y, z * modelScale);
+    outlet.position.set(x * modelScale * SHIP_WIDTH_SCALE, y * modelScale * SHIP_VERTICAL_SCALE + verticalScale.position.y, z * modelScale);
     const disk = new THREE.Mesh(diskGeometry, diskMaterial);
     disk.name = `ship-engine-glow-${index}`;
-    disk.scale.set(rx * modelScale, ry * modelScale, 1);
+    disk.scale.set(rx * modelScale * SHIP_WIDTH_SCALE, ry * modelScale * SHIP_VERTICAL_SCALE, 1);
     outlet.add(disk);
     const flame = new THREE.Group();
-    flame.scale.set(rx * modelScale, ry * modelScale, 3.8);
+    flame.scale.set(rx * modelScale * SHIP_WIDTH_SCALE, ry * modelScale * SHIP_VERTICAL_SCALE, 3.8);
     const outer = addPlumePart(flame, "comet-fire-tail", outerGeometry, 0.48);
     const core = addPlumePart(flame, "comet-fire-core", coreGeometry, 0.85);
     outer.scale.set(2.2, 2.2, 1);

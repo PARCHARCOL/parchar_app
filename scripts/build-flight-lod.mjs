@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { MeshoptSimplifier } from "three/addons/libs/meshopt_simplifier.module.js";
 import shipOutlets from "../lib/ship-outlets.cjs";
+import proportions from "../lib/ship-proportions.cjs";
 
 const bytes = fs.readFileSync("public/models/josidia03-cola-v2.glb");
 const asset = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
@@ -12,7 +13,7 @@ await MeshoptSimplifier.ready;
 asset.scene.updateMatrixWorld(true);
 const bounds = new THREE.Box3().setFromObject(asset.scene, true);
 const size = bounds.getSize(new THREE.Vector3());
-const scale = 12.8 / size.z, yOffset = -1.3 - bounds.min.y * scale;
+const scale = 12.8 / size.z, yOffset = -1.3 - bounds.min.y * scale * proportions.height;
 const positions = [], normals = [], colors = [], indices = [];
 const round = (n) => Math.round(n * 10000) / 10000;
 
@@ -22,7 +23,7 @@ asset.scene.traverse((part) => {
   geometry.setAttribute("position", part.geometry.getAttribute("position").clone());
   if (part.geometry.index) geometry.setIndex(part.geometry.index.clone());
   geometry.applyMatrix4(part.matrixWorld);
-  geometry.scale(scale, scale, scale);
+  geometry.scale(scale * proportions.width, scale * proportions.height, scale);
   geometry.translate(0, yOffset, 0);
   const welded = mergeVertices(geometry, 0.0001);
   const index = welded.index.array;
@@ -48,7 +49,8 @@ asset.scene.traverse((part) => {
 });
 
 const outlets = shipOutlets.map(([x, y, z, rx, ry]) =>
-  [round(x * scale), round(y * scale + yOffset), round(z * scale), round(rx * scale), round(ry * scale)]);
+  [round(x * scale * proportions.width), round(y * scale * proportions.height + yOffset), round(z * scale),
+    round(rx * scale * proportions.width), round(ry * scale * proportions.height)]);
 const output = { positions, normals, colors, indices, outlets };
 fs.writeFileSync("public/models/josidia03-flight-lod.json", JSON.stringify(output));
 console.log(`Flight LOD: ${indices.length / 3} triangles, ${positions.length / 3} vertices`);

@@ -1,7 +1,7 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RADIUS, PLAYER_RADIUS, PALETTES, SHIP_HALF_WINGSPAN, SHIP_MODEL_LENGTH } from "./spec";
+import { RADIUS, PLAYER_RADIUS, PALETTES, DOCKED_SHIP_SCALE } from "./spec";
 import {
   createLayout,
   obstaclesFor,
@@ -106,7 +106,7 @@ export async function createPlanet(
 ) {
   const small = host.clientWidth < 700,
     mobile = graphicsQuality.detectMobileGraphics(host.clientWidth),
-    dockedShipScale = 1,
+    dockedShipScale = DOCKED_SHIP_SCALE,
     reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const renderer = createCompatibleRenderer(THREE, {
     antialias: !safeGraphics,
@@ -685,7 +685,7 @@ export async function createPlanet(
   }
   function updateActors(dt, t) {
     const actor = boardingMotion?.pose || state;
-    avatar.group.visible = mode === "walk" && !shipAboard;
+    avatar.group.visible = mode === "walk" && !shipAboard && !boardingMotion?.pose.inside;
     contactShadow.visible = mode === "walk" && !shipAboard;
     contactShadow.visible = mode === "walk" && !shipAboard && !boardingMotion;
     contactShadow.position.copy(state.normal).multiplyScalar(RADIUS + 0.045);
@@ -740,9 +740,10 @@ export async function createPlanet(
         const right = new THREE.Vector3().crossVectors(shipNormal, direction).normalize();
         const up = new THREE.Vector3().crossVectors(direction, right).normalize();
         const points = [];
-        for (const x of [-SHIP_HALF_WINGSPAN, SHIP_HALF_WINGSPAN])
-          for (const y of [-1.3, 3.4])
-            for (const z of [-SHIP_MODEL_LENGTH / 2, SHIP_MODEL_LENGTH / 2])
+        const bounds = dockedShip.userData.visualBounds;
+        for (const x of [bounds.min.x, bounds.max.x])
+          for (const y of [bounds.min.y, bounds.max.y])
+            for (const z of [bounds.min.z, bounds.max.z])
               points.push(dockedShip.localToWorld(new THREE.Vector3(x, y, z)));
         points.push(dockedShip.localToWorld(new THREE.Vector3(0, shipGroundY(0, RAMP_FOOT_Z, dockedShipScale), RAMP_FOOT_Z)),
           pose.position, pose.position.clone().addScaledVector(pose.normal, 1.6));
