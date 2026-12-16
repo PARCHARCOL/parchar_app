@@ -991,12 +991,14 @@ export function makeCompanion() {
   catTail.rotation.y = Math.PI / 2;
   const dogParts = group.children.filter((part) => part !== cat);
   let kind = "dog",
-    detailedDog = null;
+    detailedDog = null,
+    animateDog = null;
   return {
     group,
-    setDogModel(model) {
+    setDogModel(model, motion) {
       if (!model?.isObject3D || detailedDog) return false;
       detailedDog = model;
+      animateDog = motion;
       detailedDog.visible = kind === "dog";
       group.add(detailedDog);
       dogParts.forEach((part) => {
@@ -1015,12 +1017,15 @@ export function makeCompanion() {
       if (detailedDog) detailedDog.visible = value === "dog";
       group.userData.pet = value;
     },
-    animate: (t) => {
+    animate: (t, speed = 0, dt = 1 / 30, reduced = false) => {
       if (kind === "cat") {
         catTail.rotation.z = Math.sin(t * 1.5) * 0.12;
         return;
       }
-      if (detailedDog) return;
+      if (detailedDog) {
+        animateDog?.(t, speed, dt, reduced);
+        return;
+      }
       tail.rotation.z = Math.sin(t * 2) * 0.25;
       tip.scale.setScalar(1 + Math.sin(t * 1.3) * 0.03);
     },

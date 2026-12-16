@@ -36,7 +36,7 @@ test("the realistic dog upgrades the planet companion lazily with a procedural f
   assert.match(runtime, /loadAsync\("\/models\/parchar-german-shepherd\.glb"\)/);
   assert.match(scene, /loadGermanShepherdAsset\(\)[\s\S]*?installGermanShepherd\(pet, asset\)/);
   assert.match(models, /if \(detailedDog\) detailedDog\.visible = value === "dog"/);
-  assert.match(worker, /parchar-shell-v329/);
+  assert.match(worker, /parchar-shell-v330/);
   assert.doesNotMatch(worker, /models\/parchar-german-shepherd\.glb/);
-  assert.match(html, /planet\.bundle\.js\?v=100/);
+  assert.match(html, /planet\.bundle\.js\?v=101/);
 });

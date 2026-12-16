@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinnedModel } from "three/addons/utils/SkeletonUtils.js";
+import { createShepherdMotion } from "./shepherd-motion.js";
 
 let shepherdAssetPromise;
 
@@ -36,5 +37,10 @@ export function installGermanShepherd(companion, asset) {
     object.castShadow = object.receiveShadow = true;
   });
 
-  return companion.setDogModel(model);
+  const animate = createShepherdMotion(model),
+    facing = new THREE.Group();
+  // The imported rig faces +Z; companions in the scene face -Z.
+  facing.rotation.y = Math.PI;
+  facing.add(model);
+  return companion.setDogModel(facing, animate);
 }

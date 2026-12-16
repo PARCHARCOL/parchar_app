@@ -310,8 +310,12 @@ export async function createPlanet(
     touches = new Map(),
     q = new THREE.Quaternion(),
     basis = new THREE.Matrix4(),
+    petPrevious = new THREE.Vector3(),
+    petHeading = new THREE.Vector3(),
+    petRotation = new THREE.Quaternion(),
     zero = new THREE.Vector3();
   let mode = landed ? "walk" : "orbit",
+    petFacingReady = false,
     frontView = false,
     savedWalkView = null,
     chatElement = null,
@@ -689,14 +693,23 @@ export async function createPlanet(
         .addScaledVector(side, -0.11)
         .normalize(),
       petTarget = petNormal.multiplyScalar(RADIUS + 0.01);
-    pet.group.position.lerp(petTarget, 1 - Math.exp(-dt * 4));
+    petPrevious.copy(pet.group.position);
+    if (!petFacingReady) pet.group.position.copy(petTarget);
+    else pet.group.position.lerp(petTarget, 1 - Math.exp(-dt * 4));
     if (pet.group.position.length() < RADIUS - 0.1)
       pet.group.position.copy(petTarget);
     pet.group.position.setLength(RADIUS + 0.01);
     const up = pet.group.position.clone().normalize();
-    basis.lookAt(zero, state.forward, up);
-    pet.group.quaternion.setFromRotationMatrix(basis);
-    pet.animate(reduced ? 0 : t);
+    petHeading.subVectors(pet.group.position, petPrevious).projectOnPlane(up);
+    const petSpeed = petFacingReady && dt > 0 ? Math.min(5, petHeading.length() / dt) : 0;
+    if (petSpeed < 0.12) petHeading.copy(state.forward).projectOnPlane(up);
+    petHeading.normalize();
+    basis.lookAt(zero, petHeading, up);
+    petRotation.setFromRotationMatrix(basis);
+    if (petFacingReady) pet.group.quaternion.slerp(petRotation, 1 - Math.exp(-dt * 8));
+    else pet.group.quaternion.copy(petRotation);
+    petFacingReady = true;
+    pet.animate(t, petSpeed, dt, reduced);
   }
   function walkCamera() {
     if (boardingMotion && dockedShip) {
