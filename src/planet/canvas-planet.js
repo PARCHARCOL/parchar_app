@@ -4,6 +4,7 @@ import { createLayout, chooseLandingNormal, obstaclesFor, landingShipObstacle } 
 import { createWalker } from "./physics";
 import { RADIUS, PLAYER_RADIUS, PALETTES } from "./spec";
 import { boardingPath, sampleBoardingPath } from "./ship-boarding";
+import { HATCH_Z, HATCH_FLOOR, RAMP_FOOT_Z } from "./ship-hatch";
 import { BIOMES } from "./worlds";
 import { CARE_TASKS } from "./care-actions";
 
@@ -84,11 +85,12 @@ export function createCanvasPlanet(host, options) {
       camera.up.set(0, 1, 0);
       camera.lookAt(0, 0, 0);
     } else {
-      const side = new Vector3().crossVectors(state.forward, state.normal).normalize();
-      camera.position.copy(surface(state.normal, 1.5 + distance * 0.31))
-        .addScaledVector(state.forward, (front ? 1 : -1) * distance * 0.88);
-      camera.up.copy(state.normal);
-      camera.lookAt(surface(state.normal, 0.9).addScaledVector(state.forward, front ? 0 : 0.7)
+      const actor = boarding?.pose || state;
+      const side = new Vector3().crossVectors(actor.forward, actor.normal).normalize();
+      camera.position.copy(actor.position).addScaledVector(actor.normal, 1.1 + distance * 0.31)
+        .addScaledVector(actor.forward, (front && !boarding ? 1 : -1) * distance * 0.88);
+      camera.up.copy(actor.normal);
+      camera.lookAt(actor.position.clone().addScaledVector(actor.normal, 0.4).addScaledVector(actor.forward, front ? 0 : 0.7)
         .addScaledVector(side, 0));
     }
     camera.updateMatrixWorld();
@@ -169,17 +171,18 @@ export function createCanvasPlanet(host, options) {
       ctx.fillStyle = "#644a38"; ctx.fillRect(p.x-r*0.23,p.y-h*0.6,r*0.46,h*0.6);
     } else if (type === "ship") {
       if (p.z < 4) return;
-      const forward = new Vector3(0, 0, -1).projectOnPlane(n).normalize();
+      const forward = new Vector3(0, 0, 1).applyQuaternion(canvasShip.quaternion).projectOnPlane(n).normalize();
       const side = new Vector3().crossVectors(n, forward).normalize();
-      const point = (x, y, h) => project(surface(n, h).addScaledVector(side, x).addScaledVector(forward, y));
+      const point = (x, y, h) => project(surface(n, h + (item.base || 0)).addScaledVector(side, x).addScaledVector(forward, y));
       const shape = (coords, fill) => polygon(coords.map(([x,y,h]) => point(x,y,h)), fill, "#79502e");
       shape([[-0.8,2.9,0.6],[-1.6,0,0.9],[-4,-0.8,0.8],[-4,-1.7,0.8],[-1.1,-1.2,1.1],[1.1,-1.2,1.1],[4,-1.7,0.8],[4,-0.8,0.8],[1.6,0,0.9],[0.8,2.9,0.6]], "#c88a4b");
       shape([[-0.8,2.9,0.6],[-1,0.1,1.3],[-0.7,-2,1.4],[0.7,-2,1.4],[1,0.1,1.3],[0.8,2.9,0.6]], "#d49a56");
       shape([[-0.55,2.35,0.9],[-0.68,0.6,1.4],[0.68,0.6,1.4],[0.55,2.35,0.9]], "#303c32");
-      shape([[-0.34,-2.65,0.5],[0.34,-2.65,0.5],[0.34,-2.65,1.35],[-0.34,-2.65,1.35]], "#343a3c");
       if (hatchOpen > 0.02) {
-        const end = -2.65 - hatchOpen * 2.45, h = 0.5 * (1 - hatchOpen) + 0.06 * hatchOpen;
-        shape([[-0.34,-2.65,0.5],[0.34,-2.65,0.5],[0.34,end,h],[-0.34,end,h]], "#697174");
+        const hinge = HATCH_Z * dockScale, floor = (1.3 + HATCH_FLOOR) * dockScale;
+        const end = hinge + (RAMP_FOOT_Z - HATCH_Z) * dockScale * hatchOpen;
+        const h = floor * (1 - hatchOpen) + 0.06 * hatchOpen;
+        shape([[-0.34,hinge,floor],[0.34,hinge,floor],[0.30,end,h],[-0.30,end,h]], "#697174");
       }
     } else if (type === "post") {
       polygon([{ x:top.x,y:top.y-r }, { x:top.x+r,y:top.y }, { x:top.x,y:top.y+r }, { x:top.x-r,y:top.y }], "#ffd66e", "#936d30");
@@ -212,16 +215,8 @@ export function createCanvasPlanet(host, options) {
   }
   function beginBoarding(exiting) {
     if (!dock || boarding || departure || aboard !== exiting) return false;
-    if (!exiting && dock.distanceTo(state.normal) * RADIUS > 4.2) {
-      if (!walker.locate(dock.toArray(), 0.3)) return false;
-      state = walker.step(1 / 60, { x: 0, y: 0 }, false);
-    }
     const footprint = [{ x: 0, z: 0, halfX: 4, halfZ: 6.2 }];
-    let path = boardingPath(canvasShip, state.position, footprint, dockScale, exiting);
-    if (!path && !exiting && walker.locate(dock.toArray(), 0.3)) {
-      state = walker.step(1 / 60, { x: 0, y: 0 }, false);
-      path = boardingPath(canvasShip, state.position, footprint, dockScale, false);
-    }
+    const path = boardingPath(canvasShip, state.position, footprint, dockScale, exiting, obstaclesFor(layout));
     if (!path) return false;
     aboard = false;
     front = false;
@@ -243,6 +238,11 @@ export function createCanvasPlanet(host, options) {
       color:(biome.leaves || ["#619449"])[t.variant % (biome.leaves?.length || 1)] }));
     for (const l of layout.landmarks) objects.push({ normal:l.normal, type:({casa:"house",fuente:"water"})[l.id] || "garden", h:2, r:l.id === "casa" ? 1.65 : 1.2 });
     if (dock && !aboard && !departure) objects.push({ normal:dock, type:"ship", h:1.5, r:3.1 });
+    if (dock && departure) {
+      const t = Math.min(1, (performance.now() - departure.start) / 2800);
+      const normal = dock.clone().addScaledVector(new Vector3(0, 0, 1).applyQuaternion(canvasShip.quaternion), t * 0.6).normalize();
+      objects.push({ normal, type:"ship", h:1.5, r:3.1, base:t * t * 32 });
+    }
     for (const p of posts) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"post", h:1, r:0.24, id:p.id });
     for (const p of sites) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:p.kind === "water" ? "water" : "garden", h:0.5, r:0.65 });
     for (const p of visitors) if (valid(p.normal)) objects.push({ normal:vec(p.normal), type:"avatar", h:1.5, r:0.36, color:avatarColor(p.avatar) });
@@ -298,6 +298,7 @@ export function createCanvasPlanet(host, options) {
       care.progress(p); host.dataset.careProgress = p.toFixed(2);
       if (p === 1) { const action = care; care = null; action.resolve({ kind:action.kind }); }
     }
+    if (departure) dirty = true;
     if (departure && now - departure.start >= 2800) {
       const done = departure.done; departure = null; host.dataset.shipPhase = "departed"; done?.();
     }

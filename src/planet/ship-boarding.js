@@ -1,6 +1,6 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import { Vector3 } from "three";
-import { PLAYER_RADIUS } from "./spec";
+import { PLAYER_RADIUS, RADIUS } from "./spec";
 import { HATCH_Z, RAMP_FOOT_Z, BAY_END_Z, HATCH_FLOOR, shipGroundY } from "./ship-hatch";
 
 // Find a ground route around the hull rather than sending the avatar through it.
@@ -9,8 +9,13 @@ export function routeToRamp(start, footprint, scale = 1) {
   const goal = { x: 0, z: RAMP_FOOT_Z };
   const blocked = (p) => footprint.some((r) =>
     Math.abs(p.x - r.x) < r.halfX + margin && Math.abs(p.z - r.z) < r.halfZ + margin);
+  const contains = (r, p) => Math.abs(p.x - r.x) < r.halfX + margin &&
+    Math.abs(p.z - r.z) < r.halfZ + margin;
   function clear(a, b) {
     return !footprint.some((r) => {
+      // Physics can leave the player just inside the conservative hull bounds.
+      // Permit the first segment to leave those bounds, not cross other solids.
+      if (a === start && contains(r, start) && !contains(r, b)) return false;
       let lo = 0, hi = 1;
       for (const [axis, center, half] of [["x", r.x, r.halfX], ["z", r.z, r.halfZ]]) {
         const d = b[axis] - a[axis], min = center - half - margin, max = center + half + margin;
@@ -28,6 +33,20 @@ export function routeToRamp(start, footprint, scale = 1) {
   const key = (x, z) => x + ":" + z;
   const open = [{ ...start, id: "start", cost: 0, score: 0, parent: null }];
   const best = new Map([["start", 0]]);
+  if (blocked(start)) {
+    const parent = open[0];
+    for (const radius of [step, step * 2, step * 4, step * 8, step * 16]) {
+      for (let i = 0; i < 16; i++) {
+        const angle = i * Math.PI / 8;
+        const next = { x: start.x + Math.cos(angle) * radius, z: start.z + Math.sin(angle) * radius };
+        if (blocked(next) || !clear(start, next)) continue;
+        const id = key(Math.round(next.x / step), Math.round(next.z / step));
+        const score = radius + Math.hypot(next.x - goal.x, next.z - goal.z);
+        open.push({ ...next, id, cost: radius, score, parent });
+        best.set(id, radius);
+      }
+    }
+  }
   const limit = Math.max(12 / scale, Math.abs(start.x) + 2, Math.abs(start.z) + 2);
   while (open.length) {
     open.sort((a, b) => b.score - a.score);
@@ -51,29 +70,128 @@ export function routeToRamp(start, footprint, scale = 1) {
   return null;
 }
 
-export function boardingPath(ship, position, footprint, scale = 1, exiting = false) {
-  ship.updateMatrixWorld(true);
-  const local = ship.worldToLocal(position.clone());
-  const ground = exiting ? [{ x: 0, z: RAMP_FOOT_Z }] :
-    routeToRamp({ x: local.x, z: local.z }, footprint, scale);
-  if (!ground) return null;
-  const sampled = [ground[0]];
-  for (let i = 1; i < ground.length; i++) {
-    const a = ground[i - 1], b = ground[i];
-    const count = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * scale / 0.6));
-    for (let j = 1; j <= count; j++) {
-      const t = j / count;
-      sampled.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+// Long approaches follow great-circle arcs. A small visibility graph routes
+// around trees, buildings and the ship before the local hull route takes over.
+function sphericalRoute(start, goal, caps) {
+  const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.dot(b))));
+  function clear(a, b) {
+    const axis = new Vector3().crossVectors(a, b);
+    if (axis.lengthSq() < 1e-12) return angle(a, b) < 1e-5;
+    axis.normalize();
+    for (const cap of caps) {
+      let closest = Math.max(a.dot(cap.normal), b.dot(cap.normal));
+      const p = cap.normal.clone().addScaledVector(axis, -cap.normal.dot(axis));
+      if (p.lengthSq() > 1e-12) {
+        p.normalize();
+        if (new Vector3().crossVectors(a, p).dot(axis) >= -1e-8 &&
+            new Vector3().crossVectors(p, b).dot(axis) >= -1e-8) {
+          closest = Math.max(closest, p.dot(cap.normal));
+        }
+      }
+      if (closest > Math.cos(cap.angle) + 1e-8) return false;
+    }
+    return true;
+  }
+  if (clear(start, goal)) return [start, goal];
+  const nodes = [start, goal];
+  for (const cap of caps) {
+    const tangent = new Vector3(1, 0, 0).projectOnPlane(cap.normal);
+    if (tangent.lengthSq() < 0.01) tangent.set(0, 0, 1).projectOnPlane(cap.normal);
+    tangent.normalize();
+    const radius = cap.angle * 1.2 + 0.015;
+    for (let i = 0; i < 12; i++) {
+      const side = tangent.clone().applyAxisAngle(cap.normal, i * Math.PI / 6);
+      nodes.push(cap.normal.clone().multiplyScalar(Math.cos(radius)).addScaledVector(side, Math.sin(radius)));
     }
   }
-  const points = sampled.map(({ x, z }) => {
-    const p = ship.localToWorld(new Vector3(x, shipGroundY(x, z, scale), z));
-    return { point: p, normal: p.clone().normalize() };
-  });
-  const hingeY = HATCH_FLOOR - 0.06;
+  const costs = new Array(nodes.length).fill(Infinity), parents = new Array(nodes.length).fill(-1);
+  const visited = new Set();
+  costs[0] = 0;
+  while (visited.size < nodes.length) {
+    let current = -1, best = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const score = costs[i] + angle(nodes[i], goal);
+      if (!visited.has(i) && score < best) { best = score; current = i; }
+    }
+    if (current < 0) return null;
+    if (current === 1) {
+      const route = [];
+      for (let i = current; i >= 0; i = parents[i]) route.push(nodes[i]);
+      return route.reverse();
+    }
+    visited.add(current);
+    for (let i = 0; i < nodes.length; i++) {
+      if (visited.has(i)) continue;
+      const cost = costs[current] + angle(nodes[current], nodes[i]);
+      if (cost < costs[i] && clear(nodes[current], nodes[i])) {
+        costs[i] = cost;
+        parents[i] = current;
+      }
+    }
+  }
+  return null;
+}
+
+function groundApproach(ship, position, footprint, scale, obstacles) {
+  const local = ship.worldToLocal(position.clone());
+  const shipNormal = ship.getWorldPosition(new Vector3()).normalize();
+  const start = position.clone().normalize();
+  const goal = ship.localToWorld(new Vector3(0, shipGroundY(0, RAMP_FOOT_Z, scale), RAMP_FOOT_Z)).normalize();
+  const circles = obstacles.map(o => ({
+    normal: new Vector3(...o.normal).normalize(),
+    radius: o.radius || Math.hypot(o.half?.[0] || 0, o.half?.[2] || 0),
+  }));
+  if (start.dot(shipNormal) > 0.72) {
+    const nearby = circles.filter(c => c.normal.dot(shipNormal) > 0.5).map(c => {
+      const p = ship.worldToLocal(c.normal.clone().multiplyScalar(RADIUS));
+      return { x: p.x, z: p.z, halfX: c.radius / scale, halfZ: c.radius / scale };
+    });
+    const route = routeToRamp({ x: local.x, z: local.z }, [...footprint, ...nearby], scale);
+    if (route) {
+      const normals = [];
+      for (let i = 0; i < route.length; i++) {
+        const a = route[Math.max(0, i - 1)], b = route[i];
+        const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) * scale / 0.5));
+        for (let j = 1; j <= steps; j++) {
+          const t = j / steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+          normals.push(ship.localToWorld(new Vector3(x, shipGroundY(x, z, scale), z)).normalize());
+        }
+      }
+      normals[0] = start;
+      return normals;
+    }
+  }
+  const hullRadius = Math.max(0, ...footprint.map(r =>
+    Math.hypot(Math.abs(r.x) + r.halfX, Math.abs(r.z) + r.halfZ))) * scale + 0.6;
+  const caps = circles.map(c => ({
+    normal: c.normal, angle: 2 * Math.asin(Math.min(0.99, (c.radius + 0.7) / (2 * RADIUS))),
+  }));
+  caps.push({ normal: shipNormal, angle: Math.asin(Math.min(0.98, hullRadius / RADIUS)) });
+  const route = sphericalRoute(start, goal, caps);
+  if (!route) return null;
+  const normals = [start];
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1], b = route[i], theta = a.angleTo(b);
+    const steps = Math.max(1, Math.ceil(theta * RADIUS / 0.5));
+    for (let j = 1; j <= steps; j++) {
+      const t = j / steps;
+      const p = a.clone().multiplyScalar(Math.sin((1 - t) * theta))
+        .addScaledVector(b, Math.sin(t * theta)).normalize();
+      normals.push(p);
+    }
+  }
+  return normals;
+}
+
+export function boardingPath(ship, position, footprint, scale = 1, exiting = false, obstacles = []) {
+  ship.updateMatrixWorld(true);
+  const goal = ship.localToWorld(new Vector3(0, shipGroundY(0, RAMP_FOOT_Z, scale), RAMP_FOOT_Z)).normalize();
+  const ground = exiting ? [goal] : groundApproach(ship, position, footprint, scale, obstacles);
+  if (!ground) return null;
+  const points = ground.map(normal => ({ point: normal.clone().multiplyScalar(RADIUS), normal: normal.clone() }));
   const footY = shipGroundY(0, RAMP_FOOT_Z, scale) + 0.03;
-  const rampAngle = Math.atan2(footY - hingeY, RAMP_FOOT_Z - (HATCH_Z - 0.05));
-  const rampNormal = new Vector3(0, Math.cos(rampAngle), Math.sin(rampAngle))
+  const slope = (HATCH_FLOOR - footY) / (HATCH_Z - RAMP_FOOT_Z);
+  const rampNormal = new Vector3(0, 1, -slope).normalize()
     .transformDirection(ship.matrixWorld);
   const rampSteps = Math.max(2, Math.ceil(Math.abs(RAMP_FOOT_Z - HATCH_Z) * scale / 0.45));
   for (let i = 1; i <= rampSteps; i++) {

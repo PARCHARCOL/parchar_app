@@ -463,7 +463,7 @@ export default function PlanetView({ world, landed = false, onExit, onNavigate }
   };
   const boardShip = () => {
     release();
-    if (!engine.current?.boardShip()) setShipNotice("No pudimos iniciar el embarque. Acércate a la nave e intenta de nuevo.");
+    if (!engine.current?.boardShip()) setShipNotice("No se pudo preparar el embarque. Intenta de nuevo.");
   };
   const takeOff = () => {
     setDeparting(true);
