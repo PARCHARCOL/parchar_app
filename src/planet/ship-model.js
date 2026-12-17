@@ -28,7 +28,7 @@ let shipAssetPromise;
 export function loadTravelShipAsset() {
   if (!shipAssetPromise) {
     shipAssetPromise = new GLTFLoader()
-      .loadAsync("/models/josidia03-cola-v2.glb")
+      .loadAsync("/models/josidia03-exterior-v4.glb")
       .then(async (asset) => {
         applyHullFinish(asset.scene);
         try {

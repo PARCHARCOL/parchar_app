@@ -31,10 +31,22 @@ test("JOSIDIA attribution keeps the pre-commit interpreter line first", () => {
 
 async function loadJosidiaShip() {
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-  const bytes = fs.readFileSync(path.join(__dirname, "../public/models/josidia03-cola-v2.glb"));
+  const bytes = fs.readFileSync(path.join(__dirname, "../public/models/josidia03-exterior-v4.glb"));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   return new GLTFLoader().parseAsync(buffer, "");
 }
+
+test("the exterior revision includes separate glazing, intake lips and panel joints", async () => {
+  const { scene } = await loadJosidiaShip();
+  const meshes = [];
+  scene.traverse(part => { if (part.isMesh) meshes.push(part); });
+  for (const name of ["Naranja | placas", "Juntas de blindaje", "Titanio claro | borde"]) {
+    const part = meshes.find(mesh => mesh.material?.name === `Exterior v4 | ${name}`);
+    assert.ok(part?.isMesh, name);
+    assert.ok(part.geometry.getAttribute("position").count > 0);
+  }
+  assert.ok(meshes.some(mesh => /vidrio blindado oliva/i.test(mesh.material?.name)));
+});
 
 test("industrial finish uses the reference palette on the detailed ship and flight LOD", async () => {
   const THREE = require("three");
@@ -54,7 +66,7 @@ test("industrial finish uses the reference palette on the detailed ship and flig
   assert.equal(hull.roughness, 0.40);
   assert.equal(joint.color.getHexString(), "262320");
   assert.equal(metal.color.getHexString(), "8e9399");
-  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-pbr-v4.json"), "utf8"));
+  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-exterior-v5.json"), "utf8"));
   const color = new THREE.Color(palette.hull);
   assert.ok(lod.colors.some((r, i) => i % 3 === 0 && Math.abs(r - color.r) < 0.0001 &&
     Math.abs(lod.colors[i + 1] - color.g) < 0.0001 && Math.abs(lod.colors[i + 2] - color.b) < 0.0001));
@@ -71,7 +83,7 @@ test("ship proportions stay close to the blueprint without stretching the cabin"
 });
 
 test("the shared flight LOD preserves the ship and its four outlets within a bounded budget", () => {
-  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-pbr-v4.json"), "utf8"));
+  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-exterior-v5.json"), "utf8"));
   assert.equal(lod.positions.length, lod.normals.length);
   assert.equal(lod.positions.length, lod.colors.length);
   assert.ok(lod.indices.length / 3 < 10000);
@@ -160,7 +172,7 @@ test("the active ship uses the versioned model and preserves its proportions", a
   assert.ok(original.z > original.x);
   const source = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8");
   assert.match(source, /GLTFLoader/);
-  assert.match(source, /josidia03-cola-v2\.glb/);
+  assert.match(source, /josidia03-exterior-v4\.glb/);
   assert.match(source, /createProceduralSpacecraft/);
   assert.match(fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"), /loadTravelShipAsset\(renderer\)/);
 });
