@@ -8,7 +8,7 @@ import shipOutlets from "../lib/ship-outlets.cjs";
 import proportions from "../lib/ship-proportions.cjs";
 import palette from "../lib/ship-palette.cjs";
 
-const bytes = fs.readFileSync("public/models/josidia03-cabin-v5.glb");
+const bytes = fs.readFileSync("public/models/josidia03-forebody-v6.glb");
 const asset = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
 await MeshoptSimplifier.ready;
 asset.scene.updateMatrixWorld(true);
@@ -54,5 +54,5 @@ const outlets = shipOutlets.map(([x, y, z, rx, ry]) =>
   [round(x * scale * proportions.width), round(y * scale * proportions.height + yOffset), round(z * scale),
     round(rx * scale * proportions.width), round(ry * scale * proportions.height)]);
 const output = { positions, normals, colors, indices, outlets };
-fs.writeFileSync("public/models/josidia03-flight-lod-cabin-v6.json", JSON.stringify(output));
+fs.writeFileSync("public/models/josidia03-flight-lod-forebody-v7.json", JSON.stringify(output));
 console.log(`Flight LOD: ${indices.length / 3} triangles, ${positions.length / 3} vertices`);

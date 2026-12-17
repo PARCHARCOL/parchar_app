@@ -31,7 +31,7 @@ test("JOSIDIA attribution keeps the pre-commit interpreter line first", () => {
 
 async function loadJosidiaShip() {
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-  const bytes = fs.readFileSync(path.join(__dirname, "../public/models/josidia03-cabin-v5.glb"));
+  const bytes = fs.readFileSync(path.join(__dirname, "../public/models/josidia03-forebody-v6.glb"));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   return new GLTFLoader().parseAsync(buffer, "");
 }
@@ -45,21 +45,22 @@ test("the exterior revision includes separate glazing, intake lips and panel joi
     assert.ok(part?.isMesh, name);
     assert.ok(part.geometry.getAttribute("position").count > 0);
   }
-  assert.ok(meshes.some(mesh => /vidrio blindado oliva/i.test(mesh.material?.name)));
+  assert.ok(meshes.some(mesh => /cristal ahumado/i.test(mesh.material?.name)));
 });
 
-test("the rebuilt cabin has a continuous hull, framed glass and a ventral fairing", async () => {
+test("the integrated forebody has framed glass, upper intakes and a closed nose", async () => {
   const THREE = require("three"), { scene } = await loadJosidiaShip();
-  const cabin = scene.getObjectByName("Cabina_reconstruida_por_secciones");
+  const cabin = scene.getObjectByName("Proa_|_superficie_integrada");
   assert.ok(cabin);
   const parts = [];
   cabin.traverse(part => { if (part.isMesh) parts.push(part); });
   assert.ok(parts.length >= 10);
-  assert.ok(parts.some(part => /vidrio blindado oliva/i.test(part.material.name)));
-  assert.ok(parts.some(part => /marco grafito/i.test(part.material.name)));
+  assert.ok(parts.some(part => /cristal ahumado/i.test(part.material.name)));
+  assert.ok(parts.some(part => /marco metalico/i.test(part.material.name)));
+  assert.ok(parts.some(part => /Entradas \| interior/i.test(part.material.name)));
   const bounds = new THREE.Box3().setFromObject(cabin, true);
   assert.ok(bounds.min.z < 4.9 && bounds.max.z > 9.0);
-  assert.ok(bounds.min.y < -0.7, "the fairing reaches the front landing strut");
+  assert.ok(bounds.min.y < -0.1, "the forebody extends below the cockpit");
 });
 
 test("industrial finish uses the reference palette on the detailed ship and flight LOD", async () => {
@@ -80,7 +81,7 @@ test("industrial finish uses the reference palette on the detailed ship and flig
   assert.equal(hull.roughness, 0.40);
   assert.equal(joint.color.getHexString(), "262320");
   assert.equal(metal.color.getHexString(), "8e9399");
-  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-cabin-v6.json"), "utf8"));
+  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-forebody-v7.json"), "utf8"));
   const color = new THREE.Color(palette.hull);
   assert.ok(lod.colors.some((r, i) => i % 3 === 0 && Math.abs(r - color.r) < 0.0001 &&
     Math.abs(lod.colors[i + 1] - color.g) < 0.0001 && Math.abs(lod.colors[i + 2] - color.b) < 0.0001));
@@ -97,7 +98,7 @@ test("ship proportions stay close to the blueprint without stretching the cabin"
 });
 
 test("the shared flight LOD preserves the ship and its four outlets within a bounded budget", () => {
-  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-cabin-v6.json"), "utf8"));
+  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-forebody-v7.json"), "utf8"));
   assert.equal(lod.positions.length, lod.normals.length);
   assert.equal(lod.positions.length, lod.colors.length);
   assert.ok(lod.indices.length / 3 < 10000);
@@ -131,7 +132,7 @@ test("the active JOSIDIA03 model loads with PBR glass, hull and retractable gear
   const model = ship.getObjectByName("parchar-spacecraft-josidia03");
   const materials = [];
   model.traverse(part => { if (part.material) materials.push(part.material); });
-  assert.ok(materials.some(m => /vidrio blindado oliva/i.test(m.name) && m.roughness < 0.2));
+  assert.ok(materials.some(m => /cristal ahumado/i.test(m.name) && m.roughness < 0.25));
   assert.ok(materials.some(m => /blindaje ceramico/i.test(m.name) && m.metalness > 0.2));
   const bounds = new THREE.Box3().setFromObject(model);
   const size = bounds.getSize(new THREE.Vector3());
@@ -186,7 +187,7 @@ test("the active ship uses the versioned model and preserves its proportions", a
   assert.ok(original.z > original.x);
   const source = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8");
   assert.match(source, /GLTFLoader/);
-  assert.match(source, /josidia03-cabin-v5\.glb/);
+  assert.match(source, /josidia03-forebody-v6\.glb/);
   assert.match(source, /createProceduralSpacecraft/);
   assert.match(fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"), /loadTravelShipAsset\(renderer\)/);
 });
