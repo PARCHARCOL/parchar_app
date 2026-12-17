@@ -7,6 +7,7 @@ import { applyHullFinish } from "./ship-finish";
 import { loadShipInsignia } from "./ship-insignia";
 import shipOutlets from "../../lib/ship-outlets.cjs";
 import proportions from "../../lib/ship-proportions.cjs";
+import palette from "../../lib/ship-palette.cjs";
 import { shipFootprint } from "./ship-collision";
 import { createRearHatch } from "./ship-hatch";
 
@@ -14,7 +15,7 @@ export const SHIP_SURFACE_OFFSET = 1.3;
 export const SHIP_NOSE_PITCH = 0;
 export const SHIP_VERTICAL_SCALE = proportions.height;
 export const SHIP_WIDTH_SCALE = proportions.width;
-export const SHIP_HULL_COLOR = "#c9823e";
+export const SHIP_HULL_COLOR = palette.hull;
 export { SHIP_MODEL_LENGTH };
 
 const SHIP_LOCAL_PITCH = new THREE.Quaternion().setFromAxisAngle(

@@ -25,7 +25,7 @@ export function createFlightShips(scene) {
     }
     if (lod || lodLoading || performance.now() < retryAt) return;
     lodLoading = true;
-    fetch("/models/josidia03-flight-lod.json?v=2").then((response) => {
+    fetch("/models/josidia03-flight-lod-pbr-v4.json").then((response) => {
       if (!response.ok) throw new Error("Flight LOD unavailable");
       return response.json();
     }).then((data) => {

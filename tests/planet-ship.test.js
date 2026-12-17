@@ -36,8 +36,42 @@ async function loadJosidiaShip() {
   return new GLTFLoader().parseAsync(buffer, "");
 }
 
+test("industrial finish uses the reference palette on the detailed ship and flight LOD", async () => {
+  const THREE = require("three");
+  const palette = require("../lib/ship-palette.cjs");
+  const { applyHullFinish } = loadModule("ship-finish.js");
+  const asset = await loadJosidiaShip();
+  applyHullFinish(asset.scene);
+  const materials = new Map();
+  asset.scene.traverse(part => {
+    if (part.isMesh) for (const mat of [].concat(part.material)) materials.set(mat.name, mat);
+  });
+  const find = pattern => [...materials.values()].find(mat => pattern.test(mat.name));
+  const hull = find(/Naranja \| blindaje ceramico/i);
+  const joint = find(/Juntas de blindaje/i);
+  const metal = find(/Titanio claro/i);
+  assert.equal(hull.color.getHexString(), "d89648");
+  assert.equal(hull.roughness, 0.40);
+  assert.equal(joint.color.getHexString(), "262320");
+  assert.equal(metal.color.getHexString(), "8e9399");
+  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-pbr-v4.json"), "utf8"));
+  const color = new THREE.Color(palette.hull);
+  assert.ok(lod.colors.some((r, i) => i % 3 === 0 && Math.abs(r - color.r) < 0.0001 &&
+    Math.abs(lod.colors[i + 1] - color.g) < 0.0001 && Math.abs(lod.colors[i + 2] - color.b) < 0.0001));
+});
+
+test("ship proportions stay close to the blueprint without stretching the cabin", async () => {
+  const THREE = require("three");
+  const proportions = require("../lib/ship-proportions.cjs");
+  const asset = await loadJosidiaShip();
+  const size = new THREE.Box3().setFromObject(asset.scene, true).getSize(new THREE.Vector3());
+  assert.ok(Math.abs(size.x * proportions.width / size.z - 14.8 / 18.4) < 0.03);
+  assert.ok(Math.abs(size.y * proportions.height / size.z - 5.6 / 18.4) < 0.02);
+  assert.ok(Math.abs(proportions.width - proportions.height) < 0.001);
+});
+
 test("the shared flight LOD preserves the ship and its four outlets within a bounded budget", () => {
-  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod.json"), "utf8"));
+  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-pbr-v4.json"), "utf8"));
   assert.equal(lod.positions.length, lod.normals.length);
   assert.equal(lod.positions.length, lod.colors.length);
   assert.ok(lod.indices.length / 3 < 10000);

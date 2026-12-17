@@ -1,6 +1,7 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import * as THREE from "three";
 import { createStudioEnvironment } from "./procedural-ship";
+import palette from "../../lib/ship-palette.cjs";
 
 let finishTexture;
 
@@ -57,14 +58,24 @@ export function applyHullFinish(root) {
         mat.needsUpdate = true;
       }
       if (mat.isMeshStandardMaterial) {
+        const color = palette.surfaceColor(mat.name);
+        if (color) mat.color.set(color);
+        if (/Juntas (de blindaje|y conductos)/i.test(mat.name)) {
+          mat.metalness = 0.15;
+          mat.roughness = 0.60;
+        }
+        if (color === palette.aluminum) {
+          mat.metalness = 0.78;
+          mat.roughness = 0.30;
+        }
         mat.envMap = environment;
         mat.envMapIntensity = /vidrio|cristal/i.test(mat.name) ? 1.7 : 1.1;
         mat.needsUpdate = true;
       }
       if (!/Naranja \| (blindaje ceramico|placas)/i.test(mat.name)) continue;
-      mat.color.set(/placas/i.test(mat.name) ? "#b47b42" : "#c88a4b");
-      mat.metalness = 0.38;
-      mat.roughness = 0.52;
+      mat.color.set(palette.hull);
+      mat.metalness = 0.32;
+      mat.roughness = 0.40;
       mat.envMapIntensity = 0.8;
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.shipFinishMap = { value: texture };
@@ -92,9 +103,9 @@ export function applyHullFinish(root) {
             float weather = shipWeather();
             diffuseColor.rgb *= mix(0.97, 1.025, weather);`)
           .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-            roughnessFactor = clamp(roughnessFactor + (0.5 - weather) * 0.12, 0.2, 0.9);`);
+            roughnessFactor = clamp(roughnessFactor + (0.5 - weather) * 0.12, 0.35, 0.45);`);
       };
-      mat.customProgramCacheKey = () => "josidia-hull-finish-v2";
+      mat.customProgramCacheKey = () => "josidia-hull-finish-v3";
       mat.needsUpdate = true;
     }
   });

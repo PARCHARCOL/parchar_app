@@ -1,6 +1,7 @@
 /* Copyright (c) JOSIDIA. Parchar source attribution. */
 import * as THREE from "three";
 import { RADIUS } from "./spec";
+import palette from "../../lib/ship-palette.cjs";
 
 const ORIGIN_HEIGHT = 1.3;
 export const HATCH_Z = -6.15;
@@ -25,8 +26,8 @@ export function rampKinematics(scale, value) {
 export function createRearHatch(scale = 1) {
   const group = new THREE.Group();
   group.name = "parchar-rear-access";
-  const armor = new THREE.MeshStandardMaterial({ color: "#b47b42", metalness: 0.38, roughness: 0.52 });
-  const metal = new THREE.MeshStandardMaterial({ color: "#626b70", metalness: 0.55, roughness: 0.46 });
+  const armor = new THREE.MeshStandardMaterial({ color: palette.hull, metalness: 0.32, roughness: 0.40 });
+  const metal = new THREE.MeshStandardMaterial({ color: palette.aluminum, metalness: 0.78, roughness: 0.30 });
   const dark = new THREE.MeshStandardMaterial({ color: "#30393e", metalness: 0.35, roughness: 0.64 });
   function block(parent, size, position, material) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
