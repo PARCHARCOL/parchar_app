@@ -38,6 +38,6 @@ test("una sesion revocada por el servidor se limpia sin borrar una cuenta inicia
   assert.match(clients, /clients\.js\?v=100/);
   assert.match(html, /planet\.bundle\.js\?v=\d+/);
   assert.match(worker, /parchar-shell-v\d+/);
-  assert.match(worker, /josidia03-exterior-v4\.glb/);
+  assert.match(worker, /josidia03-cabin-v5\.glb/);
   assert.match(worker, /clients\.js\?v=100/);
 });
