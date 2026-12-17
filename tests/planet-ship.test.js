@@ -31,7 +31,7 @@ test("JOSIDIA attribution keeps the pre-commit interpreter line first", () => {
 
 async function loadJosidiaShip() {
   const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
-  const bytes = fs.readFileSync(path.join(__dirname, "../public/models/josidia03-forebody-v6.glb"));
+  const bytes = fs.readFileSync(path.join(__dirname, "../public/models/josidia03-forebody-v7.glb"));
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   return new GLTFLoader().parseAsync(buffer, "");
 }
@@ -58,6 +58,7 @@ test("the integrated forebody has framed glass, upper intakes and a closed nose"
   assert.ok(parts.some(part => /cristal ahumado/i.test(part.material.name)));
   assert.ok(parts.some(part => /marco metalico/i.test(part.material.name)));
   assert.ok(parts.some(part => /Entradas \| interior/i.test(part.material.name)));
+  assert.ok(parts.some(part => /estructura inferior/i.test(part.material.name)));
   const bounds = new THREE.Box3().setFromObject(cabin, true);
   assert.ok(bounds.min.z < 4.9 && bounds.max.z > 9.0);
   assert.ok(bounds.min.y < -0.1, "the forebody extends below the cockpit");
@@ -81,7 +82,7 @@ test("industrial finish uses the reference palette on the detailed ship and flig
   assert.equal(hull.roughness, 0.40);
   assert.equal(joint.color.getHexString(), "262320");
   assert.equal(metal.color.getHexString(), "8e9399");
-  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-forebody-v7.json"), "utf8"));
+  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-forebody-v8.json"), "utf8"));
   const color = new THREE.Color(palette.hull);
   assert.ok(lod.colors.some((r, i) => i % 3 === 0 && Math.abs(r - color.r) < 0.0001 &&
     Math.abs(lod.colors[i + 1] - color.g) < 0.0001 && Math.abs(lod.colors[i + 2] - color.b) < 0.0001));
@@ -98,7 +99,7 @@ test("ship proportions stay close to the blueprint without stretching the cabin"
 });
 
 test("the shared flight LOD preserves the ship and its four outlets within a bounded budget", () => {
-  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-forebody-v7.json"), "utf8"));
+  const lod = JSON.parse(fs.readFileSync(path.join(__dirname, "../public/models/josidia03-flight-lod-forebody-v8.json"), "utf8"));
   assert.equal(lod.positions.length, lod.normals.length);
   assert.equal(lod.positions.length, lod.colors.length);
   assert.ok(lod.indices.length / 3 < 10000);
@@ -187,7 +188,7 @@ test("the active ship uses the versioned model and preserves its proportions", a
   assert.ok(original.z > original.x);
   const source = fs.readFileSync(path.join(__dirname, "../src/planet/ship-model.js"), "utf8");
   assert.match(source, /GLTFLoader/);
-  assert.match(source, /josidia03-forebody-v6\.glb/);
+  assert.match(source, /josidia03-forebody-v7\.glb/);
   assert.match(source, /createProceduralSpacecraft/);
   assert.match(fs.readFileSync(path.join(__dirname, "../src/planet/scene.js"), "utf8"), /loadTravelShipAsset\(renderer\)/);
 });

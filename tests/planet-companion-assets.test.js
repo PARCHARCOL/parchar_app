@@ -39,9 +39,9 @@ test("the approved dog loads in every graphics mode without a procedural substit
   assert.doesNotMatch(scene, /if \(!safeGraphics\)\s*\{\s*loadGermanShepherdAsset/);
   assert.doesNotMatch(models, /german-shepherd-black-saddle|dog-right-brow-white-mark/);
   assert.match(models, /if \(detailedDog\) detailedDog\.visible = value === "dog"/);
-  assert.match(worker, /parchar-shell-v341/);
+  assert.match(worker, /parchar-shell-v342/);
   assert.doesNotMatch(worker, /models\/parchar-german-shepherd\.glb/);
-  assert.match(html, /planet\.bundle\.js\?v=112/);
+  assert.match(html, /planet\.bundle\.js\?v=113/);
 });
 
 test("the canvas companion uses a rendered sprite of the approved model", () => {
